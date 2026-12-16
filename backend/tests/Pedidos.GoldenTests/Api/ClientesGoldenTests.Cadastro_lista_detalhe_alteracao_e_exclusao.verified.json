@@ -1,0 +1,109 @@
+﻿{
+  "cadastro": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Location": "/customers/Guid_1"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Maria Souza",
+      "email": "maria@exemplo.com",
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "repeticao_com_a_mesma_chave": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Idempotent-Replayed": "true",
+      "Location": "/customers/Guid_1"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Maria Souza",
+      "email": "maria@exemplo.com",
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "lista": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Pagina": "1",
+      "X-Tamanho": "100",
+      "X-Total-Count": "2"
+    },
+    "corpo": [
+      {
+        "id": "Guid_2",
+        "nome": "João Lima",
+        "email": null,
+        "criado_em": "2026-12-17T14:32:06.000Z"
+      },
+      {
+        "id": "Guid_1",
+        "nome": "Maria Souza",
+        "email": "maria@exemplo.com",
+        "criado_em": "2026-12-17T14:32:05.000Z"
+      }
+    ]
+  },
+  "segunda_pagina": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Pagina": "2",
+      "X-Tamanho": "1",
+      "X-Total-Count": "2"
+    },
+    "corpo": [
+      {
+        "id": "Guid_1",
+        "nome": "Maria Souza",
+        "email": "maria@exemplo.com",
+        "criado_em": "2026-12-17T14:32:05.000Z"
+      }
+    ]
+  },
+  "detalhe": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Maria Souza",
+      "email": "maria@exemplo.com",
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "alteracao": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Maria Souza Lima",
+      "email": null,
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "exclusao_de_cliente_com_pedido": {
+    "status": 409,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+      "title": "Cliente com pedidos não pode ser excluído.",
+      "status": 409,
+      "codigo": "cliente.com_pedidos",
+      "trace_id": "{traceparent}"
+    }
+  },
+  "exclusao": {
+    "status": 204
+  }
+}

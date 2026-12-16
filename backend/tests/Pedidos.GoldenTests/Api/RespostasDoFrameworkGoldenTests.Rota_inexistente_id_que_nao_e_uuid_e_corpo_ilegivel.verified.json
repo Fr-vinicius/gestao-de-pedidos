@@ -1,0 +1,50 @@
+﻿{
+  "rota_que_nao_existe_com_sessao": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+      "title": "Recurso não encontrado.",
+      "status": 404,
+      "trace_id": "{traceparent}"
+    }
+  },
+  "rota_que_nao_existe_sem_sessao": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+      "title": "Sessão ausente ou expirada. Entrar novamente para continuar.",
+      "status": 401,
+      "trace_id": "{traceparent}"
+    }
+  },
+  "id_que_nao_e_uuid": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+      "title": "Recurso não encontrado.",
+      "status": 404,
+      "trace_id": "{traceparent}"
+    }
+  },
+  "corpo_que_nao_e_json": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+      "title": "Requisição inválida. Conferir o formato do corpo enviado.",
+      "status": 400,
+      "trace_id": "{traceparent}"
+    }
+  }
+}

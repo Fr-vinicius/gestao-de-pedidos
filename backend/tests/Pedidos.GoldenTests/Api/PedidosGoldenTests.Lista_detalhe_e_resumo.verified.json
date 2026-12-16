@@ -1,0 +1,121 @@
+﻿{
+  "lista": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Pagina": "1",
+      "X-Tamanho": "100",
+      "X-Total-Count": "2"
+    },
+    "corpo": [
+      {
+        "id": "Guid_1",
+        "cliente": "Ana Lima",
+        "produto": "Curso de SQL",
+        "cliente_id": "Guid_2",
+        "produto_id": "Guid_3",
+        "valor": 89.90,
+        "status": "Pendente",
+        "data_criacao": "2026-12-17T14:32:06.000Z"
+      },
+      {
+        "id": "Guid_4",
+        "cliente": "Maria Souza",
+        "produto": "Curso de Excel",
+        "cliente_id": "Guid_5",
+        "produto_id": "Guid_6",
+        "valor": 249.90,
+        "status": "Pendente",
+        "data_criacao": "2026-12-17T14:32:05.000Z"
+      }
+    ]
+  },
+  "lista_com_filtros_ordem_e_paginacao": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Pagina": "1",
+      "X-Tamanho": "10",
+      "X-Total-Count": "1"
+    },
+    "corpo": [
+      {
+        "id": "Guid_4",
+        "cliente": "Maria Souza",
+        "produto": "Curso de Excel",
+        "cliente_id": "Guid_5",
+        "produto_id": "Guid_6",
+        "valor": 249.90,
+        "status": "Pendente",
+        "data_criacao": "2026-12-17T14:32:05.000Z"
+      }
+    ]
+  },
+  "lista_com_filtros_invalidos": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+      "title": "Dados inválidos.",
+      "status": 400,
+      "errors": {
+        "status": [
+          "Status inválido. Use Pendente, Processando ou Finalizado."
+        ],
+        "ordem": [
+          "Ordem inválida. Use campo:direcao, com data_criacao, valor, cliente ou produto e asc ou desc."
+        ]
+      },
+      "trace_id": "{traceparent}"
+    }
+  },
+  "detalhe": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "id": "Guid_4",
+      "cliente": "Maria Souza",
+      "produto": "Curso de Excel",
+      "cliente_id": "Guid_5",
+      "produto_id": "Guid_6",
+      "valor": 249.90,
+      "status": "Pendente",
+      "data_criacao": "2026-12-17T14:32:05.000Z",
+      "historico": [
+        {
+          "status_anterior": null,
+          "status_novo": "Pendente",
+          "ocorrido_em": "2026-12-17T14:32:05.000Z"
+        }
+      ]
+    }
+  },
+  "pedido_que_nao_existe": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+      "title": "Pedido não encontrado.",
+      "status": 404,
+      "codigo": "pedido.nao_encontrado",
+      "trace_id": "{traceparent}"
+    }
+  },
+  "resumo": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "pendente": 2,
+      "processando": 0,
+      "finalizado": 0
+    }
+  }
+}

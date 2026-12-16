@@ -1,0 +1,92 @@
+﻿{
+  "cadastro": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Location": "/products/Guid_1"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Curso de Excel",
+      "preco": 249.90,
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "repeticao_com_a_mesma_chave": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Idempotent-Replayed": "true",
+      "Location": "/products/Guid_1"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Curso de Excel",
+      "preco": 249.90,
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "lista": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Pagina": "1",
+      "X-Tamanho": "100",
+      "X-Total-Count": "2"
+    },
+    "corpo": [
+      {
+        "id": "Guid_1",
+        "nome": "Curso de Excel",
+        "preco": 249.90,
+        "criado_em": "2026-12-17T14:32:05.000Z"
+      },
+      {
+        "id": "Guid_2",
+        "nome": "Curso de SQL",
+        "preco": 10.00,
+        "criado_em": "2026-12-17T14:32:06.000Z"
+      }
+    ]
+  },
+  "detalhe": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Curso de Excel",
+      "preco": 249.90,
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "alteracao": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "nome": "Curso de Excel avançado",
+      "preco": 300.00,
+      "criado_em": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "exclusao_de_produto_com_pedido": {
+    "status": 409,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+      "title": "Produto com pedidos não pode ser excluído.",
+      "status": 409,
+      "codigo": "produto.com_pedidos",
+      "trace_id": "{traceparent}"
+    }
+  },
+  "exclusao": {
+    "status": 204
+  }
+}

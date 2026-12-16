@@ -1,0 +1,44 @@
+﻿{
+  "cadastro": {
+    "status": 201,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "Set-Cookie": "refresh_token={refresh_token}; expires=Thu, 24 Dec 2026 14:32:05 GMT; path=/api/auth; secure; samesite=strict; httponly"
+    },
+    "corpo": {
+      "access_token": "{access_token}",
+      "expira_em": "2026-12-17T14:47:05.000Z"
+    }
+  },
+  "login": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+      "Set-Cookie": "refresh_token={refresh_token}; expires=Thu, 24 Dec 2026 14:33:05 GMT; path=/api/auth; secure; samesite=strict; httponly"
+    },
+    "corpo": {
+      "access_token": "{access_token}",
+      "expira_em": "2026-12-17T14:48:05.000Z"
+    }
+  },
+  "me": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "usuario": {
+        "id": "Guid_1",
+        "nome": "Maria Souza",
+        "email": "maria.identidade@exemplo.com"
+      },
+      "conta": {
+        "id": "Guid_2",
+        "nome": "Loja da Maria"
+      }
+    }
+  }
+}
