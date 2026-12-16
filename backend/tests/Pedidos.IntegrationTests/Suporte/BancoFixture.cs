@@ -84,9 +84,11 @@ public sealed class BancoFixture : IAsyncLifetime
     /// </summary>
     public static RabbitMqContainer CriarBroker(int? portaNoHost = null)
     {
+        // Pronto é aceitar conexão agora, e não uma linha de log que pode ser da subida anterior.
         var construtor = new RabbitMqBuilder(ImagemDoBroker)
             .WithUsername(UsuarioDoBroker)
-            .WithPassword(SenhaDoBroker);
+            .WithPassword(SenhaDoBroker)
+            .WithWaitStrategy(Wait.ForUnixContainer().AddCustomWaitStrategy(new BrokerAceitaConexao(UsuarioDoBroker, SenhaDoBroker)));
 
         return portaNoHost is { } porta
             ? construtor.WithPortBinding(porta, RabbitMqBuilder.RabbitMqPort).Build()
