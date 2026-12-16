@@ -522,12 +522,80 @@ Decidido por padrão:
 
 ## Observabilidade
 
-- OpenTelemetry na API e no worker: ASP.NET Core, HttpClient, Npgsql, e spans próprios para publicar e consumir mensagens.
-- Métricas: as do ASP.NET Core e do runtime, mais as próprias (pedidos criados, pedidos finalizados, tempo de processamento, mensagens pendentes no outbox, tentativas de retry e mensagens na DLQ).
-- O `traceparent` vai nos headers da mensagem, então um trace no Aspire Dashboard mostra a requisição POST, a gravação no banco, a publicação pelo outbox, o consumo no worker e as duas transições, numa linha só.
-- Logs estruturados em JSON com `trace_id`, `conta_id` e `pedido_id`, sem dado pessoal.
-- Toda resposta de erro leva o `trace_id`, para cruzar com o Aspire Dashboard.
-- Health checks: `/health/live` (processo) e `/health/ready` (Postgres e RabbitMQ) na API; no worker, Postgres, RabbitMQ e consumo, pelo arquivo de batimento (ver "Worker"). Cada verificação é registrada pela infraestrutura de quem ela confere; a API só expõe as rotas.
+OpenTelemetry na API e no worker, com traces, métricas e logs exportados por OTLP (gRPC) para o Aspire Dashboard do compose. A configuração fica em `Pedidos.Infrastructure/Observabilidade` (`AddObservabilidade`), chamada pelo `Program` da API e do worker; a API acrescenta a instrumentação do ASP.NET Core. Sem `OTEL_EXPORTER_OTLP_ENDPOINT` (testes, `dotnet run` sem o painel), nada é exportado. A exportação é em lote e em segundo plano: com o painel fora do ar a telemetria se perde, e nenhuma requisição cai nem espera por ele.
+
+### Traces
+
+| span | onde | pai |
+|---|---|---|
+| requisição HTTP | ASP.NET Core, na API, menos `/health/live` e `/health/ready` | o `traceparent` de entrada, se houver |
+| comandos SQL | Npgsql, na API e no worker | o span em andamento. Comando sem span em andamento não vira span |
+| `publicar OrderCreated`, `publicar OrderStatusChanged` | publicador do outbox, com a marcação de enviada dentro | o `traceparent` guardado na linha do outbox |
+| `consumir OrderCreated` | worker | o `traceparent` do header |
+| `iniciar processamento`, `esperar processamento`, `finalizar pedido` | caso de uso `ProcessarPedido` | o consumo |
+| `consumir OrderStatusChanged` | API, antes do SSE | o `traceparent` do header |
+| requisições HTTP de saída | HttpClient | o span em andamento |
+
+Como o trace atravessa a fila:
+
+1. O interceptor do outbox grava na coluna `traceparent` o id do span em andamento, no formato W3C (`00-<trace id>-<span id>-<flags>`): no `POST /orders`, o da requisição; no worker, o da transição.
+2. O publicador abre o span de publicação como filho desse traceparent e põe o traceparent do próprio span no header `traceparent`.
+3. Quem consome lê o header e abre o span de consumo como filho dele.
+
+Assim um trace só mostra o `POST /orders`, as gravações, a publicação, o consumo no worker, as duas transições com a espera entre elas e, de cada transição, a publicação da `OrderStatusChanged` e a entrega dela à API.
+
+Os atributos levam ids (`conta_id`, `pedido_id`, `messaging.message.id`, `messaging.message.conversation_id`) e os atributos de mensageria do OpenTelemetry. Nunca levam corpo de requisição ou de mensagem, nome de cliente ou de produto, e-mail, senha ou token. Span com falha fica marcado com erro e com o código do erro de domínio ou o tipo da exceção.
+
+### Métricas
+
+| métrica | tipo | origem |
+|---|---|---|
+| as do ASP.NET Core (`http.server.request.duration` e as demais nativas) | | API |
+| as do runtime (medidor `System.Runtime`: GC, memória, threads) | | API e worker |
+| `pedidos.criados` | contador | `CriarPedido`, depois da gravação |
+| `pedidos.finalizados` | contador | `ProcessarPedido`, depois da gravação do Finalizado |
+| `pedidos.tempo_de_processamento` | histograma, em segundos | de `data_criacao` ao Finalizado |
+| `outbox.mensagens_pendentes` | gauge | publicador do outbox, no começo de cada ciclo |
+| `mensageria.tentativas_de_retry` | contador, com `motivo` | worker, a cada mensagem enviada a uma fila de retry |
+| `mensageria.mensagens_na_dlq` | contador, com `motivo` | worker, a cada mensagem enviada à DLQ |
+
+As métricas dos pedidos ficam na aplicação (`MetricasDePedidos`, medidor `Pedidos.Application`), e as da mensageria na infraestrutura (`MetricasDaMensageria`, medidor `Pedidos.Mensageria`). O `motivo` é o código do erro de domínio, `mensagem.invalida` ou o tipo da exceção. No compose, as métricas saem a cada 5 segundos.
+
+### Logs
+
+- Estruturados, exportados por OTLP com `trace_id`, `span_id` e as propriedades do escopo. No console do compose, em JSON, com os mesmos campos.
+- Toda requisição com sessão leva `conta_id` no escopo; toda mensagem consumida pelo worker leva `conta_id` e `pedido_id`.
+- Sem dado pessoal: e-mail mascarado, sem senha, sem token, sem corpo. O SQL do EF Core continua só em aviso.
+
+### Erros
+
+Toda resposta de erro leva `trace_id` com o traceparent da requisição (`00-<trace id>-<span id>-<flags>`). O segundo bloco é o trace id que se procura no painel.
+
+### Abrir um trace no painel
+
+1. Com o compose de pé, criar um pedido pela tela ou pela API.
+2. Abrir `http://localhost:18888`, em Traces. O trace do pedido é o `POST orders` do recurso `pedidos-api`, com os spans de `pedidos-worker` dentro. Para um erro, buscar pelo trace id do `trace_id`.
+3. Em Metrics, escolher o recurso e o medidor (`Pedidos.Application`, `Pedidos.Mensageria`, `System.Runtime`, `Microsoft.AspNetCore.Hosting`).
+4. Em Structured logs, filtrar por `conta_id` ou `pedido_id`, ou abrir os logs a partir de um span.
+
+Decidido por padrão:
+
+| decisão | alternativa |
+|---|---|
+| Spans das transições e métricas dos pedidos na aplicação, com `ActivitySource` e `Meter` do próprio .NET, sem pacote | uma porta de telemetria na aplicação, implementada na infraestrutura |
+| Comando SQL só vira span dentro de um trace, e a abertura de conexão física não vira span | todo comando e toda conexão viram span, inclusive o ciclo do outbox a cada segundo e o batimento do worker a cada 5 |
+| `/health/live` e `/health/ready` fora dos traces | um trace a cada consulta do compose |
+| Métricas do runtime pelo medidor nativo `System.Runtime` | o pacote `OpenTelemetry.Instrumentation.Runtime`, que no .NET 9 em diante só registra esse medidor |
+| A instrumentação do ASP.NET Core entra pelo `Program` da API, porque o pacote traz o ASP.NET Core junto e o worker roda numa imagem sem ele | tudo em `AddObservabilidade`, com o worker na imagem do ASP.NET Core |
+| `pedidos.criados` soma depois da gravação do caso de uso. Com `Idempotency-Key`, quem confirma é o filtro, e uma falha nessa confirmação conta um pedido que não ficou | somar no filtro de idempotência, depois do commit |
+| O gauge de pendentes é um `count(*)` no índice parcial do outbox, no começo de cada ciclo | contar no fim do ciclo |
+| Nomes de spans e métricas em português | os nomes em inglês das convenções do OpenTelemetry |
+| Exportação só com `OTEL_EXPORTER_OTLP_ENDPOINT` definido | exportar sempre, para o endereço padrão (`localhost:4317`) |
+| Métricas a cada 5 segundos no compose | o padrão de 60 segundos |
+
+### Health checks
+
+`/health/live` (processo) e `/health/ready` (Postgres e RabbitMQ) na API; no worker, Postgres, RabbitMQ e consumo, pelo arquivo de batimento (ver "Worker"). Cada verificação é registrada pela infraestrutura de quem ela confere; a API só expõe as rotas.
 
 ---
 
@@ -554,6 +622,7 @@ Decidido por padrão:
 - Volumes nomeados para os dados do Postgres e do RabbitMQ.
 - A API não publica porta no host: só o Nginx a alcança. Por isso ela confia no `X-Forwarded-For` dele (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`), e o limite de requisições por IP conta o navegador, e não o proxy.
 - A origem permitida na renovação de sessão (`Sessao__OrigensPermitidas__0`) é o endereço publicado do frontend, fixo no compose ao lado da porta.
+- A API e o worker recebem pelo bloco `x-telemetria` do compose o endereço e o protocolo do OTLP, o intervalo das métricas e o log de console em JSON com o escopo. O nome de cada serviço no painel vem de `OTEL_SERVICE_NAME` (`pedidos-api`, `pedidos-worker`).
 
 ### Variáveis de ambiente (.env.example)
 
@@ -607,6 +676,8 @@ Testes de integração obrigatórios:
 12. Login bloqueia depois de 5 tentativas erradas.
 13. Refresh token reutilizado derruba a família inteira.
 14. O health check fica indisponível quando o RabbitMQ cai.
+
+A telemetria é conferida em memória, com `ActivityListener` e `MeterListener`, sem coletor de verdade: a publicação filha do traceparent do outbox e com o próprio span no header, o consumo no worker e na API filho do span do header, as três etapas do processamento filhas do consumo, o `trace_id` do erro igual ao span da requisição, o valor de cada métrica própria, e a API que cria pedido e para sem erro com o coletor fora do ar.
 
 Nos testes da mensageria nada espera o tempo de verdade. O worker roda com um `FakeTimeProvider`, que o teste adianta 5 segundos a cada consulta da condição, e as filas de retry do broker de teste esperam 100, 200 e 300 ms (`RabbitMQ:EsperasDeRetry`, que só os testes mudam). O worker de teste é montado pelo mesmo registro do `Program` (`WorkerDeTeste`), e o publicador de teste é a mesma classe da API, rodando um ciclo por chamada (`PublicadorDeTeste`). O teste que derruba o broker usa um contêiner só dele.
 

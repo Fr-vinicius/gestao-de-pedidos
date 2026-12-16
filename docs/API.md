@@ -726,7 +726,7 @@ Propriedades AMQP:
 | type | OrderCreated |
 | content_type | application/json |
 | delivery_mode | persistente (2) |
-| headers | `conta_id` (texto), `versao` = 1, `tentativas` = 0 e, quando houver, `traceparent` (W3C) |
+| headers | `conta_id` (texto), `versao` = 1, `tentativas` = 0 e, quando houver, `traceparent` (W3C, o do span de publicação, para o consumo continuar o mesmo trace) |
 
 Corpo:
 
