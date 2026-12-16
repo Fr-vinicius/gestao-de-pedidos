@@ -2,6 +2,7 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { ProvedorDeSessao } from '@/features/auth';
+import { ProvedorDeToasts } from '@/shared/ui/Toast/ProvedorDeToasts';
 
 interface ProvedoresProps {
   clienteDeConsultas: QueryClient;
@@ -12,7 +13,9 @@ interface ProvedoresProps {
 export function Provedores({ clienteDeConsultas, children }: ProvedoresProps) {
   return (
     <QueryClientProvider client={clienteDeConsultas}>
-      <ProvedorDeSessao>{children}</ProvedorDeSessao>
+      <ProvedorDeSessao>
+        <ProvedorDeToasts>{children}</ProvedorDeToasts>
+      </ProvedorDeSessao>
     </QueryClientProvider>
   );
 }

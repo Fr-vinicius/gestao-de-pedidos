@@ -37,20 +37,10 @@
   background: var(--card);
 }
 
-.cabecalho {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
 .titulo {
   font-size: var(--text-title-page);
   font-weight: var(--weight-strong);
   line-height: var(--leading-title-page);
-}
-
-.descricao {
-  color: var(--muted);
 }
 
 .formulario {

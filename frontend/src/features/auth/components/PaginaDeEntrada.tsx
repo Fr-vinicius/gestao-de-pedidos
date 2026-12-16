@@ -49,7 +49,6 @@ export function PaginaDeEntrada({ cadastro }: { cadastro: string }) {
   return (
     <LayoutDeAcesso
       titulo="Entrar"
-      descricao="Acesso aos pedidos, clientes e produtos da conta."
       alternativa={
         <Link to={cadastro} state={local.state}>
           Criar uma conta nova
