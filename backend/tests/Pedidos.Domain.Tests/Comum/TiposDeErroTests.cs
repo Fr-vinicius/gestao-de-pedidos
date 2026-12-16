@@ -20,6 +20,9 @@ public sealed class TiposDeErroTests
         { ErrosDeNome.Obrigatorio, TipoDeErro.Validacao },
         { ErrosDeNome.MuitoLongo, TipoDeErro.Validacao },
         { ErrosDeUsuario.SenhaSemHash, TipoDeErro.Validacao },
+        { ErrosDeUsuario.EmailJaCadastrado, TipoDeErro.Conflito },
+        { ErrosDeUsuario.CredenciaisInvalidas, TipoDeErro.NaoAutorizado },
+        { ErrosDeSenha.TamanhoInvalido, TipoDeErro.Validacao },
         { ErrosDeRefreshToken.Inativo, TipoDeErro.NaoAutorizado },
         {
             ErrosDePedido.TransicaoInvalida(StatusDoPedido.Pendente, StatusDoPedido.Finalizado),
