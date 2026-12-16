@@ -18,7 +18,7 @@ public static class PersistenciaServiceCollectionExtensions
 {
     /// <summary>
     /// Registra o contexto com os interceptors de conta e de outbox, e o que a aplicação usa para
-    /// ler e gravar: repositórios, consultas, idempotência e a unidade de trabalho, mais a verificação
+    /// ler e gravar: repositórios, consultas, idempotência, mensagens processadas e a unidade de trabalho, mais a verificação
     /// de saúde do banco. Quem chama registra a implementação de <see cref="IContaAtual"/>.
     /// </summary>
     public static IServiceCollection AddPersistencia(this IServiceCollection services, string connectionString)
@@ -41,6 +41,7 @@ public static class PersistenciaServiceCollectionExtensions
         services.AddScoped<TransacaoAtual>();
         services.AddScoped<TravaPorChave>();
         services.AddScoped<IRegistroDeIdempotencia, RegistroDeIdempotencia>();
+        services.AddScoped<IMensagensProcessadas, MensagensProcessadas>();
         services.AddSingleton<IGeradorDeId, GeradorDeId>();
 
         services.AddScoped<IContaRepository, ContaRepository>();
