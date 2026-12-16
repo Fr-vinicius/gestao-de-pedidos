@@ -1,0 +1,149 @@
+# Ambiente inteiro com um comando: docker compose up --build
+# Preparação (uma vez): copiar .env.example para .env.
+
+name: gestao-de-pedidos
+
+x-banco-app: &banco-app
+  ConnectionStrings__App: "Host=postgres;Port=5432;Database=${POSTGRES_DB:?Copie .env.example para .env};Username=${POSTGRES_APP_USER};Password=${POSTGRES_APP_PASSWORD}"
+
+x-broker: &broker
+  RabbitMQ__Host: rabbitmq
+  RabbitMQ__Port: "5672"
+  RabbitMQ__Usuario: ${RABBITMQ_USER:?Copie .env.example para .env}
+  RabbitMQ__Senha: ${RABBITMQ_PASSWORD}
+
+x-telemetria: &telemetria
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://observabilidade:18889}
+  OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Copie .env.example para .env}
+      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      POSTGRES_OUTBOX_USER: ${POSTGRES_OUTBOX_USER}
+      POSTGRES_OUTBOX_PASSWORD: ${POSTGRES_OUTBOX_PASSWORD}
+    volumes:
+      - postgres-dados:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq-dados:/var/lib/rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  migrator:
+    build:
+      context: .
+      dockerfile: src/Pedidos.Migrator/Dockerfile
+    environment:
+      ConnectionStrings__Owner: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_OWNER_USER};Password=${POSTGRES_OWNER_PASSWORD}"
+      Seed__Demo: ${SEED_DEMO:-false}
+      Seed__Email1: ${DEMO_EMAIL_1:-}
+      Seed__Senha1: ${DEMO_SENHA_1:-}
+      Seed__Email2: ${DEMO_EMAIL_2:-}
+      Seed__Senha2: ${DEMO_SENHA_2:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Pedidos.Api/Dockerfile
+    environment:
+      <<: [*banco-app, *broker, *telemetria]
+      ConnectionStrings__Outbox: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_OUTBOX_USER};Password=${POSTGRES_OUTBOX_PASSWORD}"
+      OTEL_SERVICE_NAME: pedidos-api
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Copie .env.example para .env}
+      Jwt__Issuer: ${JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      IA__Modelo: ${IA_MODELO:-claude-opus-5-5}
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      # A imagem não tem curl: o próprio executável consulta /health/ready.
+      test: ["CMD", "dotnet", "Pedidos.Api.dll", "--healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/Pedidos.Worker/Dockerfile
+    environment:
+      <<: [*banco-app, *broker, *telemetria]
+      OTEL_SERVICE_NAME: pedidos-worker
+      Processamento__EsperaSegundos: ${PROCESSAMENTO_ESPERA_SEGUNDOS:-5}
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  adminer:
+    image: adminer:5
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  observabilidade:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
+    environment:
+      # Painel local de desenvolvimento, sem dado sensível: acesso sem token.
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "18888:18888"
+
+volumes:
+  postgres-dados:
+  rabbitmq-dados:

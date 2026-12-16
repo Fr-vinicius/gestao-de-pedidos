@@ -1,0 +1,321 @@
+# Gestão de Pedidos: contrato da API
+
+## Situação deste documento
+
+Cada seção abaixo foi definida e revisada com o dono do projeto antes da implementação (CLAUDE.md §2.1) e vale como especificação a partir da data da tabela. A coluna "Implementação" diz o que já está no ar. Mudança de contrato muda este documento no mesmo trabalho.
+
+**Seções revisadas**
+
+| Seção | Revisada em | Implementação |
+|---|---|---|
+| Convenções | 15/12/2026 | não iniciada |
+| Rotas | 15/12/2026 | só `/health/live` e `/health/ready` (sem verificações de dependência ainda) |
+| Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | não iniciada |
+| Login seguro | 15/12/2026 | não iniciada |
+| Idempotência na API | 15/12/2026 | não iniciada |
+| Tempo real | 15/12/2026 | não iniciada |
+| Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
+| Mensagens na fila | 15/12/2026 | não iniciada |
+
+Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
+
+Os três endpoints do enunciado são `POST /orders`, `GET /orders` e `GET /orders/{id}`. O pedido tem os atributos `id`, `cliente`, `produto`, `valor`, `status` e `data_criacao`. Todo o resto deste contrato é acréscimo.
+
+---
+
+## Convenções
+
+- Minimal APIs, um grupo por contexto, com os endpoints em classes próprias por caso de uso.
+- JSON em snake_case, como o enunciado (`data_criacao`).
+- Datas em ISO 8601 UTC. Dinheiro como número com duas casas.
+- Erros em ProblemDetails. Erro de validação com `errors` por campo, nos mesmos nomes do JSON.
+- OpenAPI gerado pelo próprio .NET em `/openapi/v1.json`, com interface de leitura só em desenvolvimento.
+- Todas as rotas exigem autenticação, menos `/auth/register`, `/auth/login`, `/auth/refresh` e `/health/*`.
+- `GET /orders` devolve um array JSON com os pedidos da conta, como o enunciado descreve. A paginação é opcional por query (`pagina` e `tamanho`, com teto de 100), e os totais vão nos headers `X-Total-Count`, `X-Pagina` e `X-Tamanho`. Sem os parâmetros, a resposta traz os 100 pedidos mais recentes. As outras listas seguem o mesmo formato.
+
+---
+
+## Rotas
+
+| método | rota | descrição | respostas |
+|---|---|---|---|
+| POST | /orders | cria pedido com cliente e produto em texto ou por id (Idempotency-Key obrigatório) | 201, 400, 401, 404 (id de cliente ou de produto), 409, 422 (inclui nome com mais de um cadastro) |
+| GET | /orders | lista os pedidos em array, com os filtros opcionais `pagina`, `tamanho`, `status`, `busca` e `ordem` (ex.: `data_criacao:desc`) | 200 |
+| GET | /orders/{id} | detalhe com o histórico | 200, 404 |
+| GET | /orders/summary | contagem por status para os cards | 200 |
+| GET | /orders/stream | SSE com as mudanças de status da conta | 200 (text/event-stream) |
+| GET | /customers | lista, com `busca` por nome e `nome` para o nome exato | 200 |
+| POST | /customers | cria (Idempotency-Key) | 201, 400, 409, 422 |
+| GET | /customers/{id} | detalhe | 200, 404 |
+| PUT | /customers/{id} | altera | 200, 400, 404 |
+| GET | /products | lista, com `busca` por nome, `nome` para o nome exato e `incluir_arquivados` | 200 |
+| POST | /products | cria (Idempotency-Key) | 201, 400, 409, 422 |
+| GET | /products/{id} | detalhe | 200, 404 |
+| PUT | /products/{id} | altera | 200, 400, 404 |
+| POST | /products/{id}/archive | arquiva | 204, 404 |
+| POST | /analytics/ask | pergunta sobre os pedidos | 200, 400, 429, 503 |
+| GET | /health/live | o processo está de pé | 200 |
+| GET | /health/ready | Postgres e RabbitMQ respondendo | 200, 503 |
+
+---
+
+## Exemplos de pedidos
+
+POST /orders
+
+O corpo leva `cliente`, `produto` e `valor`, como o enunciado descreve o pedido. Cliente e produto aceitam duas formas, e cada um usa **exatamente uma**:
+
+| forma | campos | quando |
+|---|---|---|
+| texto | `cliente`, `produto` | o nome. A API procura o cadastro pelo nome dentro da conta e, se não existir, cadastra |
+| id | `cliente_id`, `produto_id` | o cadastro já é conhecido |
+
+```json
+{ "cliente": "Maria Souza", "produto": "Curso de Excel", "valor": 249.90 }
+```
+
+```json
+{ "cliente_id": "0193f6a3-...", "produto_id": "0193f6a4-...", "valor": 249.90 }
+```
+
+Regras:
+
+- Enviar as duas formas do mesmo campo (`cliente` com `cliente_id`, ou `produto` com `produto_id`) devolve 400. A API nunca escolhe uma em silêncio, para um nome não ser gravado com o id de outro cadastro. Não enviar nenhuma também devolve 400.
+- As formas são independentes por campo: `cliente` em texto com `produto_id` é válido.
+- A busca por texto ignora maiúsculas, minúsculas e espaços nas pontas ou repetidos, e depende de quantos cadastros da conta têm aquele nome:
+
+| cadastros com o nome | resultado |
+|---|---|
+| nenhum | cadastra na mesma transação do pedido e usa o cadastro novo |
+| um | usa esse cadastro |
+| mais de um | 422. O nome não basta: o pedido precisa vir com `cliente_id` ou `produto_id` |
+
+- O nome **não** é único. A conta pode ter dois clientes ou dois produtos com o mesmo nome, criados pelo cadastro (`POST /customers`, `POST /products` ou as telas de cadastro). O pedido em texto nunca cria homônimo: se o nome já existe uma vez, ele reaproveita.
+- O 422 de nome ambíguo traz os candidatos da própria conta, para quem chamou escolher o id:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.21",
+  "title": "Mais de um cliente com esse nome.",
+  "status": 422,
+  "detail": "Informar cliente_id.",
+  "campo": "cliente",
+  "candidatos": [
+    { "id": "0193f6a3-...", "nome": "Maria Souza", "email": "maria@exemplo.com", "criado_em": "2026-12-10T13:00:00Z" },
+    { "id": "0193f6b7-...", "nome": "Maria Souza", "email": null, "criado_em": "2026-12-15T09:20:00Z" }
+  ],
+  "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+}
+```
+
+  Para produto, cada candidato traz `id`, `nome`, `preco` e `criado_em`.
+- Cadastro criado pelo pedido nasce na mesma transação do pedido. O cliente nasce sem e-mail. O produto nasce com o preço igual ao `valor` do pedido.
+- Dois pedidos simultâneos com o mesmo nome novo criam um cadastro só: a busca e o cadastro por nome rodam sob uma trava por conta e nome dentro da transação.
+- Produto arquivado não entra na busca por texto. Por id, produto arquivado devolve 422. Id inexistente ou de outra conta devolve 404.
+
+Decisão do dono em 16/12/2026: nome não é único; com mais de um cadastro de mesmo nome, a tela mostra a lista para escolher e a API exige o id.
+
+201 Created, com `Location: /orders/{id}`
+
+```json
+{
+  "id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
+  "cliente": "Maria Souza",
+  "produto": "Curso de Excel",
+  "cliente_id": "0193f6a3-...",
+  "produto_id": "0193f6a4-...",
+  "valor": 249.90,
+  "status": "Pendente",
+  "data_criacao": "2026-12-17T14:32:05Z"
+}
+```
+
+Os atributos `id`, `cliente`, `produto`, `valor`, `status` e `data_criacao` são os do enunciado, com `cliente` e `produto` em texto (o nome no momento da venda). `cliente_id` e `produto_id` são campos adicionais.
+
+GET /orders/{id} acrescenta:
+
+```json
+"historico": [
+  { "status_anterior": null, "status_novo": "Pendente", "ocorrido_em": "2026-12-17T14:32:05Z" },
+  { "status_anterior": "Pendente", "status_novo": "Processando", "ocorrido_em": "2026-12-17T14:32:06Z" },
+  { "status_anterior": "Processando", "status_novo": "Finalizado", "ocorrido_em": "2026-12-17T14:32:11Z" }
+]
+```
+
+Erro de validação (400):
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "Dados inválidos.",
+  "status": 400,
+  "errors": { "valor": ["Valor deve ser maior que zero."] },
+  "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+}
+```
+
+---
+
+## Middlewares e filtros, escritos uma vez só
+
+Tratamento de erro (exceção vira ProblemDetails, sem stack trace fora do desenvolvimento), autenticação, `ContaAtual`, idempotência nos POSTs, rate limit, correlação com o trace_id em toda resposta de erro.
+
+---
+
+## Login seguro
+
+### Rotas
+
+| método | rota | o que faz |
+|---|---|---|
+| POST | /auth/register | cria a conta e o primeiro usuário, já entra |
+| POST | /auth/login | devolve o access token no corpo e o refresh token em cookie |
+| POST | /auth/refresh | troca o refresh token por um novo e devolve um access token novo |
+| POST | /auth/logout | revoga a família do refresh token e apaga o cookie |
+| GET | /auth/me | dados do usuário e da conta atuais |
+
+### Regras
+
+- Senha com o `PasswordHasher` do ASP.NET Core Identity (PBKDF2 com HMAC-SHA512), sem carregar o Identity inteiro. Senha nunca em texto puro, nunca em log.
+- Senha de 8 a 128 caracteres.
+- Access token JWT de 15 minutos, assinado com chave vinda do `.env` (mínimo de 32 bytes), com `sub` (usuário), `conta_id` e `jti`. Validação de emissor, audiência e validade, com tolerância de 30 segundos.
+- No frontend, o access token fica só em memória. Nunca em localStorage.
+- Refresh token aleatório de 32 bytes, válido por 7 dias, em cookie `HttpOnly`, `Secure`, `SameSite=Strict` e `Path=/api/auth`. No banco fica só o hash SHA-256.
+- Rotação a cada uso. Se um refresh token já usado aparecer de novo, a família inteira é revogada e a sessão cai. Isso pega token roubado.
+- Depois de 5 tentativas erradas, o usuário fica bloqueado por 15 minutos.
+- Mensagem de erro genérica, que não diz se o e-mail existe. Quando o e-mail não existe, o servidor verifica a senha contra um hash falso mesmo assim, para o tempo de resposta não denunciar.
+- Rate limit com o RateLimiter do ASP.NET Core: login com 10 por minuto por IP (o bloqueio de 5 tentativas é por usuário e age antes), cadastro com 3 por minuto por IP, e um limite geral por usuário nas rotas autenticadas. Resposta 429 com `Retry-After`.
+- O refresh, que usa cookie, também confere o header `Origin`, além do SameSite.
+- Nginx com headers de segurança: Content-Security-Policy, X-Content-Type-Options, Referrer-Policy e frame-ancestors 'none'.
+- Logs estruturados sem senha, sem token e com o e-mail mascarado.
+
+### Contas de demonstração
+
+Um seed opcional, ligado por variável de ambiente, cria duas contas de demonstração com clientes, produtos e alguns pedidos. As credenciais de demonstração ficam no `.env.example`, marcadas como só para demonstração. Assim dá para testar o isolamento entrando nas duas.
+
+---
+
+## Idempotência na API
+
+- Todo POST que cria algo (`/orders`, `/customers` e `/products`) exige o header `Idempotency-Key` (UUID). Sem o header, a resposta é 400.
+- A tabela `chaves_idempotencia` guarda a conta, a chave, a rota, o hash do corpo, a situação (em andamento ou concluída), o status HTTP e a resposta.
+- Fluxo: a chave é inserida como "em andamento" na mesma transação do caso de uso. Ao concluir, a resposta é gravada.
+- Mesma chave com o mesmo corpo devolve a resposta salva, com o mesmo status e o header `Idempotent-Replayed: true`.
+- Mesma chave com corpo diferente devolve 422.
+- Mesma chave ainda em andamento (requisição paralela) devolve 409.
+- As chaves expiram em 24 horas. Um job de limpeza remove as vencidas.
+- O frontend gera a chave quando a página do formulário abre e reaproveita a mesma chave em qualquer reenvio.
+- Implementado como filtro de endpoint aplicado aos POSTs, escrito uma vez só.
+
+---
+
+## Tempo real
+
+- `GET /orders/stream` em SSE, autenticado pelo access token no header `Authorization`. O `EventSource` nativo do navegador não envia headers, então o frontend usa uma leitura de SSE via `fetch` com stream (por exemplo, a biblioteca @microsoft/fetch-event-source).
+- A API mantém as conexões abertas agrupadas por conta e só entrega eventos daquela conta.
+- Evento `status` com o mesmo corpo da mensagem StatusDoPedidoAlterado. Um comentário de keep-alive a cada 15 segundos.
+- O access token dura 15 minutos. Quando ele expira, o servidor encerra o stream, e o frontend renova o token e reconecta.
+- Fallback: se a conexão cair, o frontend consulta `GET /orders/summary` e a página atual da lista a cada 3 segundos, mostra o aviso "Atualização em tempo real pausada. Consultando a cada 3 segundos." e tenta reconectar com espera crescente. Ao reconectar, faz uma consulta completa para não perder eventos do intervalo.
+
+---
+
+## Perguntas sobre os pedidos
+
+### Regras do laço de ferramentas
+
+- Ferramentas descritas com JSON Schema, com `strict` e `additionalProperties: false`.
+- O id da conta é injetado pelo servidor a partir do contexto. Nunca é argumento do modelo.
+- Limites cortados no servidor, qualquer que seja o valor pedido pelo modelo (por exemplo, no máximo 20 itens).
+- No máximo 8 iterações de ferramenta por pergunta.
+- Timeout na chamada ao provedor.
+- Todas as ferramentas são só de leitura.
+
+### Rota
+
+`POST /analytics/ask` com `{ "pergunta": "..." }`, até 300 caracteres.
+
+Resposta:
+
+```json
+{
+  "resposta": "Hoje foram criados 12 pedidos, somando R$ 2.874,30.",
+  "consultas": [
+    { "ferramenta": "contar_pedidos", "argumentos": { "periodo": "hoje" }, "resultado": { "quantidade": 12 } },
+    { "ferramenta": "somar_valor_pedidos", "argumentos": { "periodo": "hoje" }, "resultado": { "total": 2874.30, "total_formatado": "R$ 2.874,30" } }
+  ]
+}
+```
+
+O frontend mostra as consultas usadas num bloco recolhível "Consultas usadas", para a resposta poder ser conferida.
+
+### Ferramentas
+
+| ferramenta | argumentos | retorno |
+|---|---|---|
+| contar_pedidos | status (opcional), periodo | quantidade |
+| somar_valor_pedidos | status (opcional), periodo | total e total_formatado |
+| tempo_medio_aprovacao | periodo | média em segundos, texto formatado ("4 min 12 s") e quantidade de pedidos considerados |
+| listar_pedidos | status (opcional), periodo, ordem, limite (até 20) | pedidos resumidos |
+| ranking_produtos | periodo, criterio (quantidade ou valor), limite (até 10) | produtos com quantidade e valor |
+| ranking_clientes | periodo, criterio, limite (até 10) | clientes com quantidade e valor |
+
+- `periodo` é um enum: `hoje`, `ontem`, `ultimos_7_dias`, `este_mes`, `mes_passado`, `tudo` ou `personalizado` com `de` e `ate` em data. O servidor calcula o intervalo no fuso America/Sao_Paulo. O modelo não faz conta de data.
+- "Tempo de aprovação" é o tempo entre o Pendente e o Finalizado, calculado pelo histórico. Essa interpretação vai para o README.
+- O servidor valida os argumentos contra o schema e recusa campos que não existem.
+- Os resultados já vêm com os valores formatados em pt-BR, para o modelo só repetir.
+- Todas as ferramentas são consultas do CQRS leve, passam pelo isolamento da "Isolamento entre contas" e são só de leitura. O modelo nunca escreve SQL.
+
+### Proteções
+
+- O prompt de sistema é fixo no servidor. Ele restringe o assunto aos pedidos da conta e pede respostas curtas, impessoais e com números em pt-BR.
+- A pergunta é tratada como dado não confiável. Mesmo que alguém tente desviar o modelo, as ferramentas só leem a própria conta e só leem.
+- Pergunta fora do assunto recebe uma resposta fixa, que cita exemplos válidos.
+- Rate limit de 10 perguntas por minuto por usuário.
+- Limite de tokens de saída e timeout total de 20 segundos.
+- Os logs guardam ferramentas usadas, tempo e tokens. O texto da pergunta não vai para o log.
+
+### Provedor
+
+- Fica atrás de uma interface (`IModeloDeLinguagem`), na infraestrutura.
+- Provedor: Claude API, pelo SDK oficial `Anthropic` para C#, com o laço de tool use escrito à mão (até 8 iterações) para manter o controle de limites, tempo e log. Modelo padrão `claude-opus-5-5`, configurável por `IA_MODELO`. Decisão do dono em 15/12/2026, justificada no README.
+- Sem chave de API configurada, o módulo fica desligado. A rota responde 503 com "Módulo de perguntas desativado. Configurar a chave do provedor no .env.", e o frontend mostra o painel desativado com a mesma explicação. O resto do sistema funciona normalmente sem a chave.
+- Os testes usam um modelo falso com roteiro fixo (pergunta → ferramentas → resposta), o que permite golden test do fluxo sem chamar o provedor.
+
+---
+
+## Mensagens na fila
+
+A topologia, o publicador e o consumidor estão em `docs/ARQUITETURA.md`. Aqui fica o contrato das mensagens.
+
+### Mensagem OrderCreated
+
+Propriedades AMQP:
+
+| propriedade | valor |
+|---|---|
+| message_id | id da linha do outbox (UUID) |
+| correlation_id | PedidoId |
+| type | OrderCreated |
+| content_type | application/json |
+| delivery_mode | persistente |
+| headers | traceparent, conta_id, versao = 1, tentativas |
+
+Corpo:
+
+```json
+{
+  "event_type": "OrderCreated",
+  "correlation_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
+  "versao": 1,
+  "pedido_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
+  "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
+  "valor": 249.90,
+  "data_criacao": "2026-12-17T14:32:05Z"
+}
+```
+
+O `CorrelationId` (igual ao id do pedido) e o `EventType` aparecem nas propriedades AMQP (`correlation_id` e `type`) e no corpo (`correlation_id` e `event_type`), para ficarem visíveis em qualquer ferramenta.
+
+### Mensagem StatusDoPedidoAlterado
+
+Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alterado`, e corpo com `pedido_id`, `conta_id`, `status_anterior`, `status_novo`, `ocorrido_em`, `cliente_nome` e `produto_nome` (para o toast).

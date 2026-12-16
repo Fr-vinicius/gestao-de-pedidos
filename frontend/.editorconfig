@@ -1,0 +1,3 @@
+# Complementa o .editorconfig da raiz, que usa 4 espaços fora das extensões que lista (.js, .html).
+[*]
+indent_size = 2

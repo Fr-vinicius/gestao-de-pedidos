@@ -1,0 +1,23 @@
+{
+  "name": "gestao-de-pedidos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Scripts do gate. O backend é .NET (Pedidos.sln) e o frontend fica em frontend/.",
+  "type": "module",
+  "scripts": {
+    "verify": "node scripts/verify.mjs",
+    "verify:compose": "docker compose up --build --wait",
+    "changes": "node scripts/changed-files.mjs",
+    "arch:check": "dotnet test tests/Pedidos.ArchitectureTests --nologo",
+    "back:build": "dotnet build Pedidos.sln -warnaserror --nologo",
+    "back:test": "node scripts/dotnet-test.mjs tests/Pedidos.Domain.Tests tests/Pedidos.Application.Tests",
+    "back:test:integration": "node scripts/dotnet-test.mjs tests/Pedidos.IntegrationTests tests/Pedidos.GoldenTests",
+    "front:lint": "npm --prefix frontend run lint",
+    "front:typecheck": "npm --prefix frontend run typecheck",
+    "front:test": "npm --prefix frontend run test",
+    "front:build": "npm --prefix frontend run build",
+    "e2e": "npm --prefix frontend run e2e",
+    "compose:up": "docker compose up --build --wait",
+    "compose:down": "docker compose down"
+  }
+}

@@ -1,0 +1,7 @@
+dist
+playwright-report
+test-results
+package-lock.json
+src/shared/api/schema.d.ts
+# Cópia literal da seção 17.11 do documento: manter o agrupamento original facilita a conferência.
+src/shared/styles/tokens.css
