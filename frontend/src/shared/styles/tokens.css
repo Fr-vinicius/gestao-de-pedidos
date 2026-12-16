@@ -1,0 +1,51 @@
+:root {
+  --shell: #0B0F1C; --shell-2: #161B2B;
+  --panel: #F5F7FB; --card: #FFFFFF; --sunken: #EEF1F7; --tray: #E8ECF4;
+  --line: #DDE2EC; --line-strong: #8A93A6;
+  --ink: #0D1220; --muted: #5B6478; --on-accent: #FFFFFF;
+  --accent: #1F51FF; --accent-solid: #1F51FF; --accent-hover: #1846F3;
+  --accent-strong: #1846F3; --accent-soft: #E8EFFF;
+  --success: #12A150; --success-strong: #0E7A3D; --success-soft: #E6F6EC;
+  --warning: #B07800; --warning-strong: #8A5A00; --warning-soft: #FFF4DB;
+  --danger: #C42A1E; --danger-solid: #C0271B; --danger-soft: #FDECEA;
+  --info: #0891B2; --info-strong: #0B6E82; --info-soft: #E3F6FA;
+  --shadow-pop: 0 8px 24px rgba(11, 15, 28, .18);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+[data-theme="dark"] {
+  --panel: #0E1220; --card: #151A2A; --sunken: #1D2335; --tray: #0A0D18;
+  --line: #262D42; --line-strong: #5E6888;
+  --ink: #EEF1F8; --muted: #9BA3B8;
+  --accent: #4F78FF; --accent-strong: #8DAAFF; --accent-soft: #16224F;
+  --success: #22C55E; --success-strong: #4ADE80; --success-soft: #0F2A1B;
+  --warning: #F5B400; --warning-strong: #F5C451; --warning-soft: #2E2410;
+  --danger: #FF7A6B; --danger-soft: #3A1512;
+  --info: #22B8D6; --info-strong: #5CD3EA; --info-soft: #0E2830;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .5);
+}
+
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+
+  --control-sm: 32px; --control-md: 36px; --control-lg: 44px;
+
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text-num-lg: 28px; --leading-num-lg: 36px;
+  --text-title-page: 20px; --leading-title-page: 28px;
+  --text-title-section: 16px; --leading-title-section: 24px;
+  --text-body: 14px; --leading-body: 20px;
+  --text-label: 13px; --leading-label: 18px;
+  --text-caption: 12px; --leading-caption: 16px;
+  --weight-regular: 400; --weight-medium: 500; --weight-strong: 600;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  font-variant-numeric: tabular-nums;
+}

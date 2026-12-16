@@ -1,0 +1,18 @@
+.pagina {
+  min-height: 100dvh;
+  padding: var(--space-8) var(--space-6);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.titulo {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-title-page);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-page);
+}
+
+.descricao {
+  margin: 0;
+  color: var(--muted);
+}
