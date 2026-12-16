@@ -28,7 +28,8 @@ Regras:
 - O mapper converte o JSON em snake_case para o modelo em camelCase. Data vira Date, valor vira Dinheiro, status vira o tipo StatusDoPedido.
 - Componente nunca chama fetch nem `api/` direto. Sempre passa por um hook.
 - Uma funcionalidade só usa outra pelo `index.ts` dela. A página de novo pedido usa o `SelectDeCliente` exportado por `clientes/index.ts`, sem importar arquivos internos de clientes.
-- A Idempotency-Key nasce no hook `useCriarPedido` quando a página abre (`useState(() => gerarChaveDeIdempotencia())`) e vale para qualquer reenvio daquela página.
+- A Idempotency-Key nasce no hook `useCriarPedido` quando a página abre (`useState(() => gerarChaveDeIdempotencia())`) e vale para qualquer reenvio daquela página. No cadastro de cliente e de produto, nasce no `useSalvarCliente` e no `useSalvarProduto`, quando o modal abre.
+- As consultas de uma funcionalidade começam pela mesma chave (`['clientes', ...]`, `['produtos', ...]`): salvar ou excluir um cadastro invalida a lista da tela e as buscas do seletor do novo pedido de uma vez.
 - Não existem portas, casos de uso de repasse nem contêiner de dependências no frontend. A regra de negócio está no backend, e no frontend a complexidade fica no contrato com a API, nas regras de tela e na sessão com o tempo real, que já estão isolados nas pastas acima.
 
 Motivo da escolha: a arquitetura acompanha onde está a complexidade. No backend, a regra de negócio justifica DDD e camadas completas. No frontend, a Clean Architecture completa criaria casos de uso que só repassam chamadas e portas com uma única implementação, o que é código a mais sem ganho e pouco idiomático em React. Sem camada nenhuma, o formato do JSON e as regras espalhariam pelos componentes. As camadas leves isolam exatamente o contrato da API e as regras, com metade dos arquivos.
@@ -50,8 +51,12 @@ src/shared/
     SearchInput/
     FormSection/              a linha do formulário em seções (título com o ponto verde, campos)
     FormFooter/               "1 de 2 seções completas", Cancelar, ação principal
-    Modal/, ConfirmDialog/, DetailPanel/
-    Table/                    Table, Th (ordenação com aria-sort), Td, Linha (clicável, selecionada), densidade, linhas alternadas
+    Modal/                    diálogo de formulário curto: foco preso, Esc e clique fora fecham (menos durante o envio), foco devolvido
+    ConfirmDialog/            confirmação dentro da página, com o erro da ação dentro dele e o estado confirmando
+    DetailPanel/
+    Table/                    Table, Th (ordenação com aria-sort), Td, Linha (clicável, selecionada, destacada), densidade, linhas alternadas
+    AcoesDaLinha/             Editar e Excluir no fim da linha, com o nome do item no nome acessível
+    ListaPaginada/            contagem, tabela e paginação, com os estados atualizando, vazio e erro
     Pagination/
     Badge/                    tons: success, warning, accent, info, danger, neutral
     Toast/                    ProvedorDeToasts (a fila, no app) e useToast
@@ -63,16 +68,21 @@ src/shared/
     dinheiro.ts               a máscara do campo de R$ (dígitos como centavos, texto colado)
     escolhaDeCadastro.ts      a união { tipo: 'existente', id, nome } | { tipo: 'texto', nome } e a comparação de nomes da API
     validacoes.ts             regras atômicas: obrigatorio, nome, email, dinheiroPositivo, exigirValor
+    filtroDaLista.ts          busca, página e tamanho de uma lista na URL, e a página com os totais
+    erroDaApi.ts              o erro de toda chamada, o texto dele, e a falha de um formulário (erro por campo e geral)
   lib/
     formatadores.ts           moeda, número, decimal, data, data com segundos, data relativa (sempre pt-BR)
     idempotencia.ts           gerar a chave de idempotência
     foco.ts                   focáveis e Tab preso dentro de diálogo
   api/
-    http.ts                   cliente base: token em memória, refresh, ProblemDetails, Idempotency-Key, headers da lista
+    http.ts                   cliente base (get, post, put, delete): token em memória, refresh, ProblemDetails, Idempotency-Key, totais da lista nos headers
     sse.ts                    stream de SSE via fetch com o token: renova, reconecta com espera crescente e avisa a queda
   hooks/
     useTema.ts, useMediaQuery.ts, useAgora.ts, useCampoDeEscolha.ts
     useDebounce.ts            e ESPERA_DA_BUSCA_MS (500 ms), a espera única das buscas digitadas
+    useBuscaNaUrl.ts          o texto da busca de uma lista, que vai para a URL depois da espera
+    useFiltroDaLista.ts       busca e página de uma lista de cadastros guardadas na URL
+    useDevolverFoco.ts        o diálogo devolve o foco a quem abriu
   testes/                     só para os testes: MSW, tela simulada, stream de SSE controlado e renderizarRotas
 ```
 
