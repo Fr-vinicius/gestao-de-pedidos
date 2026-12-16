@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Pedidos.Application.Comum;
 using Pedidos.Domain.Comum;
+using Pedidos.Infrastructure.Mensageria;
 
 namespace Pedidos.Infrastructure.Persistencia.Plataforma;
 
@@ -10,11 +11,6 @@ namespace Pedidos.Infrastructure.Persistencia.Plataforma;
 /// </summary>
 public sealed class MensagemDoOutbox
 {
-    private static readonly JsonSerializerOptions FormatoDoContrato = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-    };
-
     private MensagemDoOutbox(
         Guid id,
         ContaId contaId,
@@ -64,7 +60,7 @@ public sealed class MensagemDoOutbox
             evento.EventType,
             evento.Versao,
             // Pelo tipo concreto: pela interface, o corpo sairia só com os campos comuns.
-            JsonSerializer.Serialize(evento, evento.GetType(), FormatoDoContrato),
+            JsonSerializer.Serialize(evento, evento.GetType(), FormatoDasMensagens.Json),
             evento.CorrelationId,
             traceparent,
             agora);
