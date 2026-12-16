@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using Microsoft.Net.Http.Headers;
 using Pedidos.IntegrationTests.Suporte;
 using Shouldly;
 
@@ -14,7 +13,7 @@ public sealed class ProdutosTests(BancoFixture banco, ApiFactory fabrica) : ICla
     private const string CodigoDeNaoEncontrado = "produto.nao_encontrado";
 
     [Fact]
-    public async Task Cadastro_devolve_201_com_o_produto_e_sem_location()
+    public async Task Cadastro_devolve_201_com_o_produto_e_o_location()
     {
         using var cliente = fabrica.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
@@ -27,10 +26,10 @@ public sealed class ProdutosTests(BancoFixture banco, ApiFactory fabrica) : ICla
             ApiDeCadastrosExtensions.NovaChave());
 
         resposta.StatusCode.ShouldBe(HttpStatusCode.Created);
-        resposta.Headers.Contains(HeaderNames.Location).ShouldBeFalse();
         resposta.Headers.Contains(ApiDeCadastrosExtensions.HeaderDeRepeticao).ShouldBeFalse();
 
         var corpo = await resposta.LerJsonAsync();
+        resposta.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe($"/products/{corpo.Id()}");
         corpo.EnumerateObject().Select(campo => campo.Name).ShouldBe(["id", "nome", "preco", "criado_em"]);
         corpo.Id().Version.ShouldBe(7);
         corpo.GetProperty("nome").GetString().ShouldBe("Curso de Excel");

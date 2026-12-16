@@ -182,7 +182,7 @@ Agregados se referenciam só por id, nunca por objeto.
 | ContaId, UsuarioId, PedidoId, ClienteId, ProdutoId | ids tipados sobre UUID v7, para o compilador impedir trocar um pelo outro |
 | Dinheiro | reais, maior que zero no pedido, duas casas decimais. Valor com mais de duas casas é recusado, sem arredondar. O valor fica guardado com as duas casas (10.5 vira 10.50), e é assim que sai no JSON e nas mensagens |
 | Email | formato válido, guardado em minúsculas e sem espaços |
-| NomeDoCliente, NomeDoProduto | não vazio, até 120 caracteres, sem espaços nas pontas |
+| NomeDoCliente, NomeDoProduto | não vazio, até 120 caracteres, sem espaços nas pontas e com um espaço só entre as palavras |
 
 Todos imutáveis e com igualdade por valor. No EF Core, mapeados com conversores ou ComplexProperty.
 
@@ -215,14 +215,15 @@ Decidido por padrão na implementação do domínio:
 - No SaveChanges, um interceptor recolhe esses eventos, converte cada um no evento de integração (a mensagem pública) e grava a conversão em `outbox_mensagens`, na mesma transação do pedido.
 - Evento de domínio é interno e pode mudar à vontade. Evento de integração é contrato público e tem versão.
 - O interceptor recolhe os eventos de qualquer agregado, pela interface `IAgregadoComEventos`, sem conhecer nenhum pelo nome. Evento de domínio sem mensagem definida faz a gravação falhar: nenhum evento some em silêncio.
+- O seed de demonstração grava os pedidos, já Finalizado, por um contexto sem esse interceptor e com a conta na conexão: nenhuma mensagem vai para o outbox, e o publicador e o worker nunca recebem um pedido de demonstração.
 
 ### Repositórios e casos de uso
 
 - Um repositório por agregado (IPedidoRepository, IClienteRepository, IProdutoRepository, IContaRepository). Interface na aplicação, implementação com EF Core na infraestrutura. Sem repositório genérico.
 - CQRS leve. Comandos (CriarPedido, ProcessarPedido, CadastrarCliente, CadastrarProduto) passam pelo agregado. Consultas (ListarPedidos, ObterPedido, ferramentas da IA) leem direto em DTO, com AsNoTracking.
 - A regra que envolve mais de um agregado (cliente e produto da mesma conta) fica no caso de uso CriarPedido. A chave estrangeira composta garante a mesma coisa no banco.
-- O CriarPedido recebe cliente e produto em texto ou por id, nunca as duas formas do mesmo campo. Em texto, ele procura o cadastro pelo nome na conta: sem nenhum, cadastra na mesma transação do pedido; com um, usa esse; com mais de um, recusa com erro de domínio de nome ambíguo, que leva os candidatos, e o pedido precisa vir com o id. A busca e o cadastro por nome rodam sob uma trava consultiva do Postgres por conta e nome (`pg_advisory_xact_lock`), dentro da transação, para dois pedidos simultâneos com o mesmo nome novo criarem um cadastro só. A trava fica atrás da porta do repositório, e o caso de uso não conhece o Postgres. O contrato está em `docs/API.md` ("Exemplos de pedidos").
-- Alterar e excluir um cliente ou um produto, e conferir se ele tem pedido, rodam sob a trava do cadastro, a mesma trava consultiva presa à transação. A criação de pedidos pede a mesma trava ao usar o cadastro: ou o pedido chega antes e a exclusão é recusada com conflito, ou chega depois e já não encontra o cadastro. Ninguém esbarra na chave estrangeira. A trava fica atrás das portas `IClienteRepository` e `IProdutoRepository`, e as chaves são `clientes:cliente:<id>` e `catalogo:produto:<id>`, com o id em 32 dígitos hexadecimais, sem hífens.
+- O CriarPedido recebe cliente e produto em texto ou por id, nunca as duas formas do mesmo campo. Em texto, ele procura o cadastro pelo nome na conta: sem nenhum, cadastra na mesma transação do pedido; com um, usa esse; com mais de um, recusa com erro de domínio de nome ambíguo, que leva os candidatos, e o pedido precisa vir com o id. A busca e o cadastro por nome rodam sob uma trava consultiva do Postgres por conta e nome (`pg_advisory_xact_lock`), dentro da transação, para dois pedidos simultâneos com o mesmo nome novo criarem um cadastro só. A trava fica atrás da porta do repositório, e o caso de uso não conhece o Postgres. As chaves são `clientes:nome:<conta>:<nome>` e `catalogo:nome:<conta>:<nome>`, com o nome em minúsculas e os espaços repetidos reduzidos a um. Cadastro novo só entra na gravação depois que o pedido inteiro foi aceito. O contrato está em `docs/API.md` ("Exemplos de pedidos").
+- Alterar e excluir um cliente ou um produto, e conferir se ele tem pedido, rodam sob a trava do cadastro, a mesma trava consultiva presa à transação. A criação de pedidos pede a mesma trava ao usar o cadastro, por id ou pelo nome: ou o pedido chega antes e a exclusão é recusada com conflito, ou chega depois e já não encontra o cadastro. O pedido pede as travas sempre na mesma ordem, cliente antes de produto, para dois pedidos não se travarem um ao outro. Ninguém esbarra na chave estrangeira. A trava fica atrás das portas `IClienteRepository` e `IProdutoRepository`, e as chaves são `clientes:cliente:<id>` e `catalogo:produto:<id>`, com o id em 32 dígitos hexadecimais, sem hífens.
 - As listas de cadastro leem direto em DTO e comparam e ordenam por `lower(nome)`, a expressão do índice `(conta_id, lower(nome))`.
 - A paginação é uma regra só (`Paginacao`, em `Application/Comum`), usada por toda lista.
 - O tempo vem do TimeProvider do .NET, injetado. Testes controlam o relógio, inclusive a espera de 5 segundos.
@@ -278,7 +279,7 @@ Decidido por padrão na implementação da persistência:
 | De duas sessões que fazem a mesma transição ao mesmo tempo, a segunda é barrada pelo `UNIQUE (pedido_id, status_novo)`, e não pelo `xmin`: o EF Core envia o INSERT do histórico antes do UPDATE do pedido. O `xmin` barra qualquer outra regravação da linha | `UNIQUE` adiado para o commit, para o conflito aparecer sempre como concorrência |
 | `pedidos_app` não tem `DELETE` em pedidos e, no histórico, só tem `SELECT` e `INSERT`: o histórico só cresce | `UPDATE` também no histórico |
 | `usuarios.conta_id` e `refresh_tokens.usuario_id` têm chave estrangeira com `RESTRICT` | `refresh_tokens` sem chave para o usuário |
-| `chaves_idempotencia.resposta` é `text`, para o reenvio devolver o corpo como foi gerado. Em `jsonb`, o Postgres reordenaria os campos | `jsonb` |
+| `chaves_idempotencia.resposta` é `text`, para o reenvio devolver o corpo como foi gerado. Em `jsonb`, o Postgres reordenaria os campos. Guarda um JSON com o `location` e o `corpo`, este escrito sem mudar uma letra | `jsonb`; coluna própria para o `Location` |
 | O interceptor de conta confere toda entidade que tem `conta_id`, menos o usuário, que é gravado no cadastro e no login, antes de existir sessão | lista fixa das entidades conferidas |
 
 ---
@@ -446,7 +447,7 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 - O `traceparent` vai nos headers da mensagem, então um trace no Aspire Dashboard mostra a requisição POST, a gravação no banco, a publicação pelo outbox, o consumo no worker e as duas transições, numa linha só.
 - Logs estruturados em JSON com `trace_id`, `conta_id` e `pedido_id`, sem dado pessoal.
 - Toda resposta de erro leva o `trace_id`, para cruzar com o Aspire Dashboard.
-- Health checks: `/health/live` (processo) e `/health/ready` (Postgres e RabbitMQ).
+- Health checks: `/health/live` (processo) e `/health/ready` (Postgres e RabbitMQ). Cada verificação é registrada pela infraestrutura de quem ela confere; a API só expõe as rotas.
 
 ---
 

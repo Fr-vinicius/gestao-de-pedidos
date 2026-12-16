@@ -6,7 +6,6 @@ public static class SaudeEndpoints
 {
     public const string RotaDeVida = "/health/live";
     public const string RotaDeProntidao = "/health/ready";
-    public const string TagDeProntidao = "ready";
 
     public static IEndpointRouteBuilder MapSaude(this IEndpointRouteBuilder rotas)
     {
@@ -15,11 +14,9 @@ public static class SaudeEndpoints
             .AllowAnonymous()
             .DisableRateLimiting();
 
+        // Prontidão roda todas as verificações que a infraestrutura registrou: dependência fora do ar responde 503.
         // Quem consulta é o orquestrador, sem sessão e a cada poucos segundos: fica fora do login e do limite.
-        rotas.MapHealthChecks(RotaDeProntidao, new HealthCheckOptions
-        {
-            Predicate = check => check.Tags.Contains(TagDeProntidao),
-        })
+        rotas.MapHealthChecks(RotaDeProntidao)
             .AllowAnonymous()
             .DisableRateLimiting();
 

@@ -88,6 +88,17 @@ public sealed class IsolamentoEntreContextosTests
             NamespaceDe(typeof(Application.Clientes.ClienteCadastrado)),
             NamespaceDe(typeof(Cliente)));
 
+    // Pedidos usa os cadastros pelo que eles expõem (repositório e agregado), e não o contrário: se um
+    // cadastro passasse a conhecer o pedido, os dois contextos dependeriam um do outro.
+    [Theory]
+    [InlineData(typeof(Application.Clientes.ClienteCadastrado))]
+    [InlineData(typeof(Application.Catalogo.ProdutoCadastrado))]
+    public void Na_aplicacao_os_cadastros_nao_usam_nada_de_pedidos(Type ancoraDoCadastro) =>
+        NaAplicacaoNaoDependeDe(
+            NamespaceDe(ancoraDoCadastro),
+            NamespaceDe(typeof(Application.Pedidos.PedidoRegistrado)),
+            NamespaceDe(typeof(Pedido)));
+
     private static void NaAplicacaoNaoDependeDe(string namespaceAvaliado, params string[] namespacesProibidos)
     {
         var resultado = Types.InAssembly(typeof(Application.ReferenciaDoAssembly).Assembly)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Pedidos.Domain.Comum;
+using Shouldly;
 
 namespace Pedidos.IntegrationTests.Suporte;
 
@@ -27,6 +28,21 @@ internal static class CenariosExtensions
         var produto = await sessao.Contexto.Produtos.SingleAsync(p => p.Id == new ProdutoId(produtoId));
 
         sessao.Contexto.Add(Dados.Pedido(conta, cliente, produto));
+        await sessao.Contexto.SaveChangesAsync();
+    }
+
+    /// <summary>Leva o pedido a Processando e, se pedido, a Finalizado, pelo agregado, como o worker fará.</summary>
+    public static async Task AvancarPedidoAsync(this BancoFixture banco, ContaId conta, Guid pedidoId, bool finalizar)
+    {
+        await using var sessao = banco.AbrirSessao(conta);
+        var pedido = await sessao.Contexto.Pedidos.SingleAsync(p => p.Id == new PedidoId(pedidoId));
+
+        pedido.IniciarProcessamento(DateTimeOffset.UtcNow).Sucesso.ShouldBeTrue();
+        if (finalizar)
+        {
+            pedido.Finalizar(DateTimeOffset.UtcNow).Sucesso.ShouldBeTrue();
+        }
+
         await sessao.Contexto.SaveChangesAsync();
     }
 }

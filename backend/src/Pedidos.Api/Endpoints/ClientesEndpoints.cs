@@ -13,9 +13,11 @@ namespace Pedidos.Api.Endpoints;
 
 public static class ClientesEndpoints
 {
+    public const string Rota = "/customers";
+
     public static IEndpointRouteBuilder MapClientes(this IEndpointRouteBuilder rotas)
     {
-        var grupo = rotas.MapGroup("/customers").WithTags("Clientes");
+        var grupo = rotas.MapGroup(Rota).WithTags("Clientes");
 
         grupo.MapGet(string.Empty, ListarAsync)
             .Produces<ClienteResponse[]>()
@@ -23,7 +25,7 @@ public static class ClientesEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         grupo.MapPost(string.Empty, CadastrarAsync)
-            .ComIdempotencia<CadastrarClienteRequest>()
+            .ComIdempotencia<CadastrarClienteRequest, ClienteResponse>()
             .Produces<ClienteResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -75,7 +77,7 @@ public static class ClientesEndpoints
             new CadastrarClienteComando(requisicao.Nome, requisicao.Email),
             cancellationToken);
 
-        return resultado.ParaResposta(cliente => TypedResults.Created((string?)null, ClienteResponse.De(cliente)));
+        return resultado.ParaResposta(cliente => TypedResults.Created($"{Rota}/{cliente.Id}", ClienteResponse.De(cliente)));
     }
 
     private static async Task<IResult> ObterAsync(Guid id, ObterClienteHandler handler, CancellationToken cancellationToken)

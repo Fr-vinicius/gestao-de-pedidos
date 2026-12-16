@@ -16,7 +16,7 @@ public sealed class TransacaoDaIdempotenciaTests(BancoFixture banco)
     private const string Rota = "POST /customers";
     private const string Hash = "hash-da-requisicao";
 
-    private static readonly RespostaGuardada Resposta = new(201, """{"id":"um"}""");
+    private static readonly RespostaGuardada Resposta = new(201, """{"id":"um"}""", "/customers/um");
 
     [Fact]
     public async Task Enquanto_a_chave_esta_reservada_o_caso_de_uso_grava_mas_nada_e_confirmado()
@@ -49,6 +49,27 @@ public sealed class TransacaoDaIdempotenciaTests(BancoFixture banco)
         await using var outraSessao = banco.AbrirSessao(conta);
         var repetida = await outraSessao.Porta<IRegistroDeIdempotencia>().ReservarAsync(chave, Rota, Hash, CancellationToken.None);
         repetida.Valor.RespostaGuardada.ShouldBe(Resposta);
+    }
+
+    // O corpo volta letra por letra, com o espaço em branco de quando foi gerado, e a resposta sem
+    // Location volta sem Location.
+    [Fact]
+    public async Task Resposta_guardada_volta_como_foi_enviada()
+    {
+        var conta = Dados.NovaConta();
+        var chave = Guid.NewGuid();
+        var semLocation = new RespostaGuardada(200, """{ "nome" : "Maria",  "valor": 10.50 }""", Location: null);
+
+        await using (var sessao = banco.AbrirSessao(conta))
+        {
+            var registro = sessao.Porta<IRegistroDeIdempotencia>();
+            await registro.ReservarAsync(chave, Rota, Hash, CancellationToken.None);
+            await registro.GuardarRespostaAsync(semLocation, CancellationToken.None);
+        }
+
+        await using var outraSessao = banco.AbrirSessao(conta);
+        var repetida = await outraSessao.Porta<IRegistroDeIdempotencia>().ReservarAsync(chave, Rota, Hash, CancellationToken.None);
+        repetida.Valor.RespostaGuardada.ShouldBe(semLocation);
     }
 
     [Fact]

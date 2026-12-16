@@ -1,4 +1,6 @@
 using Pedidos.Application.Comum;
+using Pedidos.Application.Pedidos.CriarPedido;
+using Pedidos.Application.Pedidos.ListarPedidos;
 using Pedidos.Domain.Comum;
 using Shouldly;
 
@@ -19,6 +21,14 @@ public sealed class ErrosDaAplicacaoTests
         { ErrosDeIdempotencia.ChaveInvalida, TipoDeErro.Validacao, "idempotencia.chave_invalida" },
         { ErrosDeIdempotencia.EmAndamento, TipoDeErro.Conflito, "idempotencia.em_andamento" },
         { ErrosDeIdempotencia.ChaveReutilizada, TipoDeErro.RegraDeNegocio, "idempotencia.chave_reutilizada" },
+        { ErrosDeCriarPedido.ClienteNaoInformado, TipoDeErro.Validacao, "pedido.cliente_nao_informado" },
+        { ErrosDeCriarPedido.ClienteEmDuasFormas, TipoDeErro.Validacao, "pedido.cliente_em_duas_formas" },
+        { ErrosDeCriarPedido.ProdutoNaoInformado, TipoDeErro.Validacao, "pedido.produto_nao_informado" },
+        { ErrosDeCriarPedido.ProdutoEmDuasFormas, TipoDeErro.Validacao, "pedido.produto_em_duas_formas" },
+        { ErrosDeCriarPedido.ClienteAmbiguo([]), TipoDeErro.RegraDeNegocio, "pedido.cliente_ambiguo" },
+        { ErrosDeCriarPedido.ProdutoAmbiguo([]), TipoDeErro.RegraDeNegocio, "pedido.produto_ambiguo" },
+        { ErrosDeFiltroDePedidos.StatusInvalido, TipoDeErro.Validacao, "pedido.status_invalido" },
+        { ErrosDeFiltroDePedidos.OrdemInvalida, TipoDeErro.Validacao, "pedido.ordem_invalida" },
     };
 
     [Theory]
@@ -35,5 +45,16 @@ public sealed class ErrosDaAplicacaoTests
     {
         ErrosDePaginacao.PaginaInvalida.Mensagem.ShouldBe("Página inválida. Use um número de 1 a 100000.");
         ErrosDePaginacao.TamanhoInvalido.Mensagem.ShouldBe("Tamanho inválido. Use um número de 1 a 100.");
+    }
+
+    // O texto é o que a pessoa lê no formulário: diz o que houve e qual campo enviar.
+    [Fact]
+    public void Mensagens_do_pedido_dizem_qual_campo_enviar()
+    {
+        ErrosDeCriarPedido.ClienteNaoInformado.Mensagem.ShouldBe("Cliente não informado. Enviar cliente ou cliente_id.");
+        ErrosDeCriarPedido.ClienteEmDuasFormas.Mensagem.ShouldBe("Cliente informado de duas formas. Enviar só cliente ou só cliente_id.");
+        ErrosDeCriarPedido.ProdutoNaoInformado.Mensagem.ShouldBe("Produto não informado. Enviar produto ou produto_id.");
+        ErrosDeCriarPedido.ProdutoEmDuasFormas.Mensagem.ShouldBe("Produto informado de duas formas. Enviar só produto ou só produto_id.");
+        ErrosDeFiltroDePedidos.StatusInvalido.Mensagem.ShouldBe("Status inválido. Use Pendente, Processando ou Finalizado.");
     }
 }

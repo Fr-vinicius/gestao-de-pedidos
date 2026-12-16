@@ -1,6 +1,6 @@
 namespace Pedidos.Domain.Comum;
 
-/// <summary>Nome de um cliente: não vazio, até 120 caracteres, sem espaços nas pontas.</summary>
+/// <summary>Nome de um cliente: não vazio, até 120 caracteres, sem espaços nas pontas nem repetidos.</summary>
 public sealed record NomeDoCliente
 {
     private NomeDoCliente(string valor) => Valor = valor;

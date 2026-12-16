@@ -3,8 +3,8 @@ using Microsoft.Extensions.Configuration;
 using Pedidos.Infrastructure.Persistencia;
 using Pedidos.Migrator;
 
-// Aplica as migrations com o usuário dono das tabelas, cria as contas de demonstração quando o seed
-// está ligado, e termina. A API e o worker só sobem depois que este processo termina com código 0.
+// Aplica as migrations com o usuário dono das tabelas, cria as contas de demonstração e os dados delas
+// quando o seed está ligado, e termina. A API e o worker só sobem depois que este processo termina com código 0.
 var configuracao = new ConfigurationBuilder().AddEnvironmentVariables().Build();
 var connectionString = configuracao.GetConnectionString("Owner");
 
@@ -34,6 +34,15 @@ try
     }
 
     Console.WriteLine($"Contas de demonstração criadas: {contasCriadas.Valor}.");
+
+    var pedidosCriados = await DadosDeDemonstracao.CriarAsync(connectionString, configuracao, TimeProvider.System);
+    if (pedidosCriados.Falhou)
+    {
+        Console.Error.WriteLine($"Dados de demonstração não criados: {pedidosCriados.Erro.Mensagem}");
+        return 1;
+    }
+
+    Console.WriteLine($"Pedidos de demonstração criados: {pedidosCriados.Valor}.");
     return 0;
 }
 catch (Exception erro)

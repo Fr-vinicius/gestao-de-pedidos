@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Net.Http.Headers;
 using Pedidos.IntegrationTests.Suporte;
 using Shouldly;
 
@@ -13,7 +12,7 @@ public sealed class ClientesTests(BancoFixture banco, ApiFactory fabrica) : ICla
     private const string CodigoDeNaoEncontrado = "cliente.nao_encontrado";
 
     [Fact]
-    public async Task Cadastro_devolve_201_com_o_cliente_e_sem_location()
+    public async Task Cadastro_devolve_201_com_o_cliente_e_o_location()
     {
         using var cliente = fabrica.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
@@ -26,10 +25,10 @@ public sealed class ClientesTests(BancoFixture banco, ApiFactory fabrica) : ICla
             ApiDeCadastrosExtensions.NovaChave());
 
         resposta.StatusCode.ShouldBe(HttpStatusCode.Created);
-        resposta.Headers.Contains(HeaderNames.Location).ShouldBeFalse();
         resposta.Headers.Contains(ApiDeCadastrosExtensions.HeaderDeRepeticao).ShouldBeFalse();
 
         var corpo = await resposta.LerJsonAsync();
+        resposta.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe($"/customers/{corpo.Id()}");
         corpo.EnumerateObject().Select(campo => campo.Name).ShouldBe(["id", "nome", "email", "criado_em"]);
         corpo.Id().Version.ShouldBe(7);
         corpo.GetProperty("nome").GetString().ShouldBe("Maria Souza");

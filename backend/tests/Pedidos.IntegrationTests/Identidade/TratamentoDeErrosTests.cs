@@ -117,6 +117,7 @@ public sealed class TratamentoDeErrosTests(ApiFactory fabrica) : IClassFixture<A
             [
                 "/auth/register", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/me",
                 "/customers", "/customers/{id}", "/products", "/products/{id}",
+                "/orders", "/orders/{id}", "/orders/summary",
             ],
             ignoreOrder: true);
 

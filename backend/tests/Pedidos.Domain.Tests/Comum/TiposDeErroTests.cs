@@ -30,6 +30,7 @@ public sealed class TiposDeErroTests
         { ErrosDeCliente.ComPedidos, TipoDeErro.Conflito },
         { ErrosDeProduto.NaoEncontrado, TipoDeErro.NaoEncontrado },
         { ErrosDeProduto.ComPedidos, TipoDeErro.Conflito },
+        { ErrosDePedido.NaoEncontrado, TipoDeErro.NaoEncontrado },
         {
             ErrosDePedido.TransicaoInvalida(StatusDoPedido.Pendente, StatusDoPedido.Finalizado),
             TipoDeErro.RegraDeNegocio
@@ -71,5 +72,13 @@ public sealed class TiposDeErroTests
         ErroDeDominio.NaoEncontrado("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.NaoEncontrado);
         ErroDeDominio.Conflito("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.Conflito);
         ErroDeDominio.NaoAutorizado("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.NaoAutorizado);
+    }
+
+    [Fact]
+    public void Erro_sem_detalhe_nem_dados_sai_so_com_tipo_codigo_e_mensagem()
+    {
+        ErrosDePedido.NaoEncontrado.Mensagem.ShouldBe("Pedido não encontrado.");
+        ErrosDePedido.NaoEncontrado.Detalhe.ShouldBeNull();
+        ErrosDePedido.NaoEncontrado.Dados.ShouldBeEmpty();
     }
 }

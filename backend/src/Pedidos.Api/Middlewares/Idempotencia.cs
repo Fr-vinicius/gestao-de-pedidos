@@ -2,6 +2,7 @@ using System.Net.Mime;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Pedidos.Application.Comum;
@@ -11,10 +12,10 @@ namespace Pedidos.Api.Middlewares;
 
 /// <summary>
 /// Para POST que cria. Com a mesma Idempotency-Key, a mesma requisição é atendida uma vez só: o
-/// reenvio recebe a resposta guardada, sem rodar o caso de uso de novo. Só resposta de sucesso é
-/// guardada. Qualquer outra desfaz o que a requisição gravou e deixa a chave livre.
+/// reenvio recebe a resposta guardada (status, corpo e Location), sem rodar o caso de uso de novo. Só
+/// resposta de sucesso é guardada. Qualquer outra desfaz o que a requisição gravou e deixa a chave livre.
 /// </summary>
-internal sealed class Idempotencia<TRequisicao>(IRegistroDeIdempotencia registro, IOptions<JsonOptions> json)
+internal sealed class Idempotencia<TRequisicao, TResposta>(IRegistroDeIdempotencia registro, IOptions<JsonOptions> json)
     : IEndpointFilter
 {
     private readonly JsonSerializerOptions _formatoDaApi = json.Value.SerializerOptions;
@@ -40,6 +41,11 @@ internal sealed class Idempotencia<TRequisicao>(IRegistroDeIdempotencia registro
         if (reserva.Valor.RespostaGuardada is { } guardada)
         {
             http.Response.Headers[CabecalhosDeIdempotencia.Repetida] = "true";
+            if (guardada.Location is { } location)
+            {
+                http.Response.Headers.Location = location;
+            }
+
             return TypedResults.Text(guardada.Corpo, MediaTypeNames.Application.Json, Encoding.UTF8, guardada.Status);
         }
 
@@ -48,7 +54,8 @@ internal sealed class Idempotencia<TRequisicao>(IRegistroDeIdempotencia registro
         if (resultado is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 and var status })
         {
             var corpo = JsonSerializer.Serialize((resultado as IValueHttpResult)?.Value, _formatoDaApi);
-            await registro.GuardarRespostaAsync(new RespostaGuardada(status, corpo), cancelamento);
+            var location = (resultado as Created<TResposta>)?.Location;
+            await registro.GuardarRespostaAsync(new RespostaGuardada(status, corpo, location), cancelamento);
         }
         else
         {

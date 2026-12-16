@@ -13,10 +13,6 @@ namespace Pedidos.Migrator;
 /// </summary>
 public static class ContasDeDemonstracao
 {
-    public const string Secao = "Seed";
-
-    private const int Quantidade = 2;
-
     /// <summary>Devolve quantas contas foram criadas nesta execução.</summary>
     public static async Task<Resultado<int>> CriarAsync(
         PedidosDbContext contexto,
@@ -24,32 +20,19 @@ public static class ContasDeDemonstracao
         TimeProvider relogio,
         CancellationToken cancellationToken = default)
     {
-        var seed = configuracao.GetSection(Secao);
-        if (!bool.TryParse(seed["Demo"], out var ligado) || !ligado)
-        {
-            return Resultado.Ok(0);
-        }
-
         var hashDeSenha = new HashDeSenha();
         var agora = relogio.GetUtcNow();
         var criadas = 0;
 
-        for (var numero = 1; numero <= Quantidade; numero++)
+        foreach (var pedida in ContasDoSeed.Ler(configuracao))
         {
-            var enderecoInformado = seed[$"Email{numero}"];
-            var senhaInformada = seed[$"Senha{numero}"];
-            if (string.IsNullOrWhiteSpace(enderecoInformado) || string.IsNullOrWhiteSpace(senhaInformada))
-            {
-                continue;
-            }
-
-            var email = Email.Criar(enderecoInformado);
+            var email = Email.Criar(pedida.Email);
             if (email.Falhou)
             {
                 return email.Erro;
             }
 
-            var senha = Senha.Criar(senhaInformada);
+            var senha = Senha.Criar(pedida.Senha);
             if (senha.Falhou)
             {
                 return senha.Erro;
@@ -60,7 +43,7 @@ public static class ContasDeDemonstracao
                 continue;
             }
 
-            var conta = Conta.Criar(new ContaId(Guid.CreateVersion7(agora)), $"Conta de demonstração {numero}", agora);
+            var conta = Conta.Criar(new ContaId(Guid.CreateVersion7(agora)), $"Conta de demonstração {pedida.Numero}", agora);
             if (conta.Falhou)
             {
                 return conta.Erro;
@@ -69,7 +52,7 @@ public static class ContasDeDemonstracao
             var usuario = Usuario.Criar(
                 new UsuarioId(Guid.CreateVersion7(agora)),
                 conta.Valor.Id,
-                $"Demonstração {numero}",
+                $"Demonstração {pedida.Numero}",
                 email.Valor,
                 hashDeSenha.Gerar(senha.Valor),
                 agora);
