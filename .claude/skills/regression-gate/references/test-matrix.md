@@ -59,8 +59,13 @@ A lista completa dos 14 testes de integração obrigatórios está em `docs/ARQU
 
 O arquivo `.verified.*` é a resposta aprovada e fica versionado. Quando o teste falha, o Verify grava
 um `.received.*` ao lado. Leia a diferença. Se a mudança era pedida, o `.received` vira o novo
-`.verified` e a diferença entra no relatório como comportamento alterado. Se não era, o código está
-errado. `.received.*` nunca é versionado.
+`.verified` (renomear o arquivo) e a diferença entra no relatório como comportamento alterado, com o
+`docs/API.md` junto. Se não era, o código está errado. `.received.*` nunca é versionado.
+
+Golden novo: rode duas vezes seguidas e confira que o `.received` da segunda é igual ao da primeira
+antes de aprovar. O que varia já sai do arquivo (relógios falsos parados, ids numerados, traceparent e
+tokens trocados por marcadores; `docs/ARQUITETURA.md`, "Golden tests"). Valor que muda entre as duas
+rodadas é um scrubber faltando ou um relógio de verdade no caminho, nunca motivo para aprovar.
 
 ## Provar que uma falha já existia
 
