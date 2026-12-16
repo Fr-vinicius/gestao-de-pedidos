@@ -31,6 +31,7 @@ public sealed class IdempotenciaTests(BancoFixture banco, ApiFactory fabrica) : 
         repetida.Header(ApiDeCadastrosExtensions.HeaderDeRepeticao).ShouldBe("true");
         repetida.Content.Headers.ContentType?.ToString().ShouldBe(primeira.Content.Headers.ContentType?.ToString());
         (await repetida.Content.ReadAsStringAsync()).ShouldBe(await primeira.Content.ReadAsStringAsync());
+        repetida.Headers.Location.ShouldNotBeNull().ShouldBe(primeira.Headers.Location);
 
         using var lista = await cliente.ObterAsync(Clientes, sessao.AccessToken);
         (await lista.LerJsonAsync()).GetArrayLength().ShouldBe(1);
@@ -225,6 +226,7 @@ public sealed class IdempotenciaTests(BancoFixture banco, ApiFactory fabrica) : 
 
         using var resposta = await cliente.CriarAsync(Clientes, sessao.AccessToken, Maria, chave);
         var corpo = await resposta.Content.ReadAsStringAsync();
+        var location = resposta.Headers.Location.ShouldNotBeNull().OriginalString;
 
         await using var conexao = await banco.AbrirConexaoAsync(banco.ConexaoDoSuperusuario);
         var gravada = await conexao.UmAsync<string>(
@@ -237,7 +239,8 @@ public sealed class IdempotenciaTests(BancoFixture banco, ApiFactory fabrica) : 
             ("conta", sessao.Conta().Valor),
             ("chave", Guid.Parse(chave)));
 
-        gravada.ShouldBe($"POST /customers|64|Concluida|201|86400|{corpo}");
+        // A coluna guarda o Location ao lado do corpo, e o corpo entra como foi enviado, letra por letra.
+        gravada.ShouldBe($$"""POST /customers|64|Concluida|201|86400|{"location":"{{location}}","corpo":{{corpo}}}""");
     }
 
     // Uma requisição com a chave ainda não terminou: aqui, quem segura a trava dela é o próprio teste.
