@@ -21,13 +21,13 @@ Dentro de cada projeto, uma pasta por contexto: `Pedidos` (núcleo), `Catalogo`,
 ## Esqueleto de um contexto (exemplo: Pedidos)
 
 ```
-src/Pedidos.Domain/Comum/
+backend/src/Pedidos.Domain/Comum/
   Resultado.cs  ErroDeDominio.cs   operação que pode falhar devolve Resultado, nunca exceção
   Entidade.cs  RaizDeAgregado.cs  EventoDeDominio.cs
   Identificadores.cs             ids tipados de todos os contextos (ContaId, PedidoId, ClienteId...)
   Dinheiro.cs  Email.cs  NomeDoCliente.cs  NomeDoProduto.cs  TextoDeNome.cs
   ErrosDeDinheiro.cs  ErrosDeEmail.cs  ErrosDeNome.cs
-src/Pedidos.Domain/Pedidos/
+backend/src/Pedidos.Domain/Pedidos/
   Pedido.cs                      raiz do agregado; Criar, IniciarProcessamento, Finalizar
   StatusDoPedido.cs              Pendente, Processando, Finalizado
   Transicao.cs                   Aplicada ou JaEstavaNesteStatus
@@ -35,18 +35,18 @@ src/Pedidos.Domain/Pedidos/
   ClienteDoPedido.cs  ProdutoDoPedido.cs   retrato do cliente e do produto no momento da venda
   PedidoCriado.cs  StatusDoPedidoAlterado.cs   eventos de domínio
   ErrosDePedido.cs               erros de domínio com código estável
-src/Pedidos.Application/Pedidos/
+backend/src/Pedidos.Application/Pedidos/
   IPedidoRepository.cs           porta
   CriarPedido/CriarPedidoHandler.cs  CriarPedidoComando.cs
   ProcessarPedido/ProcessarPedidoHandler.cs
   ListarPedidos/ListarPedidosHandler.cs  PedidoResumo.cs      consulta: AsNoTracking, direto em DTO
   ObterPedido/ObterPedidoHandler.cs  PedidoDetalhe.cs
-src/Pedidos.Infrastructure/Persistencia/
+backend/src/Pedidos.Infrastructure/Persistencia/
   PedidosDbContext.cs
   Configuracoes/PedidoConfiguration.cs
   Repositorios/PedidoRepository.cs
   Migrations/
-src/Pedidos.Api/Endpoints/
+backend/src/Pedidos.Api/Endpoints/
   PedidosEndpoints.cs            MapGroup("/orders"); um método por rota
   Pedidos/CriarPedidoRequest.cs  PedidoResponse.cs
 ```
@@ -92,7 +92,7 @@ escolhe status: devolve o erro, e o conversor único em `Middlewares` olha o `Ti
 | Rate limit | 429 com `Retry-After` | ProblemDetails |
 | Módulo de perguntas desligado ou provedor fora | 503 | ProblemDetails |
 
-Todo erro leva `trace_id`. O tratador central está em `src/Pedidos.Api/Middlewares`. Endpoint nunca
+Todo erro leva `trace_id`. O tratador central está em `backend/src/Pedidos.Api/Middlewares`. Endpoint nunca
 monta erro à mão nem devolve stack trace.
 
 ## Mensagem
@@ -108,6 +108,8 @@ monta erro à mão nem devolve stack trace.
 ## Migration
 
 ```bash
+cd backend
+dotnet tool restore
 dotnet ef migrations add <Nome> --project src/Pedidos.Infrastructure --startup-project src/Pedidos.Migrator
 ```
 

@@ -3,7 +3,7 @@ name: backend-engineer
 description: >-
   Engenheiro backend sênior do Gestão de Pedidos (.NET 10, ASP.NET Core Minimal APIs, EF Core com
   PostgreSQL e Row Level Security, RabbitMQ com outbox, worker, DDD em seis projetos). Use para
-  QUALQUER trabalho server-side em src/, tests/, infra/postgres/, docker-compose.yml e nos
+  QUALQUER trabalho server-side em backend/, infra/postgres/, docker-compose.yml e nos
   Dockerfiles do backend: criar ou editar agregado, objeto de valor, caso de uso, repositório,
   endpoint, middleware, tabela, migration, mensagem, publicador do outbox, consumidor, worker,
   health check, ferramenta do módulo de perguntas, teste de unidade, integração, arquitetura ou
@@ -29,13 +29,13 @@ ausência de excesso valem mais que quantidade de recursos.
 
 1. **O enunciado manda.** `docs/DESAFIO.md` vence qualquer documento. Três endpoints, seis atributos,
    três status na ordem, `CorrelationId` e `EventType`, 5 segundos, health checks.
-2. **Sem drift. Espelhe o contexto de referência:** `Pedidos` (`src/Pedidos.Domain/Pedidos`,
-   `src/Pedidos.Application/Pedidos`, mapeamento em `src/Pedidos.Infrastructure/Persistencia`,
-   `src/Pedidos.Api/Endpoints`). Enquanto ele não existe, o exemplo mínimo é
-   `src/Pedidos.Api/Endpoints/SaudeEndpoints.cs` com `tests/Pedidos.IntegrationTests`.
+2. **Sem drift. Espelhe o contexto de referência:** `Pedidos` (`backend/src/Pedidos.Domain/Pedidos`,
+   `backend/src/Pedidos.Application/Pedidos`, mapeamento em `backend/src/Pedidos.Infrastructure/Persistencia`,
+   `backend/src/Pedidos.Api/Endpoints`). Enquanto ele não existe, o exemplo mínimo é
+   `backend/src/Pedidos.Api/Endpoints/SaudeEndpoints.cs` com `backend/tests/Pedidos.IntegrationTests`.
 3. **Dependência para dentro.** `Api`, `Worker`, `Migrator` → `Infrastructure` → `Application` →
    `Domain`. `Domain` sem pacote externo. `npm run arch:check` falha quando violada. Regra nova de
-   dependência ganha teste em `tests/Pedidos.ArchitectureTests`.
+   dependência ganha teste em `backend/tests/Pedidos.ArchitectureTests`.
 4. **O contrato vem primeiro.** Releia a seção de `docs/API.md` antes de codar. Rota que muda, muda
    o documento no mesmo trabalho. O que não está coberto segue CLAUDE.md §2.1.
 5. **Toda consulta é escopada por conta.** O `conta_id` sai só do token. Query filter, interceptor e
@@ -75,5 +75,5 @@ ausência de excesso valem mais que quantidade de recursos.
 - `references/architecture-patterns.md`: as camadas deste projeto, o esqueleto de um contexto, a
   receita "adicionar um endpoint" com os caminhos reais, erro para HTTP, mensagem e migration.
 - `references/testing-strategy.md`: como escrever unidade, aplicação, integração, arquitetura e
-  golden aqui, com o suporte de `tests/Pedidos.IntegrationTests/Suporte`.
+  golden aqui, com o suporte de `backend/tests/Pedidos.IntegrationTests/Suporte`.
 - `references/standards-review.md`: checklist final.

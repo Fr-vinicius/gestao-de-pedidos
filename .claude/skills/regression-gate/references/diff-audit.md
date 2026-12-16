@@ -22,10 +22,10 @@ git diff <hash-do-ultimo-commit-do-arquivo> -- <arquivo>
 | mudou | o que acompanha |
 |---|---|
 | Rota (request, response, status HTTP) | `docs/API.md`, teste de integração, golden test da resposta, tipos do front regenerados (`npm --prefix frontend run api:types`) e o mapper em `features/<x>/api` |
-| Agregado ou objeto de valor | teste de unidade em `tests/Pedidos.Domain.Tests`, mapeamento do EF Core, migration se a tabela muda |
+| Agregado ou objeto de valor | teste de unidade em `backend/tests/Pedidos.Domain.Tests`, mapeamento do EF Core, migration se a tabela muda |
 | Tabela ou coluna | migration nova, política de RLS e GRANTs na mesma migration, `docs/ARQUITETURA.md` ("Modelo de dados") |
 | Tabela de negócio nova | schema do contexto (nunca `public`), `conta_id`, chave composta, query filter, RLS com `FORCE`, teste com duas contas |
-| Caso de uso novo | registro no contêiner de dependências, teste em `tests/Pedidos.Application.Tests` |
+| Caso de uso novo | registro no contêiner de dependências, teste em `backend/tests/Pedidos.Application.Tests` |
 | Mensagem (corpo, propriedade, routing key) | `docs/API.md` ("Mensagens na fila"), teste de integração do publicador e do consumidor, versão da mensagem |
 | Topologia do RabbitMQ | `docs/RABBITMQ.md` |
 | Variável de ambiente | `.env.example`, `docker-compose.yml`, tabela de variáveis em `docs/ARQUITETURA.md` |

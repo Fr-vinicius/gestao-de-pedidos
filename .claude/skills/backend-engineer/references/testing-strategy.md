@@ -8,20 +8,20 @@ Ferramentas: xUnit, Shouldly, NetArchTest, Testcontainers, Verify. Nomes de test
 dizendo o comportamento: `Pedido_pendente_vai_para_processando`,
 `Mesma_chave_com_corpo_diferente_devolve_422`.
 
-## Unidade do domínio (`tests/Pedidos.Domain.Tests`)
+## Unidade do domínio (`backend/tests/Pedidos.Domain.Tests`)
 
 Sem dublê, sem I/O. O relógio é um parâmetro (`agora`). Para o agregado `Pedido`: cada transição
 válida, cada inválida (Pendente direto para Finalizado, voltar de Finalizado), a repetida (não gera
 evento nem linha de histórico), e os eventos gerados. Para objetos de valor: válidos, inválidos e
 igualdade por valor (`Dinheiro` recusa mais de duas casas, sem arredondar).
 
-## Aplicação (`tests/Pedidos.Application.Tests`)
+## Aplicação (`backend/tests/Pedidos.Application.Tests`)
 
 Portas trocadas por objetos simples em memória (repositórios falsos) e `FakeTimeProvider`. Cobre o
 caso de uso: sucesso, cada erro de negócio, e que nada foi gravado quando falha. A espera de 5
 segundos do `ProcessarPedido` avança pelo relógio falso, nunca por espera real.
 
-## Integração (`tests/Pedidos.IntegrationTests`)
+## Integração (`backend/tests/Pedidos.IntegrationTests`)
 
 Dependências reais, isoladas e descartáveis: Postgres e RabbitMQ sobem por Testcontainers, com as
 migrations aplicadas do zero. A pasta `Suporte/` concentra a fábrica (`ApiFactory`, sobre
@@ -39,13 +39,13 @@ sobe outro.
 Isolamento: sempre com duas contas. O teste de RLS abre conexão com `pedidos_app` e roda SQL sem
 filtro.
 
-## Arquitetura (`tests/Pedidos.ArchitectureTests`)
+## Arquitetura (`backend/tests/Pedidos.ArchitectureTests`)
 
 NetArchTest sobre os assemblies, ancorado na classe `ReferenciaDoAssembly` de cada projeto. Toda
 regra de dependência de CLAUDE.md §4 tem um teste. Ao criar uma regra, prove uma vez que o teste
 falha com uma violação de verdade antes de confiar nele.
 
-## Golden (`tests/Pedidos.GoldenTests`)
+## Golden (`backend/tests/Pedidos.GoldenTests`)
 
 Verify grava o JSON aprovado em `.verified.json` e compara a cada execução. Cobre as respostas da
 API, a sequência do histórico de status e o fluxo de perguntas com o modelo falso. Campos que variam
@@ -63,5 +63,5 @@ Primeiro o teste que reproduz e falha. Depois a correção. O relatório diz qua
 
 ## Depuração
 
-`dotnet test <projeto> --filter "FullyQualifiedName~<Nome>" --logger "console;verbosity=detailed"`.
+De dentro de `backend/`: `dotnet test <projeto> --filter "FullyQualifiedName~<Nome>" --logger "console;verbosity=detailed"`.
 Contêiner de teste que não sobe: confira se o Docker está ligado antes de mexer no teste.
