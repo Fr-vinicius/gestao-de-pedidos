@@ -34,6 +34,14 @@ npm --prefix frontend install
 npm run verify
 ```
 
+## Estrutura
+
+- `backend/`: solução .NET, com o código em `src/` e os testes em `tests/`.
+- `frontend/`: aplicação React.
+- `infra/`: inicialização do PostgreSQL e configuração do Nginx.
+- `docs/`: contrato da API e arquitetura.
+- `scripts/`: gate de qualidade.
+
 ## Documentação
 
 - `docs/API.md`: contrato da API e das mensagens.

@@ -6,7 +6,8 @@ import { readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// Os comandos rodam de dentro de backend/, para o global.json e o manifesto de ferramentas valerem.
+const BACKEND = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'backend');
 const projects = process.argv.slice(2);
 
 if (projects.length === 0) {
@@ -27,12 +28,12 @@ function hasTestFiles(directory) {
 let failed = false;
 const skipped = [];
 for (const project of projects) {
-  if (!hasTestFiles(join(ROOT, project))) {
+  if (!hasTestFiles(join(BACKEND, project))) {
     skipped.push(project);
     continue;
   }
   const outcome = spawnSync(`dotnet test ${project} --nologo`, {
-    cwd: ROOT,
+    cwd: BACKEND,
     stdio: 'inherit',
     shell: true,
   });

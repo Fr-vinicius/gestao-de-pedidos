@@ -58,7 +58,7 @@ services:
   migrator:
     build:
       context: .
-      dockerfile: src/Pedidos.Migrator/Dockerfile
+      dockerfile: backend/src/Pedidos.Migrator/Dockerfile
     environment:
       ConnectionStrings__Owner: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=pedidos_owner;Password=${POSTGRES_OWNER_PASSWORD};GSS Encryption Mode=Disable"
       Seed__Demo: ${SEED_DEMO:-false}
@@ -73,7 +73,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: src/Pedidos.Api/Dockerfile
+      dockerfile: backend/src/Pedidos.Api/Dockerfile
     environment:
       <<: [*banco-app, *broker, *telemetria]
       ConnectionStrings__Outbox: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=pedidos_outbox;Password=${POSTGRES_OUTBOX_PASSWORD};GSS Encryption Mode=Disable"
@@ -99,7 +99,7 @@ services:
   worker:
     build:
       context: .
-      dockerfile: src/Pedidos.Worker/Dockerfile
+      dockerfile: backend/src/Pedidos.Worker/Dockerfile
     environment:
       <<: [*banco-app, *broker, *telemetria]
       OTEL_SERVICE_NAME: pedidos-worker

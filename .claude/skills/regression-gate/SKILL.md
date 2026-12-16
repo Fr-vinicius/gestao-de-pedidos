@@ -2,7 +2,7 @@
 name: regression-gate
 description: >-
   Gate OBRIGATÓRIO de testes e regressão do Gestão de Pedidos. Use SEMPRE depois de QUALQUER mudança
-  de código em QUALQUER frente (backend .NET em src/ e tests/, frontend React em frontend/,
+  de código em QUALQUER frente (backend .NET em backend/, frontend React em frontend/,
   infraestrutura em docker-compose.yml e infra/), por menor que seja, e ANTES de dizer que algo está
   pronto, funcionando, corrigido, validado, ou de entregar os comandos de commit. Roda a suíte
   inteira (npm run verify: build sem warnings, testes de arquitetura, unidade, integração e golden,

@@ -4,16 +4,16 @@
 
 | nível | onde | comando | precisa de Docker |
 |---|---|---|---|
-| Unidade do domínio | `tests/Pedidos.Domain.Tests` | `npm run back:test` | não |
-| Aplicação (casos de uso com repositórios falsos e `TimeProvider` falso) | `tests/Pedidos.Application.Tests` | `npm run back:test` | não |
-| Arquitetura | `tests/Pedidos.ArchitectureTests` | `npm run arch:check` | não |
-| Integração (Postgres e RabbitMQ reais, descartáveis) | `tests/Pedidos.IntegrationTests` | `npm run back:test:integration` | sim |
-| Golden (JSON aprovado em arquivo) | `tests/Pedidos.GoldenTests` | `npm run back:test:integration` | sim |
+| Unidade do domínio | `backend/tests/Pedidos.Domain.Tests` | `npm run back:test` | não |
+| Aplicação (casos de uso com repositórios falsos e `TimeProvider` falso) | `backend/tests/Pedidos.Application.Tests` | `npm run back:test` | não |
+| Arquitetura | `backend/tests/Pedidos.ArchitectureTests` | `npm run arch:check` | não |
+| Integração (Postgres e RabbitMQ reais, descartáveis) | `backend/tests/Pedidos.IntegrationTests` | `npm run back:test:integration` | sim |
+| Golden (JSON aprovado em arquivo) | `backend/tests/Pedidos.GoldenTests` | `npm run back:test:integration` | sim |
 | Front: model, shared, api, componentes | `frontend/src/**/*.test.ts(x)` | `npm run front:test` | não |
 | Fronteiras do front | `eslint-plugin-boundaries` | `npm run front:lint` | não |
 | Ponta a ponta | `frontend/e2e` | `npm run e2e` (com `npm run compose:up` antes) | sim |
 
-Um teste só: `dotnet test tests/Pedidos.IntegrationTests --filter "FullyQualifiedName~<Nome>"` e
+Um teste só, de dentro de `backend/`: `dotnet test tests/Pedidos.IntegrationTests --filter "FullyQualifiedName~<Nome>"` e
 `npm --prefix frontend run test -- <arquivo>`.
 
 ## O que cada mudança exige

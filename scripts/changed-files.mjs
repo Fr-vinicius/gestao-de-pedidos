@@ -21,7 +21,7 @@ if (!head) {
 }
 
 const FRONTS = [
-  { name: 'back', test: (file) => /^(src|tests)\//.test(file) || /^(Pedidos\.sln|Directory\.Build\.props|global\.json)$/.test(file) },
+  { name: 'back', test: (file) => file.startsWith('backend/') },
   { name: 'front', test: (file) => file.startsWith('frontend/') },
   { name: 'infra', test: (file) => file.startsWith('infra/') || /^(docker-compose\.yml|azure-pipelines\.yml|\.dockerignore|\.env\.example)$/.test(file) },
   { name: 'docs', test: (file) => file.startsWith('docs/') || file === 'README.md' },
@@ -30,8 +30,8 @@ const FRONTS = [
 const frontOf = (file) => FRONTS.find((front) => front.test(file))?.name ?? 'raiz';
 
 const CONFIG_FILE = /(^|\/)(package\.json|tsconfig[^/]*\.json|eslint\.config\.js|vite\.config\.ts|vitest\.config\.ts|playwright\.config\.ts|Directory\.Build\.props|global\.json|\.editorconfig|\.gitignore|\.gitattributes|[^/]+\.csproj|Pedidos\.sln|docker-compose\.yml|Dockerfile)$/;
-const MIGRATION = /^src\/Pedidos\.Infrastructure\/Persistencia\/Migrations\//;
-const TEST_FILE = /^tests\/|\.test\.tsx?$|^frontend\/e2e\/|\.verified\.[a-z]+$/;
+const MIGRATION = /^backend\/src\/Pedidos\.Infrastructure\/Persistencia\/Migrations\//;
+const TEST_FILE = /^backend\/tests\/|\.test\.tsx?$|^frontend\/e2e\/|\.verified\.[a-z]+$/;
 const ENV_FILE = /(^|\/)\.env(\.[^/]*)?$/;
 const LOCKFILE = /(^|\/)package-lock\.json$/;
 

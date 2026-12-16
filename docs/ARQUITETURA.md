@@ -528,4 +528,4 @@ Testes de arquitetura obrigatórios:
 - Um contexto não usa classes internas de outro, e só Identidade usa as tabelas de identidade.
 - No frontend, as regras de dependência entre pastas, entre funcionalidades e do `shared/` (eslint-plugin-boundaries).
 
-Comandos: `dotnet test` na raiz, `npm test` no frontend, `npx playwright test` com o compose de pé.
+Comandos: `npm run verify` na raiz roda tudo. Só o backend: `dotnet test` dentro de `backend/`. Só o frontend: `npm test` dentro de `frontend/`. Ponta a ponta: `npm run e2e`, com o compose de pé.
