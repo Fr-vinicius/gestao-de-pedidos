@@ -2,6 +2,7 @@ using Pedidos.Application.Comum;
 using Pedidos.Application.Pedidos;
 using Pedidos.Application.Pedidos.CriarPedido;
 using Pedidos.Application.Tests.Pedidos.Suporte;
+using Pedidos.Application.Tests.Suporte;
 using Pedidos.Domain.Catalogo;
 using Pedidos.Domain.Clientes;
 using Pedidos.Domain.Comum;
@@ -360,5 +361,25 @@ public sealed class CriarPedidoHandlerTests
         _ambiente.Clientes.Itens.Count.ShouldBe(clientes);
         _ambiente.Produtos.Itens.Count.ShouldBe(produtos);
         _ambiente.UnidadeDeTrabalho.Gravacoes.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Pedido_criado_soma_um_em_pedidos_criados()
+    {
+        using var medicoes = new MedicoesCapturadas(_ambiente.Medidores);
+
+        (await CriarAsync(EmTexto())).Sucesso.ShouldBeTrue();
+
+        medicoes.De(MetricasDePedidos.Criados).ShouldHaveSingleItem().Valor.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Pedido_recusado_nao_soma_em_pedidos_criados()
+    {
+        using var medicoes = new MedicoesCapturadas(_ambiente.Medidores);
+
+        (await CriarAsync(EmTexto(valor: 0m))).Falhou.ShouldBeTrue();
+
+        medicoes.De(MetricasDePedidos.Criados).ShouldBeEmpty();
     }
 }
