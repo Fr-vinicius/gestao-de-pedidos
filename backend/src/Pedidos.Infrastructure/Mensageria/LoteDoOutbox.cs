@@ -14,12 +14,16 @@ internal sealed class LoteDoOutbox : IAsyncDisposable
     private readonly NpgsqlConnection _conexao;
     private readonly NpgsqlTransaction _transacao;
 
-    private LoteDoOutbox(NpgsqlConnection conexao, NpgsqlTransaction transacao, IReadOnlyList<LinhaDoOutbox> linhas)
+    private LoteDoOutbox(NpgsqlConnection conexao, NpgsqlTransaction transacao, long pendentes, IReadOnlyList<LinhaDoOutbox> linhas)
     {
         _conexao = conexao;
         _transacao = transacao;
+        Pendentes = pendentes;
         Linhas = linhas;
     }
+
+    /// <summary>Todas as mensagens sem publicar no começo do ciclo, inclusive as que outra instância travou.</summary>
+    public long Pendentes { get; }
 
     public IReadOnlyList<LinhaDoOutbox> Linhas { get; }
 
@@ -30,6 +34,16 @@ internal sealed class LoteDoOutbox : IAsyncDisposable
     {
         var conexao = await banco.OpenConnectionAsync(cancellationToken);
         var transacao = await conexao.BeginTransactionAsync(cancellationToken);
+
+        // A contagem usa o mesmo índice parcial da leitura do lote (enviada_em nula).
+        long pendentes;
+        await using (var contagem = new NpgsqlCommand(
+            "select count(*) from plataforma.outbox_mensagens where enviada_em is null",
+            conexao,
+            transacao))
+        {
+            pendentes = await contagem.ExecuteScalarAsync(cancellationToken) is long total ? total : 0;
+        }
 
         await using var comando = new NpgsqlCommand(
             """
@@ -60,7 +74,7 @@ internal sealed class LoteDoOutbox : IAsyncDisposable
             }
         }
 
-        return new LoteDoOutbox(conexao, transacao, linhas);
+        return new LoteDoOutbox(conexao, transacao, pendentes, linhas);
     }
 
     public Task MarcarEnviadaAsync(Guid id, DateTimeOffset agora, CancellationToken cancellationToken) =>

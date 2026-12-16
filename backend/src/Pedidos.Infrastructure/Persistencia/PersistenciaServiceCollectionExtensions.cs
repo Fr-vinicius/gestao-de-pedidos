@@ -7,6 +7,7 @@ using Pedidos.Application.Comum;
 using Pedidos.Application.Identidade;
 using Pedidos.Application.Identidade.ObterSessaoAtual;
 using Pedidos.Application.Pedidos;
+using Pedidos.Infrastructure.Observabilidade;
 using Pedidos.Infrastructure.Persistencia.Consultas;
 using Pedidos.Infrastructure.Persistencia.Interceptors;
 using Pedidos.Infrastructure.Persistencia.Plataforma;
@@ -70,6 +71,8 @@ public static class PersistenciaServiceCollectionExtensions
         opcoes
             .UseNpgsql(
                 connectionString,
-                npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", Esquemas.Plataforma))
+                npgsql => npgsql
+                    .MigrationsHistoryTable("__ef_migrations_history", Esquemas.Plataforma)
+                    .ConfigureDataSource(fonte => fonte.ConfigureTracing(RastreamentoDoBanco.Configurar)))
             .UseSnakeCaseNamingConvention();
 }

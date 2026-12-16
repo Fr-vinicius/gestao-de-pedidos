@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pedidos.Application.Identidade;
+using Pedidos.Application.Pedidos;
 using Pedidos.Application.Pedidos.ProcessarPedido;
 using Pedidos.Infrastructure.Identidade;
 using Pedidos.Infrastructure.Mensageria;
@@ -40,6 +41,7 @@ public static class InfraestruturaServiceCollectionExtensions
     public static IServiceCollection AddProcessamentoDePedidos(this IServiceCollection services, IConfiguration configuracao)
     {
         services.AddScoped<ProcessarPedidoHandler>();
+        services.AddSingleton<MetricasDePedidos>();
         services.AddSingleton<LimpezaDeChavesVencidas>();
         services.AddHostedService(provedor => provedor.GetRequiredService<LimpezaDeChavesVencidas>());
 
@@ -72,6 +74,7 @@ public static class InfraestruturaServiceCollectionExtensions
         }
 
         services.AddScoped<AberturaDeSessao>();
+        services.AddSingleton<MetricasDePedidos>();
 
         return services;
     }

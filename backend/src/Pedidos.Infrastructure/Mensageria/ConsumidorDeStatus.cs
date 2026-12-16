@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Pedidos.Application.Comum;
+using Pedidos.Application.Pedidos.Integracao;
 using Pedidos.Application.Pedidos.TempoReal;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -101,13 +104,17 @@ public sealed class ConsumidorDeStatus(
 
     private async Task TratarAsync(IChannel canal, BasicDeliverEventArgs entrega)
     {
+        using var consumo = RastreamentoDaMensageria.IniciarConsumo(OrderStatusChanged.Tipo, entrega);
+
         if (AvisoDeStatusRecebido.Ler(entrega.BasicProperties, entrega.Body) is { } aviso)
         {
+            consumo?.SetTag(Rastreamento.ContaId, aviso.ContaId.ToString()).SetTag(Rastreamento.PedidoId, aviso.PedidoId.ToString());
             distribuidor.Distribuir(aviso);
         }
         else
         {
             // Sem a conta certa não há destino. O aviso nunca vai para todas as telas.
+            consumo?.SetStatus(ActivityStatusCode.Error, "mensagem.invalida");
             logger.AvisoDeStatusDescartado(entrega.BasicProperties.MessageId);
         }
 

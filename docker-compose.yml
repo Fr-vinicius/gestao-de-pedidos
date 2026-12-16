@@ -17,6 +17,11 @@ x-broker: &broker
 x-telemetria: &telemetria
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://observabilidade:18889}
   OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+  # O padrão é 60 segundos: no painel local, o efeito de um pedido aparece nas métricas logo.
+  OTEL_METRIC_EXPORT_INTERVAL: "5000"
+  # Log de console em JSON, com o trace_id, o span_id e o escopo (conta_id, pedido_id) em cada linha.
+  Logging__Console__FormatterName: json
+  Logging__Console__FormatterOptions__IncludeScopes: "true"
 
 services:
   postgres:

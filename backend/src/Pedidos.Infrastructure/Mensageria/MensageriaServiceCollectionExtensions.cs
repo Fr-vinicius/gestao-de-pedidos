@@ -36,6 +36,8 @@ internal static class MensageriaServiceCollectionExtensions
 
         services.AddSingleton<ConexaoDoRabbitMq>();
         services.AddSingleton<Topologia>();
+        services.AddMetrics();
+        services.AddSingleton<MetricasDaMensageria>();
 
         // Broker que não responde no prazo conta como fora do ar, como o banco.
         services.AddHealthChecks().AddCheck<VerificacaoDoRabbitMq>(

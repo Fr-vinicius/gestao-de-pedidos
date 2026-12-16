@@ -1,4 +1,5 @@
 using Npgsql;
+using Pedidos.Infrastructure.Observabilidade;
 
 namespace Pedidos.Infrastructure.Mensageria;
 
@@ -8,7 +9,9 @@ namespace Pedidos.Infrastructure.Mensageria;
 /// </summary>
 public sealed class BancoDoOutbox(string connectionString) : IAsyncDisposable
 {
-    private readonly NpgsqlDataSource _fonte = NpgsqlDataSource.Create(connectionString);
+    private readonly NpgsqlDataSource _fonte = new NpgsqlDataSourceBuilder(connectionString)
+        .ConfigureTracing(RastreamentoDoBanco.Configurar)
+        .Build();
 
     internal Task<LoteDoOutbox> ReservarLoteAsync(int tamanho, CancellationToken cancellationToken) =>
         LoteDoOutbox.ReservarAsync(_fonte, tamanho, cancellationToken);
