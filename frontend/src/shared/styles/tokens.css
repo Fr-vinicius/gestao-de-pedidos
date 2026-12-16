@@ -11,6 +11,7 @@
   --info: #0891B2; --info-strong: #0B6E82; --info-soft: #E3F6FA;
   --shadow-pop: 0 8px 24px rgba(11, 15, 28, .18);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+  --destaque-de-linha: color-mix(in srgb, var(--accent) 24%, var(--card));
 }
 [data-theme="dark"] {
   --panel: #0E1220; --card: #151A2A; --sunken: #1D2335; --tray: #0A0D18;
@@ -32,10 +33,11 @@
 
   --control-sm: 32px; --control-md: 36px; --control-lg: 44px;
 
-  --icon-sm: 16px;
+  --icon-sm: 16px; --dot: 8px;
   --menu-closed: 64px; --menu-open: 248px; --bottom-bar: 56px; --topbar: 56px;
   --avatar: 32px;
-  --content-max: 1280px; --form-max: 400px;
+  --form-max: 400px; --form-section-side: 240px; --form-field-min: 280px;
+  --detail-panel: 480px; --table-row: 48px; --list-max-height: 320px;
 
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --text-num-lg: 28px; --leading-num-lg: 36px;
@@ -46,6 +48,11 @@
   --text-caption: 12px; --leading-caption: 16px;
   --text-input-mobile: 16px;
   --weight-regular: 400; --weight-medium: 500; --weight-strong: 600;
+
+  /* Movimento: a entrada desacelera (curva de saída, o ease-out) e a saída acelera (curva de
+     entrada, o ease-in), mais rápida. Com prefers-reduced-motion, o base.css zera as durações. */
+  --duracao-curta: 180ms; --duracao-media: 220ms; --duracao-destaque: 1500ms;
+  --curva-saida: cubic-bezier(0.22, 1, 0.36, 1); --curva-entrada: cubic-bezier(0.4, 0, 1, 1);
 }
 
 body {

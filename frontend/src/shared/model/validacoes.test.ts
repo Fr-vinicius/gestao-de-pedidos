@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
-import { email, nome, senhaDeEntrada, senhaNova } from './validacoes';
+import {
+  dinheiroPositivo,
+  email,
+  exigirValor,
+  nome,
+  senhaDeEntrada,
+  senhaNova,
+} from './validacoes';
 
 function primeiraMensagem(esquema: z.ZodType, valor: unknown): string | undefined {
   const resultado = esquema.safeParse(valor);
@@ -41,5 +48,26 @@ describe('validacoes', () => {
   it('senha de entrada: só obrigatória', () => {
     expect(primeiraMensagem(senhaDeEntrada, '')).toBe('Campo obrigatório.');
     expect(primeiraMensagem(senhaDeEntrada, '1')).toBeUndefined();
+  });
+
+  it('dinheiro: maior que zero, até duas casas sem arredondar e até o limite do banco', () => {
+    expect(primeiraMensagem(dinheiroPositivo, 0)).toBe('Valor deve ser maior que zero.');
+    expect(primeiraMensagem(dinheiroPositivo, -10)).toBe('Valor deve ser maior que zero.');
+    expect(primeiraMensagem(dinheiroPositivo, 12.345)).toBe('Use no máximo duas casas decimais.');
+    expect(primeiraMensagem(dinheiroPositivo, 10_000_000_000)).toBe(
+      'Valor acima do limite de R$ 9.999.999.999,99.',
+    );
+    expect(primeiraMensagem(dinheiroPositivo, undefined)).toBe('Campo obrigatório.');
+    expect(dinheiroPositivo.parse(249.9)).toBe(249.9);
+    expect(dinheiroPositivo.parse(0.1 + 0.2)).toBeCloseTo(0.3);
+    expect(dinheiroPositivo.parse(9_999_999_999.99)).toBe(9_999_999_999.99);
+  });
+
+  it('exigirValor: nulo é campo obrigatório, e o resto segue para o próximo esquema', () => {
+    const valor = z.number().nullable().transform(exigirValor).pipe(dinheiroPositivo);
+
+    expect(primeiraMensagem(valor, null)).toBe('Campo obrigatório.');
+    expect(primeiraMensagem(valor, 0)).toBe('Valor deve ser maior que zero.');
+    expect(valor.parse(10)).toBe(10);
   });
 });

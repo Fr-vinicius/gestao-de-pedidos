@@ -1,0 +1,171 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.rotulo {
+  color: var(--ink);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+}
+
+.obrigatorio {
+  color: var(--danger);
+}
+
+.caixa {
+  position: relative;
+}
+
+/* No celular, 44px e texto de 16px: abaixo disso o iPhone dá zoom no campo. */
+.entrada {
+  display: block;
+  width: 100%;
+  height: var(--control-lg);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-input-mobile);
+  line-height: var(--leading-body);
+}
+
+.entrada::placeholder {
+  color: var(--muted);
+}
+
+.entrada:hover {
+  border-color: var(--muted);
+}
+
+.entrada:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.entrada[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* A lista flutua: única superfície do campo com sombra. Ocupa a largura do campo, então não sai da tela. */
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  left: 0;
+  z-index: 10;
+  overflow-y: auto;
+  max-height: var(--list-max-height);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-pop);
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista:empty {
+  display: none;
+}
+
+.opcao {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.opcao:hover,
+.opcao[data-ativa] {
+  background: var(--sunken);
+}
+
+.opcao[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lateral {
+  flex: none;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.detalhe {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.situacao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-lg);
+  padding: 0 var(--space-3);
+  color: var(--muted);
+}
+
+.falha {
+  color: var(--danger);
+}
+
+.ajuda,
+.erro {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.ajuda {
+  color: var(--muted);
+}
+
+.erro {
+  color: var(--danger);
+}
+
+@media (min-width: 768px) {
+  .entrada {
+    height: var(--control-sm);
+    font-size: var(--text-body);
+  }
+
+  .opcao {
+    min-height: var(--control-md);
+  }
+}

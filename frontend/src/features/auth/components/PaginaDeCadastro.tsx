@@ -45,7 +45,6 @@ export function PaginaDeCadastro({ entrada }: { entrada: string }) {
   return (
     <LayoutDeAcesso
       titulo="Criar conta"
-      descricao="Cada conta tem os próprios clientes, produtos e pedidos."
       alternativa={
         <Link to={entrada} state={local.state}>
           Entrar com uma conta existente

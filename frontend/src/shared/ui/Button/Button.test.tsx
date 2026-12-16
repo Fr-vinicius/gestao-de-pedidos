@@ -64,4 +64,16 @@ describe('Button', () => {
     expect(botao).toHaveAttribute('type', 'submit');
     expect(aoClicar).not.toHaveBeenCalled();
   });
+
+  it('as variantes trocam só o estilo, o botão continua o mesmo', () => {
+    render(
+      <>
+        <Button variante="danger">Descartar pedido</Button>
+        <Button variante="outline">Continuar editando</Button>
+      </>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Descartar pedido' }).className).toMatch(/danger/);
+    expect(screen.getByRole('button', { name: 'Continuar editando' }).className).toMatch(/outline/);
+  });
 });

@@ -1,27 +1,10 @@
 import { X } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 
+import { focaveis, manterTabDentro } from '@/shared/lib/foco';
+
 import { IconButton } from '../IconButton/IconButton';
 import estilos from './PainelDaConta.module.css';
-
-// O que o Tab alcança dentro do painel. Do grupo de rádios, só a opção marcada entra na ordem.
-const FOCAVEIS = [
-  'a[href]',
-  'button:not(:disabled)',
-  'input:not(:disabled):not([type="radio"])',
-  'input[type="radio"]:checked:not(:disabled)',
-].join(', ');
-
-// Filtra todos os descendentes, em vez de pedir os focáveis direto ao seletor: com uma lista de
-// seletores, o jsdom devolve na ordem da lista e não na ordem do documento.
-function focaveis(raiz: HTMLElement | null): HTMLElement[] {
-  if (!raiz) {
-    return [];
-  }
-  return Array.from(raiz.querySelectorAll<HTMLElement>('*')).filter((elemento) =>
-    elemento.matches(FOCAVEIS),
-  );
-}
 
 interface PainelDaContaProps {
   id: string;
@@ -47,20 +30,7 @@ export function PainelDaConta({ id, titulo, aoFechar, children }: PainelDaContaP
       aoFechar();
       return;
     }
-    if (evento.key !== 'Tab' || !painel.current) {
-      return;
-    }
-    const lista = focaveis(painel.current);
-    const primeiro = lista[0];
-    const ultimo = lista.at(-1);
-    const atual = document.activeElement;
-    if (evento.shiftKey && (atual === primeiro || atual === painel.current)) {
-      evento.preventDefault();
-      ultimo?.focus();
-    } else if (!evento.shiftKey && atual === ultimo) {
-      evento.preventDefault();
-      primeiro?.focus();
-    }
+    manterTabDentro(evento, painel.current);
   }
 
   return (

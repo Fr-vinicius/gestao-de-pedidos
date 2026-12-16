@@ -141,7 +141,6 @@
 
 .conteudo {
   width: 100%;
-  max-width: var(--content-max);
   padding: var(--space-4);
 }
 

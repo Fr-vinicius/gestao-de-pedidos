@@ -1,0 +1,108 @@
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--shell) 40%, transparent);
+  animation: escurecer var(--duracao-media) var(--curva-saida);
+}
+
+/* A saída é o caminho inverso, mais rápida, e para no fim: quem abriu desmonta o painel depois. */
+.fundo[data-saindo] {
+  animation: clarear var(--duracao-curta) var(--curva-entrada) forwards;
+}
+
+/* Só o fundo muda de cor: a opacidade do .fundo apagaria o painel junto. */
+@keyframes escurecer {
+  from {
+    background-color: transparent;
+  }
+}
+
+@keyframes clarear {
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Celular: a tela inteira. A partir de 768px, 480px encostado à direita, com a altura da tela. */
+.painel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  color: var(--ink);
+  animation: entrar var(--duracao-media) var(--curva-saida);
+}
+
+.fundo[data-saindo] .painel {
+  animation: sair var(--duracao-curta) var(--curva-entrada) forwards;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-10));
+  }
+}
+
+@keyframes sair {
+  to {
+    opacity: 0;
+    transform: translateX(var(--space-10));
+  }
+}
+
+.painel:focus-visible {
+  outline: none;
+}
+
+.topo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--topbar);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.acoes {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.corpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .painel {
+    top: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-2);
+    left: auto;
+    width: min(var(--detail-panel), calc(100vw - 2 * var(--space-2)));
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .corpo {
+    padding: var(--space-6);
+  }
+}

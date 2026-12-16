@@ -3,7 +3,7 @@ import { Navigate, type RouteObject } from 'react-router';
 import { PaginaDePerguntas } from '@/features/analises';
 import { PaginaDeCadastro, PaginaDeEntrada, RotaProtegida, RotaPublica } from '@/features/auth';
 import { PaginaDeClientes } from '@/features/clientes';
-import { PaginaDePedidos } from '@/features/pedidos';
+import { PaginaDeNovoPedido, PaginaDePedidos, PainelDoPedido } from '@/features/pedidos';
 import { PaginaDeProdutos } from '@/features/produtos';
 
 import { LayoutDoApp } from './LayoutDoApp';
@@ -30,8 +30,19 @@ export const rotas: RouteObject[] = [
           { path: '/', element: <Navigate to={CAMINHOS.pedidos} replace /> },
           {
             path: CAMINHOS.pedidos,
-            element: <PaginaDePedidos />,
             handle: { titulo: 'Pedidos' } satisfies HandleDaRota,
+            children: [
+              {
+                // A lista fica montada com o painel do pedido por cima, sem perder os filtros.
+                element: <PaginaDePedidos />,
+                children: [{ index: true }, { path: ':id', element: <PainelDoPedido /> }],
+              },
+              {
+                path: 'novo',
+                element: <PaginaDeNovoPedido />,
+                handle: { titulo: 'Novo pedido' } satisfies HandleDaRota,
+              },
+            ],
           },
           {
             path: CAMINHOS.clientes,

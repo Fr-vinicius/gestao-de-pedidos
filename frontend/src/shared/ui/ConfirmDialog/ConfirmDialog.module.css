@@ -1,0 +1,53 @@
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--space-2);
+  background: color-mix(in srgb, var(--shell) 60%, transparent);
+}
+
+.dialogo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: var(--form-max);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
+.titulo {
+  font-size: var(--text-title-section);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
+}
+
+.descricao {
+  color: var(--muted);
+}
+
+/* No celular os botões ficam um sobre o outro, o de confirmar por baixo, perto do polegar. */
+.acoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .fundo {
+    align-items: center;
+  }
+
+  .acoes {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}

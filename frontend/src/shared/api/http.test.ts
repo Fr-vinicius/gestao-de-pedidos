@@ -11,6 +11,7 @@ import {
   iniciarSessao,
   renovarSessao,
   TEXTO_SEM_CONEXAO,
+  tokenDaSessao,
 } from './http';
 
 usarServidorDeTeste();
@@ -276,5 +277,48 @@ describe('http', () => {
 
     expect(erro).toBeInstanceOf(ErroDaApi);
     expect(erro).toMatchObject({ status: 0, semConexao: true, titulo: TEXTO_SEM_CONEXAO });
+  });
+
+  it('envia a chave de idempotência no header Idempotency-Key', async () => {
+    let chave: string | null = null;
+    servidor.use(
+      rede.post('/api/orders', ({ request }) => {
+        chave = request.headers.get('Idempotency-Key');
+        return HttpResponse.json({ id: 'p1' }, { status: 201 });
+      }),
+    );
+    iniciarSessao({ access_token: 'abc' });
+
+    await http.post('/orders', {}, { chaveDeIdempotencia: '0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90' });
+
+    expect(chave).toBe('0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90');
+  });
+
+  it('getComCabecalhos devolve o corpo e os headers da resposta', async () => {
+    servidor.use(
+      rede.get('/api/orders', () =>
+        HttpResponse.json([{ id: 'p1' }], { headers: { 'X-Total-Count': '54' } }),
+      ),
+    );
+    iniciarSessao({ access_token: 'abc' });
+
+    const resposta = await http.getComCabecalhos('/orders');
+
+    expect(resposta.corpo).toEqual([{ id: 'p1' }]);
+    expect(resposta.cabecalhos.get('X-Total-Count')).toBe('54');
+  });
+
+  it('guarda o corpo do ProblemDetails no erro, com os campos próprios dele', async () => {
+    const problema = { title: 'Mais de um cliente com esse nome.', status: 422, campo: 'cliente' };
+    servidor.use(rede.post('/api/orders', () => HttpResponse.json(problema, { status: 422 })));
+    iniciarSessao({ access_token: 'abc' });
+
+    await expect(http.post('/orders', {})).rejects.toMatchObject({ status: 422, corpo: problema });
+  });
+
+  it('tokenDaSessao mostra o token da memória, para o leitor de SSE', () => {
+    expect(tokenDaSessao()).toBeNull();
+    iniciarSessao({ access_token: 'abc' });
+    expect(tokenDaSessao()).toBe('abc');
   });
 });

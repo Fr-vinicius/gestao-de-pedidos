@@ -96,7 +96,20 @@ Alturas: campo e botão pequeno com 32px, botão médio com 36px, alvo de toque 
 
 Borda no lugar de sombra: card em repouso tem borda de 1px e nenhuma sombra. Sombra só no que flutua (menu, modal, painel lateral, toast).
 
-Pontos de quebra: 768px (sem barra inferior, menu recolhido), 1200px (menu aberto, 248px) e 1440px (mais colunas). Conteúdo até 1280px. Tabela rola de lado dentro do próprio contêiner, a página nunca. Toda tela testada em 390px.
+Pontos de quebra: 768px (sem barra inferior, menu recolhido), 1200px (menu aberto, 248px) e 1440px (mais colunas). O conteúdo ocupa a largura toda do painel, em qualquer tela: lista, cards e formulário vão até a borda dele, sem limite de largura. Tabela rola de lado dentro do próprio contêiner, a página nunca. Toda tela testada em 390px.
+
+## Movimento
+
+Movimento só onde ele explica uma mudança de estado, com os tokens de `tokens.css`: `--duracao-curta` (180ms), `--duracao-media` (220ms), `--duracao-destaque` (1,5s), `--curva-saida` (o ease-out, para o que entra) e `--curva-entrada` (o ease-in, para o que sai). Com `prefers-reduced-motion`, nada se move: o `base.css` zera as durações.
+
+| o quê | movimento |
+|---|---|
+| Painel lateral | entra deslizando 40px da direita com fade, em 220ms com a curva de saída; sai pelo mesmo caminho em 180ms com a curva de entrada, e só depois a rota muda |
+| Fundo do painel | escurece com fade junto com a entrada e clareia junto com a saída |
+| Conteúdo da lista de pedidos | fade de 180ms ao abrir a tela |
+| Linha do pedido recém-criado | entra num tom do acento mais forte que o accent-soft (`--destaque-de-linha`, porque a linha também está selecionada, e o accent-soft sozinho não apareceria) e se apaga até o fundo de repouso em 1,5s |
+| Toast | entra subindo 8px em 180ms |
+| Ponto de Processando | pulsa |
 
 ## Tipografia
 
@@ -114,6 +127,8 @@ Inter com fallback de sistema, números tabulares em tudo que é número.
 
 ## Telas e componentes
 
+Título de página, de seção e de card fica sozinho, sem legenda embaixo: nada de frase de apoio que repete ou explica o título. Continuam o rótulo do campo, a ajuda que explica uma regra do campo ("De 8 a 128 caracteres."), a mensagem de erro, o estado vazio e os avisos de estado (tempo real pausado).
+
 Moldura (`AppShell`): menu lateral e topbar na mesma faixa escura, com o painel de conteúdo recuado dentro dela. O `shared/ui` só desenha: a marca, a navegação, a conta, o caminho e a saída chegam por props, e quem liga a sessão à moldura é o `LayoutDoApp`.
 
 - Menu lateral, de cima para baixo: a marca com o botão "Recolher menu" à direita; o bloco da conta (quadrado com as iniciais da conta em accent-soft, o nome da conta e, embaixo, o nome do usuário em caption muted); a navegação (Pedidos, Clientes, Produtos, Perguntas), com o item atual em accent-soft e `aria-current`; no pé, separado por uma linha, o cartão do usuário (círculo com a inicial em accent-solid, nome e e-mail com reticências), a chave de tema "Claro | Escuro" (`Segmented`, com sol e lua) e o "Sair" discreto, em muted.
@@ -122,38 +137,39 @@ Moldura (`AppShell`): menu lateral e topbar na mesma faixa escura, com o painel 
 - Painel de conteúdo: fundo panel, raio de 16px, borda de 1px line (no escuro, panel e shell têm tons próximos) e a moldura aparecendo em volta, 8px à direita e embaixo. Só o painel rola; o menu e a topbar ficam parados.
 - Celular: sem menu lateral. A topbar mostra o caminho, a ação e o botão "Conta" (círculo com a inicial, 44px, `aria-expanded`), que abre o painel da conta logo abaixo dela: diálogo modal com o bloco da conta, o cartão do usuário, a chave de tema e "Sair", foco preso dentro, Esc, "Fechar" e clique fora fecham, e o foco volta ao botão. A navegação fica na barra inferior com os quatro itens, e o painel de conteúdo encosta nela, com 8px de cada lado.
 
-Login e cadastro: formulário centralizado até 400px, senha com botão de mostrar, erro embaixo do campo. No cadastro, a senha tem de 8 a 128 caracteres; no login, só é obrigatória, como no backend, para a tela não contar a regra.
+Login e cadastro: formulário centralizado até 400px, com o título do card ("Entrar", "Criar conta") sem legenda, senha com botão de mostrar, erro embaixo do campo. No cadastro, a senha tem de 8 a 128 caracteres; no login, só é obrigatória, como no backend, para a tela não contar a regra.
 
-Pedidos: cabeçalho com título e botão "Novo pedido". Linha de cards com a contagem por status (Total, Pendentes, Processando, Finalizados), cada um filtrando a lista ao clicar. Busca e filtro de status. Tabela com número do pedido, cliente, produto, valor à direita, selo de status e data relativa ("há 2 min"). Ordena por qualquer coluna, cabeçalho fixo, densidade confortável de 48px, linha inteira clicável. No celular a lista continua tabela, como o enunciado pede (tabela responsiva): mostra pedido, cliente, valor e status, esconde produto e data, e rola de lado dentro do próprio contêiner se precisar. O número do pedido exibido (`#A1B2C3`) são os 6 últimos caracteres hexadecimais do id, em maiúsculas, calculados no frontend por uma função única. Não é campo da API.
+Pedidos: cabeçalho só com o título, e o botão "Novo pedido" na topbar (`AcaoDaPagina`). Linha de cards com a contagem por status (Total, Pendentes, Processando, Finalizados), cada um filtrando a lista ao clicar (clicar no card marcado volta ao Total). Busca (500 ms parada antes de ir para a URL, a mesma espera dos seletores, em `ESPERA_DA_BUSCA_MS`) e filtro de status. Tabela com número do pedido, cliente, produto, valor à direita, selo de status e data relativa ("há 2 min"). Ordena pelas colunas que a API aceita (cliente, produto, valor e data; pedido e status não ordenam), cabeçalho fixo, densidade confortável de 48px, linha inteira clicável e, pelo teclado, o link do número. Filtros, busca, ordem e página ficam na URL, só com o que difere do padrão (20 por página, mais recentes primeiro). Vazio sem filtro: "Nenhum pedido ainda." com "Criar pedido"; com filtro: "Nenhum pedido encontrado para "maria"." ou "Nenhum pedido com o status Pendente.", com "Limpar filtros". Com o tempo real fora, o aviso "Atualização em tempo real pausada. Consultando a cada 3 segundos." fica no topo da lista. No celular a lista continua tabela, como o enunciado pede (tabela responsiva): mostra pedido, cliente, valor e status, esconde produto e data, e rola de lado dentro do próprio contêiner se precisar. O número do pedido exibido (`#A1B2C3`) são os 6 últimos caracteres hexadecimais do id, em maiúsculas, calculados no frontend por uma função única. Não é campo da API.
 
-Detalhe do pedido: painel lateral de 480px por cima da lista, sem perder filtros. Topo com número e selo, dados do pedido, e a linha do tempo do histórico de status com data e hora de cada transição. Esc fecha, setas trocam de pedido.
+Detalhe do pedido: painel lateral de 480px por cima da lista, sem perder filtros, na rota `/pedidos/:id` (o link funciona sozinho e o voltar do navegador fecha). Topo com número e selo, dados do pedido (cliente, produto, valor, criado em), e a linha do tempo do histórico de status com data e hora com segundos de cada transição. Esc, "Fechar" e o clique fora fecham, e o foco volta ao número do pedido na lista. As setas para cima e para baixo (e os dois botões do topo) trocam para o pedido anterior ou o seguinte da página. No celular ocupa a tela inteira. Pedido inexistente ou de outra conta mostra o texto da API ("Pedido não encontrado."), sem "Tentar novamente".
 
 Novo pedido: página própria em /pedidos/novo, com o caminho "Pedidos › Novo pedido" na topbar, no formato de formulário em seções do protótipo.
 
 - Cabeçalho do card com "Novo pedido" à esquerda e "* obrigatório" à direita.
-- Cada seção é uma linha dividida por borda fina. À esquerda, o título da seção com um ponto verde quando ela está completa e uma frase curta em muted. À direita, os campos.
+- O card ocupa a largura toda do painel de conteúdo.
+- Cada seção é uma linha dividida por borda fina. À esquerda, numa coluna de 240px (`--form-section-side`), só o título da seção com um ponto verde quando ela está completa. À direita, os campos, no resto da largura; a partir de 1200px, os campos de uma seção ficam lado a lado (cada um com pelo menos 280px, `--form-field-min`).
 - Rótulo sempre visível acima do campo, asterisco em danger no obrigatório, texto de ajuda embaixo em caption muted, erro embaixo do campo em danger.
-- Blocos internos (card dentro da seção, com borda e raio de 12px) agrupam o que é detalhe da seção.
-- Rodapé fixo no fim do card com "2 de 3 seções completas" à esquerda, e "Cancelar" e "Criar pedido" à direita.
+- Rodapé no fim do card com "1 de 2 seções completas" à esquerda, e "Cancelar" e "Criar pedido" à direita.
 
 Seções:
 
-| seção | descrição à esquerda | campos |
-|---|---|---|
-| Cliente | Quem fez o pedido. A lista mostra apenas os clientes desta conta. | Cliente * (select com busca). A lista mostra todos os clientes que casam com o texto, inclusive os de mesmo nome, cada um com uma segunda linha para diferenciar (e-mail, ou "Sem e-mail", e a data de cadastro). Escolher um item envia o id. Só quando nenhum cliente tem exatamente aquele nome a última opção é "Cadastrar \"Maria Souza\"", que envia o nome em texto e o cadastro nasce com o pedido. |
-| Produto e valor | O que foi vendido e por quanto. | Produto * (select com busca, mostra o preço ao lado do nome, que também diferencia produtos de mesmo nome), com a mesma opção "Cadastrar \"Curso de Excel\"" só para nome que ainda não existe. Valor * em R$, preenchido com o preço do produto e editável, com a ajuda "Preço de cadastro: R$ 249,90." Em produto novo, o valor fica vazio e a ajuda diz "O valor do pedido vira o preço de cadastro." |
-| Processamento | O que acontece depois da criação. | Bloco interno só de leitura com os três passos (Pendente → Processando → Finalizado), a frase "O processamento leva cerca de 5 segundos e o status muda sozinho na lista." e o aviso "Pedidos não podem ser editados depois de criados." |
+| seção | campos |
+|---|---|
+| Cliente | Cliente * (select com busca). O texto digitado é o valor do campo; a lista aparece enquanto se digita, só como ajuda. Ela mostra todos os clientes que casam com o texto, os de nome igual primeiro (inclusive os de mesmo nome, pela consulta com `nome`, porque a lista com `busca` é cortada em 20), cada um com uma segunda linha para diferenciar ("maria@exemplo.com · Cadastrado em 10/12/26 13:00", ou "Sem e-mail · ..."). Sem nenhum cliente parecido, a lista diz "Cliente novo. Cadastro feito ao criar o pedido." |
+| Produto e valor | Produto * (select com busca, mostra o preço ao lado do nome, que também diferencia produtos de mesmo nome), com o mesmo comportamento ("Produto novo. Cadastro feito ao criar o pedido."). Valor * em R$, editável. Escolher um produto na lista preenche o valor com o preço, com a ajuda "Preço de cadastro: R$ 249,90." O texto digitado não preenche o valor, mesmo igual ao nome de um produto da lista. |
 
 Comportamento:
 
-- Cada seletor guarda **ou** o id de um cadastro existente **ou** o nome de um cadastro novo, nunca os dois. No modelo, é uma união discriminada (`{ tipo: 'existente', id } | { tipo: 'novo', nome }`), e o mapper envia `cliente_id` ou `cliente` conforme o tipo. Digitar depois de escolher limpa a escolha.
-- Nome que já existe nunca é enviado em texto pela tela: a pessoa escolhe na lista qual cadastro é, e vai o id. Homônimo novo só se cria nas telas de Clientes e de Produtos. Se a API ainda assim responder 422 de nome ambíguo (outro cadastro igual nasceu no meio do caminho), o seletor reabre com os candidatos da resposta e o erro "Mais de um cliente com esse nome. Selecionar o cliente na lista."
+- Cada seletor guarda **ou** o id do cadastro escolhido na lista **ou** o texto digitado, nunca os dois. No modelo, é uma união discriminada (`{ tipo: 'existente', id, nome } | { tipo: 'texto', nome }`), e o mapper envia `cliente_id` ou `cliente` (e `produto_id` ou `produto`) conforme o tipo. Digitar depois de escolher volta a ser texto.
+- Não há opção "Cadastrar" na lista: o cadastro novo é feito pelo backend. Com o texto, a API procura o cadastro pelo nome na conta: nenhum, cadastra; um, usa esse; mais de um, responde 422 de nome ambíguo, e o seletor reabre com os candidatos da resposta e o erro "Mais de um cliente com esse nome. Selecionar o cliente na lista."
+- Com texto preenchido a seção conta como completa e o campo não mostra "Campo obrigatório."; vazio, continua obrigatório.
+- As buscas dos seletores esperam 500 ms sem tecla antes de ir à API (`ESPERA_DA_BUSCA_MS`).
 - A Idempotency-Key é gerada quando a página abre e é reaproveitada em qualquer reenvio, então dois cliques ou uma nova tentativa depois de erro de rede não criam pedido duplicado.
 - "Criar pedido" fica desativado até as seções obrigatórias estarem completas, e durante o envio mostra "Criando…" com spinner.
 - Erro de validação da API (ProblemDetails) cai no campo certo pelo nome. Erro geral aparece em um alerta no topo do card, e não só no toast.
-- Sucesso volta para a lista, mostra o toast "Pedido criado" e abre o pedido novo no painel lateral, onde dá para acompanhar o status mudando.
-- Sair com dados preenchidos pede confirmação dentro da página.
-- No celular as duas colunas viram uma: título e descrição da seção em cima, campos embaixo, rodapé fixo na base da tela.
+- Sucesso volta para a lista (com os filtros de onde se veio), mostra o toast "Pedido criado" e abre o pedido novo no painel lateral, onde dá para acompanhar o status mudando. A troca é suave (ver "Movimento"): a lista entra com fade, o painel desliza da direita e a linha do pedido novo entra destacada e se apaga.
+- Sair com dados escolhidos pede confirmação dentro da página ("Sair sem criar o pedido?", "Os dados preenchidos serão descartados.", "Continuar editando" e "Descartar pedido"), pelo Cancelar, pelo menu e pelo voltar do navegador. Fechar a aba ou recarregar não pergunta: o único jeito seria o diálogo do navegador.
+- No celular as duas colunas viram uma: título da seção em cima, campos embaixo, rodapé fixo na base da tela.
 
 Cliente e produto: o mesmo formato em seções, com uma seção só (Identificação), dentro de um modal, porque os dois têm poucos campos. Botão desativado com "Salvando…" enquanto envia.
 
@@ -167,7 +183,7 @@ Ação destrutiva pede confirmação dentro da página, nunca com o confirm() do
 
 ## Toast
 
-Canto inferior direito, acima da barra inferior no celular. Entra subindo 8px em 180ms. Some em 5 segundos, pausa com o mouse em cima, no máximo 3 empilhados, o mais novo embaixo.
+Canto inferior direito, acima da barra inferior no celular. Entra subindo 8px em 180ms (`--duracao-curta`). Some em 5 segundos, pausa com o mouse ou o foco em cima, no máximo 3 empilhados, o mais novo embaixo. Cada um tem o botão de ícone "Fechar aviso".
 
 Mudança de status: fundo shell, texto branco, ponto na cor do status. Primeira linha "Pedido #A1B2C3 · Processando", segunda linha com o cliente e o produto em texto secundário. Clicar abre o detalhe do pedido.
 
@@ -179,7 +195,7 @@ Acessibilidade: role="status" e aria-live="polite" para status e sucesso, role="
 
 ## Números e datas
 
-Um formatador só, sempre pt-BR. Moeda "R$ 1.234,56". Inteiro "4.870". Porcentagem "12,4%". Data "17/12/26 14:32", relativa quando é de hoje ("há 3 min"). Sem dado: travessão "—". Sinal de menos tipográfico (−).
+Um formatador só, sempre pt-BR. Moeda "R$ 1.234,56". Inteiro "4.870". Porcentagem "12,4%". Data "17/12/26 14:32", relativa quando é de hoje ("agora", "há 3 min", "há 2 h"). No histórico de status, com segundos ("17/12/26 14:32:05"), porque as transições acontecem com segundos de diferença. Sem dado: travessão "—". Sinal de menos tipográfico (−).
 
 ## Tom de voz
 
@@ -193,14 +209,14 @@ Regras:
 - Erro diz o que houve e como corrigir, em uma frase: "Valor deve ser maior que zero."
 - Carregamento no gerúndio: "Criando…", "Atualizando…".
 - Sem exclamação, sem emoji, sem gíria e sem adjetivo de efeito ("incrível", "fácil").
+- Título de página, de seção e de card sem legenda embaixo. Se o texto só repete ou explica o título, ele sai.
 - Termos fixos: pedido, cliente, produto, valor, status. Os três status sempre com a mesma grafia: Pendente, Processando, Finalizado.
 
 Exemplos:
 
 | lugar | texto |
 |---|---|
-| título da lista | Pedidos |
-| subtítulo | Pedidos criados, com o status atualizado em tempo real. |
+| título da lista | Pedidos (sem legenda embaixo) |
 | vazio | Nenhum pedido ainda. Pedidos novos aparecem aqui assim que são criados. Botão "Criar pedido". |
 | busca sem resultado | Nenhum pedido encontrado para "maria". |
 | login com erro ou bloqueado | E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos. (o mesmo texto nos dois casos: a resposta não diz se o e-mail existe) |
@@ -229,6 +245,7 @@ Exemplos:
   --info: #0891B2; --info-strong: #0B6E82; --info-soft: #E3F6FA;
   --shadow-pop: 0 8px 24px rgba(11, 15, 28, .18);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+  --destaque-de-linha: color-mix(in srgb, var(--accent) 24%, var(--card));
 }
 [data-theme="dark"] {
   --panel: #0E1220; --card: #151A2A; --sunken: #1D2335; --tray: #0A0D18;
@@ -245,4 +262,4 @@ Exemplos:
 
 O tema segue o sistema operacional na primeira visita e fica salvo depois da troca manual.
 
-O foco visível é um contorno sólido de 2px em `--accent`, definido em `base.css`: o `--focus-ring` translúcido sozinho fica abaixo de 3:1. As medidas sem cor (ícone, avatar, menu aberto e fechado, topbar, barra inferior, largura do conteúdo e do formulário, texto de campo no celular) também são tokens, em `tokens.css`.
+O foco visível é um contorno sólido de 2px em `--accent`, definido em `base.css`: o `--focus-ring` translúcido sozinho fica abaixo de 3:1. As medidas sem cor (ícone, ponto de status, avatar, menu aberto e fechado, topbar, barra inferior, largura do formulário de acesso, coluna do título e largura mínima de campo do formulário em seções, painel lateral, linha da tabela, altura máxima da lista do seletor, texto de campo no celular) e as de movimento (durações e curvas) também são tokens, em `tokens.css`.

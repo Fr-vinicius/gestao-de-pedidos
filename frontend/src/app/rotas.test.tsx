@@ -23,8 +23,31 @@ const SEM_SESSAO = HttpResponse.json(
   { status: 401 },
 );
 
+// Com sessão, a moldura abre o tempo real e a lista de pedidos consulta a API. O stream fica
+// pendente: aqui importa só quem o abre e quando ele fecha (o tempo real tem testes próprios).
+// Abortar uma resposta em stream do MSW no meio do teste derruba o undici do Node com um assert.
+function comPedidosVazios() {
+  const streams: Request[] = [];
+  servidor.use(
+    rede.get('/api/orders', () =>
+      HttpResponse.json([], {
+        headers: { 'X-Total-Count': '0', 'X-Pagina': '1', 'X-Tamanho': '20' },
+      }),
+    ),
+    rede.get('/api/orders/summary', () =>
+      HttpResponse.json({ pendente: 0, processando: 0, finalizado: 0 }),
+    ),
+    rede.get('/api/orders/stream', ({ request }) => {
+      streams.push(request);
+      return new Promise<never>(() => {});
+    }),
+  );
+  return streams;
+}
+
 function comSessaoNoCookie() {
-  const contagem = { renovacoes: 0 };
+  const streams = comPedidosVazios();
+  const contagem = { renovacoes: 0, streams };
   servidor.use(
     rede.post('/api/auth/refresh', () => {
       contagem.renovacoes += 1;
@@ -55,6 +78,7 @@ function renderizarApp(caminho: string) {
 
 describe('rotas do app', () => {
   it('ao abrir (ou depois de um F5), restaura a sessão pelo cookie antes de decidir, sem mostrar o login', async () => {
+    comPedidosVazios();
     servidor.use(
       rede.post('/api/auth/refresh', async () => {
         await delay(50);
@@ -130,8 +154,32 @@ describe('rotas do app', () => {
     }
   });
 
-  it('sair encerra a sessão no servidor, limpa o cache e volta ao login', async () => {
+  it('com sessão, a moldura abre um stream de tempo real só, com o token', async () => {
+    const { streams } = comSessaoNoCookie();
+    renderizarApp('/clientes');
+
+    await waitFor(() => expect(streams.filter((stream) => !stream.signal.aborted)).toHaveLength(1));
+    const aberto = streams.find((stream) => !stream.signal.aborted);
+    expect(aberto?.headers.get('Authorization')).toBe('Bearer token-do-teste');
+  });
+
+  it('a rota de novo pedido mostra o caminho completo na topbar', async () => {
     comSessaoNoCookie();
+    servidor.use(
+      rede.get('/api/customers', () => HttpResponse.json([])),
+      rede.get('/api/products', () => HttpResponse.json([])),
+    );
+    renderizarApp('/pedidos/novo');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Novo pedido' }),
+    ).toBeInTheDocument();
+    const topbar = screen.getByRole('button', { name: 'Conta' }).closest('header');
+    expect(topbar).toHaveTextContent('Pedidos › Novo pedido');
+  });
+
+  it('sair encerra a sessão no servidor, limpa o cache e volta ao login', async () => {
+    const { streams } = comSessaoNoCookie();
     let autorizacaoDoLogout: string | null = null;
     servidor.use(
       rede.post('/api/auth/logout', ({ request }) => {
@@ -150,6 +198,9 @@ describe('rotas do app', () => {
     expect(router.state.location.state).toBeNull();
     expect(clienteDeConsultas.getQueryCache().getAll()).toHaveLength(0);
     expect(screen.queryByText(/Sessão expirada/)).not.toBeInTheDocument();
+    // O tempo real fecha com a sessão.
+    expect(streams.length).toBeGreaterThan(0);
+    expect(streams.every((stream) => stream.signal.aborted)).toBe(true);
   });
 
   it('falha ao sair mantém a sessão e mostra o erro', async () => {
@@ -163,9 +214,11 @@ describe('rotas do app', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão com o servidor.');
     expect(screen.getByRole('heading', { level: 1, name: 'Pedidos' })).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum pedido ainda.')).toBeInTheDocument();
   });
 
   it('sessão que expira no meio do uso volta ao login com o aviso e guarda a rota', async () => {
+    comPedidosVazios();
     servidor.use(
       rede.post('/api/auth/refresh', () => HttpResponse.json(SESSAO), { once: true }),
       rede.post('/api/auth/refresh', () => SEM_SESSAO.clone()),

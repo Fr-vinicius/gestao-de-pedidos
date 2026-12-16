@@ -1,0 +1,121 @@
+.titulo {
+  font-size: var(--text-title-section);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
+  white-space: nowrap;
+}
+
+.dados {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.dados dt {
+  color: var(--muted);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.dados dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.valor {
+  font-size: var(--text-title-section);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
+}
+
+.historico {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.subtitulo {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+}
+
+.linhaDoTempo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada passo: a marca na linha vertical, o status e a hora. A linha liga uma marca à seguinte. */
+.passo {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--icon-sm) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+}
+
+.passo:last-child {
+  padding-bottom: 0;
+}
+
+.passo:not(:last-child)::before {
+  position: absolute;
+  top: calc(var(--leading-body) / 2 + var(--dot));
+  bottom: 0;
+  left: calc(var(--icon-sm) / 2 - 0.5px);
+  width: 1px;
+  background: var(--line-strong);
+  content: '';
+}
+
+.marca {
+  justify-self: center;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+}
+
+.warning {
+  background: var(--warning);
+}
+
+.accent {
+  background: var(--accent);
+}
+
+.success {
+  background: var(--success);
+}
+
+.status {
+  font-weight: var(--weight-medium);
+}
+
+.quando {
+  color: var(--muted);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+}
+
+.carregando {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+@media (min-width: 768px) {
+  .dados {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

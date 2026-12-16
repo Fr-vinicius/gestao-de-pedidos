@@ -40,7 +40,7 @@ Regra: se não sabe nada do negócio, é global. Se sabe o que é pedido, client
 ```
 src/shared/
   ui/                         componentes do design system, sem regra de negócio
-    Button/                   primary, outline, ghost, danger · sm 32, md 36, lg 44 · estado carregando
+    Button/                   primary, outline, ghost, danger · estado carregando · 44px no celular, 36px a partir de 768px
     IconButton/
     TextField/                rótulo, ajuda, erro, obrigatório
     MoneyField/               campo de R$ com máscara
@@ -48,27 +48,32 @@ src/shared/
     Combobox/                 dropdown com busca
     Checkbox/, Switch/, Segmented/
     SearchInput/
-    FormSection/              a linha do formulário em seções (título, ponto verde, descrição, campos)
-    FormFooter/               "2 de 3 seções completas", Cancelar, ação principal
+    FormSection/              a linha do formulário em seções (título com o ponto verde, campos)
+    FormFooter/               "1 de 2 seções completas", Cancelar, ação principal
     Modal/, ConfirmDialog/, DetailPanel/
-    Table/                    Th, Td, ordenação, densidade, linhas alternadas
+    Table/                    Table, Th (ordenação com aria-sort), Td, Linha (clicável, selecionada), densidade, linhas alternadas
     Pagination/
     Badge/                    tons: success, warning, accent, info, danger, neutral
-    Toast/                    componente, fila e useToast
+    Toast/                    ProvedorDeToasts (a fila, no app) e useToast
     Alert/, EmptyState/, ErrorState/, Skeleton/, Spinner/
-    PageHeader/, KpiCard/
+    PageHeader/               só o título da página, sem legenda
+    KpiCard/
     AppShell/                 menu lateral recolhível, topbar com caminho e AcaoDaPagina, painel de conteúdo; no celular, barra inferior e painel da conta
   model/
-    dinheiro.ts
-    validacoes.ts             regras atômicas: obrigatorio, email, dinheiroPositivo, uuid, tamanhoMaximo
+    dinheiro.ts               a máscara do campo de R$ (dígitos como centavos, texto colado)
+    escolhaDeCadastro.ts      a união { tipo: 'existente', id, nome } | { tipo: 'texto', nome } e a comparação de nomes da API
+    validacoes.ts             regras atômicas: obrigatorio, nome, email, dinheiroPositivo, exigirValor
   lib/
-    formatadores.ts           moeda, número, porcentagem, data, data relativa (sempre pt-BR)
+    formatadores.ts           moeda, número, decimal, data, data com segundos, data relativa (sempre pt-BR)
     idempotencia.ts           gerar a chave de idempotência
+    foco.ts                   focáveis e Tab preso dentro de diálogo
   api/
-    http.ts                   cliente base: token em memória, refresh, ProblemDetails
-    sse.ts                    leitura de SSE via fetch
+    http.ts                   cliente base: token em memória, refresh, ProblemDetails, Idempotency-Key, headers da lista
+    sse.ts                    stream de SSE via fetch com o token: renova, reconecta com espera crescente e avisa a queda
   hooks/
-    useTema.ts, useMediaQuery.ts, useDebounce.ts
+    useTema.ts, useMediaQuery.ts, useAgora.ts, useCampoDeEscolha.ts
+    useDebounce.ts            e ESPERA_DA_BUSCA_MS (500 ms), a espera única das buscas digitadas
+  testes/                     só para os testes: MSW, tela simulada, stream de SSE controlado e renderizarRotas
 ```
 
 Validações: as regras atômicas ficam em `shared/model/validacoes.ts`, e cada funcionalidade monta o próprio schema com elas. Assim cada mensagem de erro existe em um lugar só e o pedido e o produto usam exatamente a mesma regra de valor.
@@ -124,17 +129,27 @@ export const pedidosApi = {
 // features/pedidos/hooks/useCriarPedido.ts
 export function useCriarPedido() {
   const qc = useQueryClient();
-  const [chave] = useState(() => gerarChaveDeIdempotencia());
-  return useMutation({
+  const [chave] = useState(gerarChaveDeIdempotencia);
+  const mutacao = useMutation({
     mutationFn: (dados: NovoPedido) => pedidosApi.criar(dados, chave),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['pedidos'] }),
   });
+  // A falha chega à tela já traduzida pela api/: erro por campo, candidatos do 422 e erro geral.
+  return {
+    enviando: mutacao.isPending,
+    enviar: (dados: NovoPedido, { aoCriar, aoFalhar }) =>
+      mutacao.mutate(dados, { onSuccess: aoCriar, onError: (e) => aoFalhar(falhaAoCriar(e)) }),
+  };
 }
 
-// features/pedidos/components/NovoPedidoPage.tsx
-const form = useForm<NovoPedido>({ resolver: zodResolver(novoPedidoSchema) });
+// features/pedidos/components/PaginaDeNovoPedido.tsx
+const form = useForm<FormularioDoNovoPedido, unknown, NovoPedido>({
+  resolver: zodResolver(novoPedidoSchema),
+});
 const criar = useCriarPedido();
-const onSubmit = form.handleSubmit((dados) => criar.mutate(dados));
+const enviar = form.handleSubmit((dados) => criar.enviar(dados, { aoCriar, aoFalhar }));
 ```
 
 Rotas: `/entrar`, `/cadastro`, `/pedidos`, `/pedidos/novo`, `/pedidos/:id` (abre a lista com o painel lateral), `/clientes`, `/produtos`, `/perguntas`.
+
+Tempo real: o `TempoRealDePedidos` (exportado por `pedidos/index.ts`) fica no `LayoutDoApp`, que só existe com sessão. Ele mantém o stream (um por aba, fechado ao sair), aplica cada aviso no cache do TanStack Query, mostra o toast e diz às telas, por contexto, se o tempo real está de pé; com ele fora, as consultas da tela se repetem a cada 3 segundos (`refetchInterval`).

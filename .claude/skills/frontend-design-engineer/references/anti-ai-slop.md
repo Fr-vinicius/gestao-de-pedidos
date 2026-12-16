@@ -12,11 +12,11 @@ auditoria.
 | Azul do acento em tudo | O acento (`--accent`) é holofote: ação principal, foco, linha selecionada, status Processando. Um botão primário por tela |
 | Sombra e raio grande em toda superfície | Borda no lugar de sombra. Sombra só no que flutua (menu, modal, painel lateral, toast). Raios da escala: 4, 8, 12, 16 |
 | Três cards com ícone em quadrado arredondado, título e duas linhas cinza | Cards de contagem mostram número e rótulo, e filtram a lista ao clicar. Nada decorativo |
-| Tudo centralizado numa coluna estreita | Conteúdo alinhado à esquerda, até 1280px, com a tabela ocupando a largura |
+| Tudo centralizado numa coluna estreita | Conteúdo alinhado à esquerda, ocupando a largura toda do painel, com a tabela e o formulário de borda a borda |
 | Emoji como ícone | Ícones do lucide-react, 16 ou 20px, com a cor do texto ao lado |
 | Espaço uniforme sem ritmo | Escala 4 a 40. Mais espaço entre grupos do que dentro do grupo |
 | Dado de exemplo arrumado demais | Teste com nome longo, valor de 7 dígitos, lista vazia e lista de 100 linhas |
-| Animação por enfeite | Só o toast (sobe 8px em 180ms) e o ponto pulsando de Processando. Tudo parado com `prefers-reduced-motion` |
+| Animação por enfeite | Só o que explica uma mudança de estado: o toast (sobe 8px), o painel lateral (desliza da direita e volta), o fundo dele, o fade da lista, o destaque da linha recém-criada e o ponto pulsando de Processando. Durações e curvas dos tokens. Tudo parado com `prefers-reduced-motion` |
 | Cor como única pista | O status sempre aparece escrito, com o selo e o ponto |
 | Número em fonte proporcional | Números tabulares em tudo que é número, valor alinhado à direita |
 | `confirm()` e `alert()` do navegador | Confirmação dentro da página, com o `ConfirmDialog` |
@@ -26,6 +26,7 @@ auditoria.
 | sinal | no lugar |
 |---|---|
 | Fala com a pessoa: "Você ainda não tem pedidos", "Seus pedidos" | "Nenhum pedido ainda." "Pedidos" |
+| Legenda embaixo do título que repete ou explica o título | Título sozinho, na página, na seção e no card |
 | Primeira pessoa do sistema: "Não conseguimos carregar", "Vamos criar" | "Não foi possível carregar os pedidos. Tentar novamente." |
 | Interjeição e entusiasmo: "Pronto!", "Tudo certo!", "Ops!" | "Pedido criado" |
 | Adjetivo de efeito: "rápido", "fácil", "incrível" | Sem adjetivo |

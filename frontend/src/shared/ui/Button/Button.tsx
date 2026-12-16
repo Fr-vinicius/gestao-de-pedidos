@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { Spinner } from '../Spinner/Spinner';
 import estilos from './Button.module.css';
 
-type Variante = 'primary' | 'outline' | 'ghost';
+type Variante = 'primary' | 'outline' | 'ghost' | 'danger';
 
 interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   children: ReactNode;
@@ -13,6 +13,7 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
   /** Desativa o botão e troca o ícone pelo spinner. O texto em gerúndio vem de quem usa. */
   carregando?: boolean;
   larguraTotal?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({
