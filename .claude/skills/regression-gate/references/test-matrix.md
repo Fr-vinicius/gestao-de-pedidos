@@ -24,10 +24,12 @@ Um teste só: `dotnet test tests/Pedidos.IntegrationTests --filter "FullyQualifi
 |---|---|
 | Agregado, transição de status | unidade: cada transição válida, cada inválida, a repetida, e os eventos gerados |
 | Objeto de valor | unidade: valores válidos, inválidos e igualdade |
+| Erro de domínio novo | entra em `TiposDeErroTests`, com o tipo que decide a resposta |
+| `DELETE` de cliente ou de produto | integração: exclui (204), inexistente ou de outra conta (404), com pedido (409 e o cadastro continua lá) |
 | Caso de uso | aplicação: sucesso, cada erro de negócio, e o que não pode acontecer (nada gravado quando falha) |
 | Endpoint | integração: sucesso, 400 de validação com `errors` por campo, 401 sem token, 404 de recurso de outra conta, cada erro documentado em `docs/API.md`; golden da resposta de sucesso |
 | POST que cria | integração: mesma `Idempotency-Key` com mesmo corpo, com corpo diferente (422), sem a chave (400) |
-| `POST /orders` | integração: cliente e produto em texto que já existem (não duplica cadastro), em texto novos (cadastra na mesma transação), em texto com mais de um cadastro de mesmo nome (422 com os candidatos da própria conta e nenhum de outra), por id, as duas formas do mesmo campo (400), nenhuma forma (400), produto arquivado (422), id de outra conta (404), e dois pedidos simultâneos com o mesmo nome novo criando um cadastro só |
+| `POST /orders` | integração: cliente e produto em texto que já existem (não duplica cadastro), em texto novos (cadastra na mesma transação), em texto com mais de um cadastro de mesmo nome (422 com os candidatos da própria conta e nenhum de outra), por id, as duas formas do mesmo campo (400), nenhuma forma (400), id de outra conta (404), e dois pedidos simultâneos com o mesmo nome novo criando um cadastro só |
 | Tabela de negócio | integração: SQL direto com `pedidos_app` não vê outra conta; duas contas na mesma conexão do pool |
 | Migration | sobe do zero num contêiner limpo (o `ApiFactory` de integração já faz isso); nenhuma tabela, enum, view ou sequência no schema `public` |
 | Outbox, publicador | integração: pedido, histórico e outbox na mesma transação; mensagem com `correlation_id` e `type` certos |

@@ -140,6 +140,8 @@ Regras conferidas por `npm run arch:check` (`tests/Pedidos.ArchitectureTests`):
 3. `Api` e `Worker` não usam o `DbContext` direto. Só casos de uso.
 4. Um contexto não usa classes internas de outro. Só Identidade usa as tabelas de identidade.
 5. Agregados se referenciam só por id. Nada altera o status do pedido fora do agregado `Pedido`.
+6. No domínio, um contexto não depende de outro: o que cruza contextos mora em `Comum`.
+7. `Pedidos.Domain` e `Pedidos.Application` não declaram classe de exceção (§9, "Falhas").
 
 No frontend, funcionalidades com camadas leves (`api`, `model`, `hooks`, `components`) e um
 `shared/` global, conferidas pelo `eslint-plugin-boundaries` no `npm run lint`: componente nunca
@@ -195,7 +197,10 @@ Convenções do guia §8, com o que é deste projeto (`docs/API.md`, "Convençõ
 - Listas devolvem **array**. Paginação opcional por query, totais em `X-Total-Count`, `X-Pagina` e
   `X-Tamanho`.
 - Erro sempre em ProblemDetails com `trace_id`. Validação com `errors` por campo, nos nomes do JSON.
-  O tratador central fica em `src/Pedidos.Api/Middlewares`. Nenhum endpoint monta erro à mão.
+  O tratador central fica em `src/Pedidos.Api/Middlewares`. Nenhum endpoint monta erro à mão nem
+  escolhe o status de um erro: o status sai do tipo do erro (§9, "Falhas").
+- Pedido não tem edição nem exclusão. Cliente e produto têm edição e exclusão; cadastro com pedido
+  não é excluído (409). Um pedido tem um produto só. Decisões do dono em 16/12/2026.
 - Todo POST que cria (`/orders`, `/customers`, `/products`) exige `Idempotency-Key`.
 - Cada endpoint tem `Request` e `Response` próprios, em records. A entidade nunca sai pela API.
 - Tudo autenticado, menos `/auth/register`, `/auth/login`, `/auth/refresh` e `/health/*`.
@@ -261,6 +266,17 @@ Quem aplica é o serviço `migrator` do compose.
   resto segue o ecossistema (`usePedidos`, `Button`). Nomes seguem o glossário de
   `docs/ARQUITETURA.md` ("Linguagem ubíqua").
 - Nenhuma regra de negócio fora do domínio e dos casos de uso.
+- **Falhas: um padrão só** (decisão do dono, 16/12/2026). Falha esperada é sempre `Resultado` com
+  `ErroDeDominio`, do domínio até o endpoint: validação, regra de negócio, não encontrado, conflito e
+  sessão inválida. Ninguém lança exceção nem usa `try/catch` para essas situações. Exceção fica para
+  defeito de programação e falha de infraestrutura (banco, broker, provedor), e sobe até o tratador
+  central.
+  - Todo `ErroDeDominio` tem um `TipoDeErro`, e **só o tipo decide a resposta**: `Validacao` 400,
+    `NaoAutorizado` 401, `NaoEncontrado` 404, `Conflito` 409, `RegraDeNegocio` 422. Essa conversão
+    existe em um lugar só, em `src/Pedidos.Api/Middlewares`.
+  - Erro novo nasce em `ErrosDe<Tipo>.cs`, ao lado do tipo dono dele, com código estável no formato
+    `contexto.motivo` e mensagem em uma frase, e entra em `TiposDeErroTests`.
+  - Quem recebe um `Resultado` confere antes de usar o valor. Nunca se ignora um `Resultado`.
 - Comentário explica o porquê e o custo da decisão, nunca o quê.
 - C#: `Nullable` ligado, warnings como erro, records imutáveis para Request, Response e objetos de
   valor, ids tipados. TypeScript: `strict`, sem `any`, dado externo entra como `unknown`.

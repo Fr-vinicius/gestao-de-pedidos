@@ -13,18 +13,27 @@ O detalhe de cada decisão está em `docs/ARQUITETURA.md`. Aqui fica o "onde ent
 | `Pedidos.Worker` | consumidor que chama o caso de uso `ProcessarPedido` | `Application`, `Infrastructure` (só para registrar) | `DbContext` direto, regra de negócio |
 | `Pedidos.Migrator` | aplica migrations, roda o seed de demonstração, termina | `Infrastructure` | |
 
+No domínio, um tipo por arquivo (os ids tipados dividem `Identificadores.cs`), os erros de cada tipo em `ErrosDe<Tipo>.cs` ao lado dele, e um contexto nunca referencia outro: o que cruza contextos mora em `Comum`.
+
 Dentro de cada projeto, uma pasta por contexto: `Pedidos` (núcleo), `Catalogo`, `Clientes`,
 `Identidade`, `Analises` (só leitura, só em `Application`), mais `Comum`.
 
 ## Esqueleto de um contexto (exemplo: Pedidos)
 
 ```
+src/Pedidos.Domain/Comum/
+  Resultado.cs  ErroDeDominio.cs   operação que pode falhar devolve Resultado, nunca exceção
+  Entidade.cs  RaizDeAgregado.cs  EventoDeDominio.cs
+  Identificadores.cs             ids tipados de todos os contextos (ContaId, PedidoId, ClienteId...)
+  Dinheiro.cs  Email.cs  NomeDoCliente.cs  NomeDoProduto.cs  TextoDeNome.cs
+  ErrosDeDinheiro.cs  ErrosDeEmail.cs  ErrosDeNome.cs
 src/Pedidos.Domain/Pedidos/
   Pedido.cs                      raiz do agregado; Criar, IniciarProcessamento, Finalizar
   StatusDoPedido.cs              Pendente, Processando, Finalizado
+  Transicao.cs                   Aplicada ou JaEstavaNesteStatus
   AlteracaoDeStatus.cs           linha do histórico, parte do agregado
-  PedidoId.cs                    id tipado sobre UUID v7
-  Eventos/PedidoCriado.cs  Eventos/StatusDoPedidoAlterado.cs
+  ClienteDoPedido.cs  ProdutoDoPedido.cs   retrato do cliente e do produto no momento da venda
+  PedidoCriado.cs  StatusDoPedidoAlterado.cs   eventos de domínio
   ErrosDePedido.cs               erros de domínio com código estável
 src/Pedidos.Application/Pedidos/
   IPedidoRepository.cs           porta
@@ -49,7 +58,7 @@ src/Pedidos.Api/Endpoints/
    domínio. Transição repetida devolve "já estava neste status", sem evento nem histórico.
 3. **Aplicação.** Um handler. Comando passa pelo agregado e pelo repositório. Consulta projeta em DTO
    com `AsNoTracking`. Regra que envolve mais de um agregado (cliente e produto da mesma conta,
-   produto ativo, busca ou cadastro por nome quando o pedido chega em texto) fica no handler.
+   busca ou cadastro por nome quando o pedido chega em texto) fica no handler.
 4. **Infraestrutura.** Mapeamento, repositório, migration quando a tabela muda.
 5. **Borda.** `Request` e `Response` em records, com os nomes do JSON em `snake_case`. O endpoint só
    valida a entrada, chama o handler e converte o resultado. Em POST que cria, aplique o filtro de
@@ -60,13 +69,24 @@ src/Pedidos.Api/Endpoints/
 
 ## Erro de domínio para HTTP
 
+Falha esperada é `Resultado` com `ErroDeDominio`, em todas as camadas (CLAUDE.md §9). O endpoint não
+escolhe status: devolve o erro, e o conversor único em `Middlewares` olha o `TipoDeErro`.
+
+| `TipoDeErro` | status |
+|---|---|
+| `Validacao` | 400 |
+| `NaoAutorizado` | 401 |
+| `NaoEncontrado` | 404 |
+| `Conflito` | 409 |
+| `RegraDeNegocio` | 422 |
+
 | situação | status | corpo |
 |---|---|---|
 | Entrada inválida | 400 | ProblemDetails com `errors` por campo, nos nomes do JSON |
 | `Idempotency-Key` ausente em POST que cria | 400 | ProblemDetails |
 | Sem token ou token inválido | 401 | ProblemDetails |
 | Recurso inexistente **ou de outra conta** | 404 | ProblemDetails |
-| Mesma chave de idempotência ainda em andamento | 409 | ProblemDetails |
+| Mesma chave de idempotência ainda em andamento; excluir cliente ou produto que tem pedido | 409 | ProblemDetails |
 | Mesma chave com corpo diferente; regra de negócio violada | 422 | ProblemDetails |
 | Pedido em texto com mais de um cadastro de mesmo nome | 422 | ProblemDetails com `campo` e `candidatos` |
 | Rate limit | 429 com `Retry-After` | ProblemDetails |

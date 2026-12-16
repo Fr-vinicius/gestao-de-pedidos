@@ -14,6 +14,8 @@ Passe por esta lista antes de chamar a `regression-gate`. Cada item é do `CLAUD
 ## Arquitetura
 
 - [ ] Regra de negócio só no domínio e nos casos de uso.
+- [ ] Falha esperada é `Resultado` com `ErroDeDominio` tipado. Nenhum `throw` nem `try/catch` para regra, validação, não encontrado, conflito ou sessão.
+- [ ] Nenhum `Resultado` ignorado. Nenhum endpoint escolhendo status de erro.
 - [ ] `Domain` sem pacote externo; `Application` sem `Infrastructure`.
 - [ ] `Api` e `Worker` sem `DbContext` direto.
 - [ ] Um contexto não usa classe interna de outro. Agregados se referenciam por id.

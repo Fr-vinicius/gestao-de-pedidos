@@ -149,7 +149,7 @@ Comportamento:
 
 Cliente e produto: o mesmo formato em seções, com uma seção só (Identificação), dentro de um modal, porque os dois têm poucos campos. Botão desativado com "Salvando…" enquanto envia.
 
-Clientes e produtos: as mesmas peças da lista de pedidos.
+Clientes e produtos: as mesmas peças da lista de pedidos. Cada linha tem as ações Editar e Excluir. Excluir pede confirmação dentro da página ("Excluir cliente Maria Souza?"). Cadastro que tem pedido não é excluído, e o erro aparece no próprio diálogo: "Cliente com pedidos não pode ser excluído." Pedido não tem edição nem exclusão.
 
 Pergunte sobre os pedidos: painel com campo de pergunta, três exemplos clicáveis e a resposta com os números destacados.
 
