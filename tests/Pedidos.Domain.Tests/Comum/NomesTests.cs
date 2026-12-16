@@ -1,0 +1,56 @@
+using Pedidos.Domain.Comum;
+using Shouldly;
+
+namespace Pedidos.Domain.Tests.Comum;
+
+public sealed class NomesTests
+{
+    [Fact]
+    public void Nome_e_guardado_sem_espacos_nas_pontas()
+    {
+        NomeDoCliente.Criar("  Maria Souza ").Valor.Valor.ShouldBe("Maria Souza");
+        NomeDoProduto.Criar("  Curso de Excel ").Valor.Valor.ShouldBe("Curso de Excel");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("    ")]
+    public void Nome_vazio_e_recusado(string? nome)
+    {
+        NomeDoCliente.Criar(nome).Erro.ShouldBe(ErrosDeNome.Obrigatorio);
+        NomeDoProduto.Criar(nome).Erro.ShouldBe(ErrosDeNome.Obrigatorio);
+    }
+
+    [Fact]
+    public void Nome_com_o_tamanho_maximo_e_aceito()
+    {
+        var noLimite = new string('a', TextoDeNome.TamanhoMaximo);
+
+        NomeDoCliente.Criar(noLimite).Sucesso.ShouldBeTrue();
+        NomeDoProduto.Criar(noLimite).Sucesso.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Nome_acima_do_tamanho_maximo_e_recusado()
+    {
+        var acimaDoLimite = new string('a', TextoDeNome.TamanhoMaximo + 1);
+
+        NomeDoCliente.Criar(acimaDoLimite).Erro.ShouldBe(ErrosDeNome.MuitoLongo);
+        NomeDoProduto.Criar(acimaDoLimite).Erro.ShouldBe(ErrosDeNome.MuitoLongo);
+    }
+
+    [Fact]
+    public void O_tamanho_e_medido_depois_de_tirar_os_espacos_das_pontas()
+    {
+        var noLimiteComEspacos = "  " + new string('a', TextoDeNome.TamanhoMaximo) + "  ";
+
+        NomeDoCliente.Criar(noLimiteComEspacos).Sucesso.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Nomes_com_o_mesmo_texto_sao_iguais()
+    {
+        NomeDoCliente.Criar("Maria Souza").Valor.ShouldBe(NomeDoCliente.Criar(" Maria Souza ").Valor);
+    }
+}

@@ -1,0 +1,59 @@
+using Pedidos.Domain.Comum;
+using Pedidos.Domain.Identidade;
+using Pedidos.Domain.Pedidos;
+using Shouldly;
+
+namespace Pedidos.Domain.Tests.Comum;
+
+/// <summary>
+/// O tipo do erro decide o tratamento em todo o sistema. Trocar o tipo de um erro muda a resposta
+/// da API, então cada um fica travado aqui.
+/// </summary>
+public sealed class TiposDeErroTests
+{
+    public static TheoryData<ErroDeDominio, TipoDeErro> ErrosDoDominio => new()
+    {
+        { ErrosDeDinheiro.DeveSerPositivo, TipoDeErro.Validacao },
+        { ErrosDeDinheiro.CasasDecimais, TipoDeErro.Validacao },
+        { ErrosDeDinheiro.AcimaDoLimite, TipoDeErro.Validacao },
+        { ErrosDeEmail.Invalido, TipoDeErro.Validacao },
+        { ErrosDeNome.Obrigatorio, TipoDeErro.Validacao },
+        { ErrosDeNome.MuitoLongo, TipoDeErro.Validacao },
+        { ErrosDeUsuario.SenhaSemHash, TipoDeErro.Validacao },
+        { ErrosDeRefreshToken.Inativo, TipoDeErro.NaoAutorizado },
+        {
+            ErrosDePedido.TransicaoInvalida(StatusDoPedido.Pendente, StatusDoPedido.Finalizado),
+            TipoDeErro.RegraDeNegocio
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ErrosDoDominio))]
+    public void Cada_erro_tem_o_tipo_que_decide_o_tratamento(ErroDeDominio erro, TipoDeErro tipoEsperado)
+    {
+        erro.Tipo.ShouldBe(tipoEsperado);
+    }
+
+    [Fact]
+    public void Todo_erro_tem_codigo_estavel_e_mensagem_em_frase()
+    {
+        var erros = ErrosDoDominio.Select(linha => linha[0]).OfType<ErroDeDominio>().ToList();
+
+        erros.ShouldNotBeEmpty();
+        foreach (var erro in erros)
+        {
+            erro.Codigo.ShouldMatch("^[a-z_]+\\.[a-z_]+$");
+            erro.Mensagem.ShouldEndWith(".");
+        }
+    }
+
+    [Fact]
+    public void As_fabricas_de_erro_marcam_o_tipo_certo()
+    {
+        ErroDeDominio.Validacao("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.Validacao);
+        ErroDeDominio.RegraDeNegocio("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.RegraDeNegocio);
+        ErroDeDominio.NaoEncontrado("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.NaoEncontrado);
+        ErroDeDominio.Conflito("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.Conflito);
+        ErroDeDominio.NaoAutorizado("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.NaoAutorizado);
+    }
+}
