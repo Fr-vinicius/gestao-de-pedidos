@@ -69,7 +69,7 @@ internal sealed class RegistroDeIdempotencia(
         var reservada = _reservada
             ?? throw new InvalidOperationException("Não há chave reservada nesta requisição para guardar a resposta.");
 
-        reservada.Concluir(resposta.Status, resposta.Corpo);
+        reservada.Concluir(resposta.Status, RespostaEmTexto.Escrever(resposta));
         await contexto.SaveChangesAsync(cancellationToken);
         await transacao.ConfirmarAsync(cancellationToken);
     }
@@ -89,14 +89,14 @@ internal sealed class RegistroDeIdempotencia(
 
         // Linha sem resposta só existe dentro da transação de quem a reservou. Se aparecer confirmada,
         // a requisição dona dela não terminou.
-        if (existente is not { StatusHttp: { } status, Resposta: { } corpo })
+        if (existente is not { StatusHttp: { } status, Resposta: { } resposta })
         {
             return await DesistirAsync(ErrosDeIdempotencia.EmAndamento, cancellationToken);
         }
 
         await transacao.DesfazerAsync(cancellationToken);
 
-        return Resultado.Ok(new ReservaDeChave(new RespostaGuardada(status, corpo)));
+        return Resultado.Ok(new ReservaDeChave(RespostaEmTexto.Ler(status, resposta)));
     }
 
     // Nada foi gravado: a transação termina aqui, para a trava não ficar presa até o fim da requisição.
