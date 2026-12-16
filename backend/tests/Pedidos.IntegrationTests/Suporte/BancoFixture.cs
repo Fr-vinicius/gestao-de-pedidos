@@ -83,6 +83,30 @@ public sealed class BancoFixture : IAsyncLifetime
         return conexao;
     }
 
+    /// <summary>
+    /// Espera, por condição, até alguém estar parado na fila de uma trava por chave. É o que prova que
+    /// uma requisição está esperando, sem depender de quanto tempo ela leva para chegar lá.
+    /// </summary>
+    public async Task EsperarAlguemNaFilaDaTravaAsync(string chave)
+    {
+        await using var conexao = await AbrirConexaoAsync(ConexaoDoSuperusuario);
+        using var limite = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        // A trava consultiva de 64 bits aparece em pg_locks partida em duas metades de 32.
+        const string NaFila = """
+            select count(*)::int
+            from pg_locks, (select hashtextextended(@chave, 0) as numero) alvo
+            where locktype = 'advisory' and not granted
+              and classid::bigint = (alvo.numero >> 32) & 4294967295
+              and objid::bigint = alvo.numero & 4294967295
+            """;
+
+        while (await conexao.UmAsync<int>(NaFila, ("chave", chave)) == 0)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), limite.Token);
+        }
+    }
+
     private string ConexaoDe(string usuario, string senha) =>
         new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())
         {

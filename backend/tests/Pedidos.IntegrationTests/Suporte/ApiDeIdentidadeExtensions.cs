@@ -127,7 +127,7 @@ internal static class ApiDeIdentidadeExtensions
             .ShouldHaveSingleItem();
     }
 
-    private static void ComToken(this HttpRequestMessage requisicao, string? accessToken)
+    public static void ComToken(this HttpRequestMessage requisicao, string? accessToken)
     {
         if (accessToken is not null)
         {

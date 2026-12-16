@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Pedidos.Domain.Comum;
 
 namespace Pedidos.IntegrationTests.Suporte;
@@ -16,5 +17,16 @@ internal static class CenariosExtensions
         await sessao.Contexto.SaveChangesAsync();
 
         return new Venda(conta, cliente, produto, pedido);
+    }
+
+    /// <summary>Grava um pedido para um cliente e um produto que já existem na conta, como a criação de pedidos fará.</summary>
+    public static async Task GravarPedidoAsync(this BancoFixture banco, ContaId conta, Guid clienteId, Guid produtoId)
+    {
+        await using var sessao = banco.AbrirSessao(conta);
+        var cliente = await sessao.Contexto.Clientes.SingleAsync(c => c.Id == new ClienteId(clienteId));
+        var produto = await sessao.Contexto.Produtos.SingleAsync(p => p.Id == new ProdutoId(produtoId));
+
+        sessao.Contexto.Add(Dados.Pedido(conta, cliente, produto));
+        await sessao.Contexto.SaveChangesAsync();
     }
 }

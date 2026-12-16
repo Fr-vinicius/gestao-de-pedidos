@@ -114,7 +114,10 @@ public sealed class TratamentoDeErrosTests(ApiFactory fabrica) : IClassFixture<A
         resposta.StatusCode.ShouldBe(HttpStatusCode.OK);
         var contrato = await resposta.LerJsonAsync();
         contrato.GetProperty("paths").EnumerateObject().Select(rota => rota.Name).ShouldBe(
-            ["/auth/register", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/me"],
+            [
+                "/auth/register", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/me",
+                "/customers", "/customers/{id}", "/products", "/products/{id}",
+            ],
             ignoreOrder: true);
 
         var esquemas = contrato.GetProperty("components").GetProperty("schemas");

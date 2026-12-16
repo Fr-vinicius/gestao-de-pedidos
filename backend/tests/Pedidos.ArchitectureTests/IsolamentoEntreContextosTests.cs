@@ -72,6 +72,35 @@ public sealed class IsolamentoEntreContextosTests
             "fora de Identidade, a aplicação conhece a conta e o usuário só pelo id.");
     }
 
+    // Clientes e Catálogo são cadastros independentes. O que os dois dividem (paginação, filtro por
+    // nome) mora no compartilhado da aplicação, e não em um deles.
+    [Fact]
+    public void Na_aplicacao_clientes_nao_usa_nada_do_catalogo() =>
+        NaAplicacaoNaoDependeDe(
+            NamespaceDe(typeof(Application.Clientes.ClienteCadastrado)),
+            NamespaceDe(typeof(Application.Catalogo.ProdutoCadastrado)),
+            NamespaceDe(typeof(Produto)));
+
+    [Fact]
+    public void Na_aplicacao_catalogo_nao_usa_nada_de_clientes() =>
+        NaAplicacaoNaoDependeDe(
+            NamespaceDe(typeof(Application.Catalogo.ProdutoCadastrado)),
+            NamespaceDe(typeof(Application.Clientes.ClienteCadastrado)),
+            NamespaceDe(typeof(Cliente)));
+
+    private static void NaAplicacaoNaoDependeDe(string namespaceAvaliado, params string[] namespacesProibidos)
+    {
+        var resultado = Types.InAssembly(typeof(Application.ReferenciaDoAssembly).Assembly)
+            .That()
+            .ResideInNamespace(namespaceAvaliado)
+            .ShouldNot()
+            .HaveDependencyOnAny(namespacesProibidos)
+            .GetResult();
+
+        (resultado.FailingTypeNames ?? []).ShouldBeEmpty(
+            $"{namespaceAvaliado} não pode depender de: {string.Join(", ", namespacesProibidos)}");
+    }
+
     private static void NaoDependeDe(string namespaceAvaliado, string[] namespacesProibidos)
     {
         var resultado = Types.InAssembly(typeof(Domain.ReferenciaDoAssembly).Assembly)

@@ -21,6 +21,10 @@ public sealed class SessaoDeBanco : IAsyncDisposable
 
     public PedidosDbContext Contexto { get; }
 
+    /// <summary>Uma porta da aplicação, com a implementação de verdade, no mesmo escopo do contexto.</summary>
+    public T Porta<T>()
+        where T : notnull => _escopo.ServiceProvider.GetRequiredService<T>();
+
     public async ValueTask DisposeAsync()
     {
         await _escopo.DisposeAsync();
