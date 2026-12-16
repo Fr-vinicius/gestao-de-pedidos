@@ -36,6 +36,7 @@ app.MapSaude();
 app.MapIdentidade();
 app.MapClientes();
 app.MapProdutos();
+app.MapPedidos();
 
 await app.RunAsync();
 

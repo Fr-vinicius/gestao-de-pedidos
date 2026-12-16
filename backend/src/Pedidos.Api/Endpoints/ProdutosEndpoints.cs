@@ -13,9 +13,11 @@ namespace Pedidos.Api.Endpoints;
 
 public static class ProdutosEndpoints
 {
+    public const string Rota = "/products";
+
     public static IEndpointRouteBuilder MapProdutos(this IEndpointRouteBuilder rotas)
     {
-        var grupo = rotas.MapGroup("/products").WithTags("Produtos");
+        var grupo = rotas.MapGroup(Rota).WithTags("Produtos");
 
         grupo.MapGet(string.Empty, ListarAsync)
             .Produces<ProdutoResponse[]>()
@@ -23,7 +25,7 @@ public static class ProdutosEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         grupo.MapPost(string.Empty, CadastrarAsync)
-            .ComIdempotencia<CadastrarProdutoRequest>()
+            .ComIdempotencia<CadastrarProdutoRequest, ProdutoResponse>()
             .Produces<ProdutoResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -75,7 +77,7 @@ public static class ProdutosEndpoints
             new CadastrarProdutoComando(requisicao.Nome, requisicao.Preco),
             cancellationToken);
 
-        return resultado.ParaResposta(produto => TypedResults.Created((string?)null, ProdutoResponse.De(produto)));
+        return resultado.ParaResposta(produto => TypedResults.Created($"{Rota}/{produto.Id}", ProdutoResponse.De(produto)));
     }
 
     private static async Task<IResult> ObterAsync(Guid id, ObterProdutoHandler handler, CancellationToken cancellationToken)
