@@ -1,6 +1,6 @@
 using Pedidos.Application.Comum;
 
-namespace Pedidos.Application.Tests.Identidade.Suporte;
+namespace Pedidos.Application.Tests.Suporte;
 
 internal sealed class GeradorDeIdSequencial : IGeradorDeId
 {

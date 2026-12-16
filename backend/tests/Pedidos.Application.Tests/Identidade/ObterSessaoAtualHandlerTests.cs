@@ -1,4 +1,4 @@
-using Pedidos.Application.Identidade;
+using Pedidos.Application.Comum;
 using Pedidos.Application.Tests.Identidade.Suporte;
 using Pedidos.Domain.Comum;
 using Shouldly;

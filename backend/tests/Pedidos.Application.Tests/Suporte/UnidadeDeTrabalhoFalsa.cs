@@ -1,6 +1,6 @@
 using Pedidos.Application.Comum;
 
-namespace Pedidos.Application.Tests.Identidade.Suporte;
+namespace Pedidos.Application.Tests.Suporte;
 
 /// <summary>Conta as confirmações: zero quer dizer que o caso de uso desistiu sem gravar nada.</summary>
 internal sealed class UnidadeDeTrabalhoFalsa : IUnidadeDeTrabalho
