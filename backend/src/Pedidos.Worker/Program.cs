@@ -1,3 +1,4 @@
+using Pedidos.Infrastructure.Observabilidade;
 using Pedidos.Worker;
 
 if (VerificacaoDeSaude.FoiSolicitada(args))
@@ -8,6 +9,7 @@ if (VerificacaoDeSaude.FoiSolicitada(args))
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddWorker(builder.Configuration, ArquivoDeBatimento.Padrao);
+builder.Services.AddObservabilidade(builder.Configuration);
 
 var host = builder.Build();
 
