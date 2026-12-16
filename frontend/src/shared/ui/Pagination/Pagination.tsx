@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { formatarNumero } from '@/shared/lib/formatadores';
+import { ultimaPagina } from '@/shared/model/filtroDaLista';
 
 import { IconButton } from '../IconButton/IconButton';
 import estilos from './Pagination.module.css';
@@ -14,7 +15,7 @@ interface PaginationProps {
 
 /** Paginação pelos totais que a API devolve: o intervalo mostrado, a página e os dois botões. */
 export function Pagination({ pagina, tamanho, total, aoMudar }: PaginationProps) {
-  const paginas = Math.max(1, Math.ceil(total / tamanho));
+  const paginas = ultimaPagina(total, tamanho);
   const inicio = total === 0 ? 0 : (pagina - 1) * tamanho + 1;
   const fim = Math.min(pagina * tamanho, total);
 

@@ -67,3 +67,36 @@ export function textoDoErro(erro: unknown): string {
   const unidade = erro.esperarSegundos === 1 ? 'segundo' : 'segundos';
   return `${erro.titulo} Tempo de espera: ${erro.esperarSegundos} ${unidade}.`;
 }
+
+/** O recurso não existe mais (ou é de outra conta): quem mostra a lista precisa recarregá-la. */
+export function ehNaoEncontrado(erro: unknown): boolean {
+  return erro instanceof ErroDaApi && erro.status === 404;
+}
+
+/** Por que o envio de um formulário falhou, no formato da tela: erro em cada campo e erro geral. */
+export interface FalhaDoFormulario<C extends string> {
+  erros: Partial<Record<C, string>>;
+  geral: string | null;
+}
+
+/**
+ * Traduz a falha do envio: cada erro de validação da API vai para o campo do formulário que tem o nome
+ * do JSON, a primeira mensagem de cada um. Sem erro de campo conhecido, o texto do erro é o geral.
+ */
+export function falhaDoFormulario<C extends string>(
+  erro: unknown,
+  campos: readonly C[],
+): FalhaDoFormulario<C> {
+  const erros: Partial<Record<C, string>> = {};
+  if (erro instanceof ErroDaApi) {
+    for (const campo of campos) {
+      const mensagem = erro.erros[campo]?.[0];
+      if (mensagem) {
+        erros[campo] = mensagem;
+      }
+    }
+  }
+  return Object.keys(erros).length > 0
+    ? { erros, geral: null }
+    : { erros, geral: textoDoErro(erro) };
+}

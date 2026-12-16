@@ -1,3 +1,9 @@
+import {
+  FILTRO_DA_LISTA_PADRAO,
+  type FiltroDaLista,
+  filtroDaListaDaUrl,
+} from '@/shared/model/filtroDaLista';
+
 import { STATUS_DO_PEDIDO, type StatusDoPedido } from './pedido';
 
 // Os filtros da lista moram na URL: voltar, recarregar e compartilhar o endereço mantêm a lista.
@@ -11,33 +17,16 @@ export interface OrdemDosPedidos {
   direcao: DirecaoDeOrdem;
 }
 
-export interface FiltroDePedidos {
+export interface FiltroDePedidos extends FiltroDaLista {
   status: StatusDoPedido | null;
-  busca: string;
   ordem: OrdemDosPedidos;
-  pagina: number;
-  tamanho: number;
 }
-
-const TAMANHO_PADRAO = 20;
-const TAMANHO_MAXIMO = 100;
-const PAGINA_MAXIMA = 100_000;
 
 export const FILTRO_PADRAO: FiltroDePedidos = {
+  ...FILTRO_DA_LISTA_PADRAO,
   status: null,
-  busca: '',
   ordem: { campo: 'data', direcao: 'desc' },
-  pagina: 1,
-  tamanho: TAMANHO_PADRAO,
 };
-
-function inteiroNaFaixa(texto: string | null, minimo: number, maximo: number): number | null {
-  if (texto === null || !/^\d+$/.test(texto)) {
-    return null;
-  }
-  const numero = Number(texto);
-  return numero >= minimo && numero <= maximo ? numero : null;
-}
 
 function ordemDoTexto(texto: string | null): OrdemDosPedidos {
   const [campo, direcao] = (texto ?? '').split(':');
@@ -51,11 +40,9 @@ function ordemDoTexto(texto: string | null): OrdemDosPedidos {
 /** O filtro a partir da URL. Valor que não vale (digitado à mão) volta ao padrão, sem erro. */
 export function filtroDaUrl(parametros: URLSearchParams): FiltroDePedidos {
   return {
+    ...filtroDaListaDaUrl(parametros),
     status: STATUS_DO_PEDIDO.find((status) => status === parametros.get('status')) ?? null,
-    busca: (parametros.get('busca') ?? '').trim(),
     ordem: ordemDoTexto(parametros.get('ordem')),
-    pagina: inteiroNaFaixa(parametros.get('pagina'), 1, PAGINA_MAXIMA) ?? FILTRO_PADRAO.pagina,
-    tamanho: inteiroNaFaixa(parametros.get('tamanho'), 1, TAMANHO_MAXIMO) ?? FILTRO_PADRAO.tamanho,
   };
 }
 

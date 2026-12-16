@@ -1,0 +1,11 @@
+.acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* O vermelho só aparece com a intenção (hover ou foco): em repouso, a ação destrutiva não grita. */
+.excluir:hover:not(:disabled),
+.excluir:focus-visible {
+  color: var(--danger);
+}

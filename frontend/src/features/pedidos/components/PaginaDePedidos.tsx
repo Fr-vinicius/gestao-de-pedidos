@@ -1,17 +1,16 @@
 import { Plus } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { ESPERA_DA_BUSCA_MS } from '@/shared/hooks/useDebounce';
+import { useBuscaNaUrl } from '@/shared/hooks/useBuscaNaUrl';
 import { formatarNumero } from '@/shared/lib/formatadores';
 import { textoDoErro } from '@/shared/model/erroDaApi';
 import { Alert } from '@/shared/ui/Alert/Alert';
 import { AcaoDaPagina } from '@/shared/ui/AppShell/AcaoDaPagina';
 import { Button } from '@/shared/ui/Button/Button';
 import { EmptyState } from '@/shared/ui/EmptyState/EmptyState';
-import { ErrorState } from '@/shared/ui/ErrorState/ErrorState';
+import { ListaPaginada } from '@/shared/ui/ListaPaginada/ListaPaginada';
 import { PageHeader } from '@/shared/ui/PageHeader/PageHeader';
-import { Pagination } from '@/shared/ui/Pagination/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput/SearchInput';
 import { Select } from '@/shared/ui/Select/Select';
 
@@ -62,18 +61,6 @@ export function PaginaDePedidos() {
   // O pedido que acabou de ser criado, para a linha dele ganhar o destaque que se apaga.
   const criado = (local.state as { pedidoCriado?: string } | null)?.pedidoCriado ?? null;
 
-  // A busca digitada vai para a URL depois da espera da busca. Se a URL mudar por fora (voltar,
-  // limpar filtros), o campo acompanha.
-  const [textoDaBusca, setTextoDaBusca] = useState(filtro.busca);
-  const [buscaEnviada, setBuscaEnviada] = useState(filtro.busca);
-  const relogioDaBusca = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  if (filtro.busca !== buscaEnviada) {
-    setBuscaEnviada(filtro.busca);
-    setTextoDaBusca(filtro.busca);
-  }
-
-  useEffect(() => () => clearTimeout(relogioDaBusca.current), []);
-
   // Fechado o painel (Esc, Fechar ou o voltar do navegador), o foco volta ao pedido que estava aberto.
   const ultimoAberto = useRef<string | null>(null);
   useEffect(() => {
@@ -92,14 +79,9 @@ export function PaginaDePedidos() {
     });
   }
 
-  function buscar(texto: string) {
-    setTextoDaBusca(texto);
-    clearTimeout(relogioDaBusca.current);
-    relogioDaBusca.current = setTimeout(() => {
-      setBuscaEnviada(texto.trim());
-      atualizar({ busca: texto.trim(), pagina: 1 }, { substituir: true });
-    }, ESPERA_DA_BUSCA_MS);
-  }
+  const busca = useBuscaNaUrl(filtro.busca, (texto) =>
+    atualizar({ busca: texto, pagina: 1 }, { substituir: true }),
+  );
 
   const filtrarPorStatus = (status: StatusDoPedido | null) => atualizar({ status, pagina: 1 });
   const pedidos = lista.data?.pedidos ?? null;
@@ -139,8 +121,8 @@ export function PaginaDePedidos() {
           <SearchInput
             rotulo="Buscar por cliente ou produto"
             placeholder="Buscar por cliente ou produto"
-            valor={textoDaBusca}
-            aoMudar={buscar}
+            valor={busca.texto}
+            aoMudar={busca.buscar}
           />
           <Select
             rotulo="Status"
@@ -151,72 +133,70 @@ export function PaginaDePedidos() {
           />
         </div>
 
-        <section className={estilos.lista} aria-label="Lista de pedidos">
-          {lista.isError && !lista.data ? (
-            <div className={estilos.blocoComErro}>
-              <ErrorState
-                mensagem={`Não foi possível carregar os pedidos. ${textoDoErro(lista.error)}`}
-                aoTentarDeNovo={() => void lista.refetch()}
-                tentando={lista.isFetching}
-              />
-            </div>
-          ) : pedidos?.length === 0 ? (
-            <div className={estilos.blocoVazio}>
-              {temFiltro(filtro) ? (
-                <EmptyState
-                  titulo={textoDoVazio(filtro)}
-                  descricao="Conferir a busca ou o status escolhido."
-                  acao={
-                    <Button variante="outline" onClick={() => setParametros(new URLSearchParams())}>
-                      Limpar filtros
-                    </Button>
-                  }
-                />
-              ) : (
-                <EmptyState
-                  titulo="Nenhum pedido ainda."
-                  descricao="Pedidos novos aparecem aqui assim que são criados."
-                  acao={
-                    <Button icone={Plus} onClick={() => navegar('novo')}>
-                      Criar pedido
-                    </Button>
-                  }
-                />
-              )}
-            </div>
-          ) : (
-            <>
-              <p className={estilos.contagem} aria-live="polite">
-                {lista.data
-                  ? `${formatarNumero(lista.data.total)} ${lista.data.total === 1 ? 'pedido' : 'pedidos'}`
-                  : 'Carregando pedidos…'}
-                {lista.isPlaceholderData && (
-                  <span className={estilos.atualizando}>Atualizando…</span>
-                )}
-              </p>
-              <TabelaDePedidos
-                pedidos={pedidos}
-                atualizando={lista.isPlaceholderData}
-                ordem={filtro.ordem}
-                aoOrdenar={(campo) =>
-                  atualizar({ ordem: proximaOrdem(filtro.ordem, campo), pagina: 1 })
+        <ListaPaginada
+          rotulo="Lista de pedidos"
+          contagem={
+            lista.data
+              ? `${formatarNumero(lista.data.total)} ${lista.data.total === 1 ? 'pedido' : 'pedidos'}`
+              : 'Carregando pedidos…'
+          }
+          atualizando={lista.isPlaceholderData}
+          erro={
+            lista.isError && !lista.data
+              ? {
+                  mensagem: `Não foi possível carregar os pedidos. ${textoDoErro(lista.error)}`,
+                  aoTentarDeNovo: () => void lista.refetch(),
+                  tentando: lista.isFetching,
                 }
-                aberto={aberto}
-                criado={criado}
-                search={search}
-                aoAbrir={(id) => navegar({ pathname: id, search }, { state: { daLista: true } })}
+              : null
+          }
+          vazio={
+            pedidos?.length !== 0 ? null : temFiltro(filtro) ? (
+              <EmptyState
+                titulo={textoDoVazio(filtro)}
+                descricao="Conferir a busca ou o status escolhido."
+                acao={
+                  <Button variante="outline" onClick={() => setParametros(new URLSearchParams())}>
+                    Limpar filtros
+                  </Button>
+                }
               />
-              {lista.data && (
-                <Pagination
-                  pagina={filtro.pagina}
-                  tamanho={filtro.tamanho}
-                  total={lista.data.total}
-                  aoMudar={(pagina) => atualizar({ pagina })}
-                />
-              )}
-            </>
-          )}
-        </section>
+            ) : (
+              <EmptyState
+                titulo="Nenhum pedido ainda."
+                descricao="Pedidos novos aparecem aqui assim que são criados."
+                acao={
+                  <Button icone={Plus} onClick={() => navegar('novo')}>
+                    Criar pedido
+                  </Button>
+                }
+              />
+            )
+          }
+          paginacao={
+            lista.data
+              ? {
+                  pagina: filtro.pagina,
+                  tamanho: filtro.tamanho,
+                  total: lista.data.total,
+                  aoMudar: (pagina) => atualizar({ pagina }),
+                }
+              : null
+          }
+        >
+          <TabelaDePedidos
+            pedidos={pedidos}
+            atualizando={lista.isPlaceholderData}
+            ordem={filtro.ordem}
+            aoOrdenar={(campo) =>
+              atualizar({ ordem: proximaOrdem(filtro.ordem, campo), pagina: 1 })
+            }
+            aberto={aberto}
+            criado={criado}
+            search={search}
+            aoAbrir={(id) => navegar({ pathname: id, search }, { state: { daLista: true } })}
+          />
+        </ListaPaginada>
       </div>
 
       <Outlet context={contexto} />

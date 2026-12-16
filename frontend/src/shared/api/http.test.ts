@@ -12,6 +12,7 @@ import {
   renovarSessao,
   TEXTO_SEM_CONEXAO,
   tokenDaSessao,
+  totaisDaLista,
 } from './http';
 
 usarServidorDeTeste();
@@ -320,5 +321,53 @@ describe('http', () => {
     expect(tokenDaSessao()).toBeNull();
     iniciarSessao({ access_token: 'abc' });
     expect(tokenDaSessao()).toBe('abc');
+  });
+
+  it('put envia o corpo com o token e devolve o corpo da resposta', async () => {
+    let recebido: { metodo: string; corpo: unknown; autorizacao: string | null } | null = null;
+    servidor.use(
+      rede.put('/api/customers/c1', async ({ request }) => {
+        recebido = {
+          metodo: request.method,
+          corpo: await request.json(),
+          autorizacao: request.headers.get('Authorization'),
+        };
+        return HttpResponse.json({ id: 'c1', nome: 'Ana' });
+      }),
+    );
+    iniciarSessao({ access_token: 'abc' });
+
+    await expect(http.put('/customers/c1', { nome: 'Ana' })).resolves.toEqual({
+      id: 'c1',
+      nome: 'Ana',
+    });
+    expect(recebido).toEqual({ metodo: 'PUT', corpo: { nome: 'Ana' }, autorizacao: 'Bearer abc' });
+  });
+
+  it('delete aceita o 204 sem corpo e traz o ProblemDetails no erro', async () => {
+    servidor.use(
+      rede.delete('/api/customers/c1', () => new HttpResponse(null, { status: 204 })),
+      rede.delete('/api/customers/c2', () =>
+        HttpResponse.json(
+          { title: 'Cliente com pedidos não pode ser excluído.', codigo: 'cliente.com_pedidos' },
+          { status: 409 },
+        ),
+      ),
+    );
+    iniciarSessao({ access_token: 'abc' });
+
+    await expect(http.delete('/customers/c1')).resolves.toBeUndefined();
+    await expect(http.delete('/customers/c2')).rejects.toMatchObject({
+      status: 409,
+      titulo: 'Cliente com pedidos não pode ser excluído.',
+      codigo: 'cliente.com_pedidos',
+    });
+  });
+
+  it('totaisDaLista lê os três headers da lista e recusa header ausente', () => {
+    const cabecalhos = new Headers({ 'X-Total-Count': '45', 'X-Pagina': '2', 'X-Tamanho': '20' });
+
+    expect(totaisDaLista(cabecalhos)).toEqual({ total: 45, pagina: 2, tamanho: 20 });
+    expect(() => totaisDaLista(new Headers({ 'X-Total-Count': '45' }))).toThrow();
   });
 });

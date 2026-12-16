@@ -1,0 +1,91 @@
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--shell) 60%, transparent);
+  animation: escurecer var(--duracao-media) var(--curva-saida);
+}
+
+/* Só o fundo muda de cor: a opacidade do .fundo apagaria o diálogo junto. */
+@keyframes escurecer {
+  from {
+    background-color: transparent;
+  }
+}
+
+/* Celular: a tela inteira, com o rodapé do formulário preso na base. A partir de 768px, centrado,
+   com a largura de um formulário curto e a altura do conteúdo, até a altura da tela. */
+.dialogo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--ink);
+  animation: entrar var(--duracao-curta) var(--curva-saida);
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+.dialogo:focus-visible {
+  outline: none;
+}
+
+.topo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--topbar);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.titulo {
+  min-width: 0;
+  font-size: var(--text-title-section);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
+}
+
+.corpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* O formulário ocupa a altura do corpo: no celular, o rodapé dele fica na base da tela. */
+.corpo > form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .dialogo {
+    position: relative;
+    inset: auto;
+    width: min(var(--modal), calc(100vw - 2 * var(--space-4)));
+    max-height: calc(100dvh - 2 * var(--space-8));
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .topo {
+    padding-left: var(--space-6);
+  }
+}
