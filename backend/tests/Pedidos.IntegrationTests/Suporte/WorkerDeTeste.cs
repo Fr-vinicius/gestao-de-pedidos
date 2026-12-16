@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -28,6 +29,9 @@ public sealed class WorkerDeTeste : IAsyncDisposable
     public ArquivoDeBatimento Batimento { get; }
 
     public IServiceProvider Servicos => _host.Services;
+
+    /// <summary>A fábrica de medidores deste worker: as medidas dele não se misturam com as de outro.</summary>
+    public IMeterFactory Medidores => _host.Services.GetRequiredService<IMeterFactory>();
 
     public bool Consumindo => _host.Services.GetRequiredService<ConsumidorDePedidos>().Consumindo;
 

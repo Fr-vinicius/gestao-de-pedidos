@@ -23,6 +23,7 @@ public sealed class RetryEDeadLetterTests(BancoFixture banco)
         await using var canal = await CanalDeTeste.AbrirAsync(banco.Broker);
         await canal.EsvaziarAsync(Topologia.FilaDeProcessamento);
         await using var worker = await WorkerDeTeste.IniciarAsync(banco, new FakeTimeProvider(DateTimeOffset.UtcNow), conexaoDoBanco: BancoForaDoAr);
+        using var medicoes = new MedicoesCapturadas(worker.Medidores);
         var messageId = Guid.CreateVersion7();
         var pedido = new PedidoId(Guid.CreateVersion7());
         var (propriedades, corpo) = MensageriaExtensions.OrderCreated(messageId, pedido, Dados.NovaConta());
@@ -48,6 +49,16 @@ public sealed class RetryEDeadLetterTests(BancoFixture banco)
         {
             (await canal.ContarAsync(fila)).ShouldBe(0u);
         }
+
+        // A medida sai logo depois da confirmação do broker: pode chegar um instante depois da mensagem.
+        await Esperar.AteAsync("a medida da DLQ", () => medicoes.De(MetricasDaMensageria.MensagensNaDlq).Count > 0);
+        var motivo = morta.Cabecalho(CabecalhosDaMensagem.Motivo);
+        var retry = medicoes.De(MetricasDaMensageria.TentativasDeRetry);
+        retry.Count.ShouldBe(3);
+        retry.ShouldAllBe(medicao => medicao.Valor == 1 && (string?)medicao.Atributos[MetricasDaMensageria.Motivo] == motivo);
+        var naDlq = medicoes.De(MetricasDaMensageria.MensagensNaDlq).ShouldHaveSingleItem();
+        naDlq.Valor.ShouldBe(1);
+        naDlq.Atributos[MetricasDaMensageria.Motivo].ShouldBe(motivo);
     }
 
     [Fact]
@@ -57,6 +68,7 @@ public sealed class RetryEDeadLetterTests(BancoFixture banco)
         await canal.EsvaziarAsync(Topologia.FilaDeProcessamento);
         var venda = await banco.GravarVendaAsync(Dados.NovaConta());
         await using var worker = await WorkerDeTeste.IniciarAsync(banco, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        using var medicoes = new MedicoesCapturadas(worker.Medidores);
         var messageId = Guid.CreateVersion7();
 
         // O pedido existe, mas em outra conta: o RLS e o filtro da conta o escondem, como se não existisse.
@@ -69,6 +81,10 @@ public sealed class RetryEDeadLetterTests(BancoFixture banco)
         worker.LogsDaMensagem(messageId).ShouldNotContain(linha => linha.Contains("falhou na tentativa"));
         (await banco.StatusDoPedidoAsync(venda.Pedido.Id)).ShouldBe("Pendente");
         (await banco.VezesProcessadaAsync(messageId)).ShouldBe(0);
+
+        await Esperar.AteAsync("a medida da DLQ", () => medicoes.De(MetricasDaMensageria.MensagensNaDlq).Count > 0);
+        medicoes.De(MetricasDaMensageria.MensagensNaDlq).ShouldHaveSingleItem().Atributos[MetricasDaMensageria.Motivo].ShouldBe("pedido.nao_encontrado");
+        medicoes.De(MetricasDaMensageria.TentativasDeRetry).ShouldBeEmpty();
     }
 
     [Fact]

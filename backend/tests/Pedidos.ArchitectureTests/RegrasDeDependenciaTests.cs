@@ -47,6 +47,14 @@ public sealed class RegrasDeDependenciaTests
     public void Aplicacao_nao_depende_de_bibliotecas_de_infraestrutura() =>
         NaoDependeDe(Aplicacao, "Microsoft.EntityFrameworkCore", "RabbitMQ", "Npgsql");
 
+    // A telemetria fica na infraestrutura. Domínio e aplicação usam só o que o próprio .NET traz (ActivitySource, Meter).
+    [Fact]
+    public void Dominio_e_aplicacao_nao_dependem_do_opentelemetry()
+    {
+        NaoDependeDe(Dominio, "OpenTelemetry");
+        NaoDependeDe(Aplicacao, "OpenTelemetry");
+    }
+
     // A API e o worker falam com o banco só pelos casos de uso. O contexto e o EF Core ficam atrás deles.
     [Fact]
     public void Api_nao_usa_o_contexto_do_banco_nem_o_entity_framework() =>

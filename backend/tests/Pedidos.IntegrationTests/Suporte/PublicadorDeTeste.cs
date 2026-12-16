@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -11,6 +12,7 @@ namespace Pedidos.IntegrationTests.Suporte;
 /// </summary>
 public sealed class PublicadorDeTeste : IAsyncDisposable
 {
+    private readonly FabricaDeMedidores _medidores = new();
     private readonly BancoDoOutbox _banco;
     private readonly ConexaoDoRabbitMq _conexao;
     private readonly PublicadorDoOutbox _publicador;
@@ -24,9 +26,13 @@ public sealed class PublicadorDeTeste : IAsyncDisposable
             _banco,
             _conexao,
             new Topologia(opcoes),
+            new MetricasDaMensageria(_medidores),
             TimeProvider.System,
             NullLogger<PublicadorDoOutbox>.Instance);
     }
+
+    /// <summary>A fábrica das métricas deste publicador: as medidas dele não se misturam com as de outro.</summary>
+    public IMeterFactory Medidores => _medidores;
 
     public Task<int> PublicarPendentesAsync() => _publicador.PublicarPendentesAsync(CancellationToken.None);
 
@@ -46,5 +52,6 @@ public sealed class PublicadorDeTeste : IAsyncDisposable
         _publicador.Dispose();
         await _conexao.DisposeAsync();
         await _banco.DisposeAsync();
+        _medidores.Dispose();
     }
 }
