@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using Pedidos.Application.Comum;
+using Pedidos.Application.Pedidos;
 using Pedidos.Application.Pedidos.ProcessarPedido;
 using Pedidos.Application.Tests.Pedidos.Suporte;
+using Pedidos.Application.Tests.Suporte;
 using Pedidos.Domain.Comum;
 using Pedidos.Domain.Pedidos;
 using Shouldly;
@@ -185,5 +188,52 @@ public sealed class ProcessarPedidoHandlerTests
         pedido.Status.ShouldBe(StatusDoPedido.Processando);
         _ambiente.UnidadeDeTrabalho.Gravacoes.ShouldBe(1);
         _ambiente.MensagensProcessadas.Registradas.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Pedido_finalizado_soma_um_em_finalizados_e_mede_o_tempo_desde_a_criacao()
+    {
+        var pedido = await _ambiente.ComPedidoAsync();
+        var naFila = TimeSpan.FromSeconds(2);
+        _ambiente.Relogio.Advance(naFila);
+        using var medicoes = new MedicoesCapturadas(_ambiente.Medidores);
+
+        var processamento = ProcessarAsync(pedido.Id);
+        _ambiente.Relogio.Advance(Espera);
+        await processamento;
+
+        medicoes.De(MetricasDePedidos.Finalizados).ShouldHaveSingleItem().Valor.ShouldBe(1);
+        medicoes.De(MetricasDePedidos.TempoDeProcessamento).ShouldHaveSingleItem().Valor.ShouldBe((naFila + Espera).TotalSeconds);
+    }
+
+    [Fact]
+    public async Task Mensagem_ja_processada_nao_mede_outro_finalizado()
+    {
+        var pedido = await _ambiente.ComPedidoAsync();
+        _ambiente.MensagensProcessadas.Registrar(ProcessarPedidoHandler.Consumidor, Mensagem, AmbienteDePedidos.Agora);
+        using var medicoes = new MedicoesCapturadas(_ambiente.Medidores);
+
+        (await ProcessarAsync(pedido.Id)).Valor.ShouldBe(DesfechoDoProcessamento.JaProcessada);
+
+        medicoes.De(MetricasDePedidos.Finalizados).ShouldBeEmpty();
+        medicoes.De(MetricasDePedidos.TempoDeProcessamento).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Cada_etapa_e_um_span_filho_do_span_em_andamento_com_a_conta_e_o_pedido()
+    {
+        var pedido = await _ambiente.ComPedidoAsync();
+        using var spans = new SpansCapturados(Rastreamento.Fonte);
+        using var consumo = new Activity("consumir OrderCreated").Start();
+
+        var processamento = ProcessarAsync(pedido.Id);
+        _ambiente.Relogio.Advance(Espera);
+        await processamento;
+
+        var etapas = spans.DoTrace(consumo.TraceId);
+        etapas.Select(span => span.DisplayName).ShouldBe(["iniciar processamento", "esperar processamento", "finalizar pedido"]);
+        etapas.ShouldAllBe(span => span.ParentSpanId == consumo.SpanId);
+        etapas.ShouldAllBe(span => (string?)span.GetTagItem(Rastreamento.PedidoId) == pedido.Id.ToString());
+        etapas.ShouldAllBe(span => (string?)span.GetTagItem(Rastreamento.ContaId) == AmbienteDePedidos.Conta.ToString());
     }
 }

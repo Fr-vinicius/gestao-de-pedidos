@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Time.Testing;
+using Pedidos.Application.Pedidos;
 using Pedidos.Application.Pedidos.CriarPedido;
 using Pedidos.Application.Pedidos.ListarPedidos;
 using Pedidos.Application.Pedidos.ObterPedido;
@@ -29,6 +30,7 @@ internal sealed class AmbienteDePedidos
         Clientes = new ClientesEmMemoria(Sessao, Travas);
         Produtos = new ProdutosEmMemoria(Sessao, Travas);
         Pedidos = new PedidosEmMemoria(Sessao);
+        Metricas = new MetricasDePedidos(Medidores);
     }
 
     public FakeTimeProvider Relogio { get; } = new(Agora);
@@ -50,7 +52,12 @@ internal sealed class AmbienteDePedidos
 
     public MensagensProcessadasEmMemoria MensagensProcessadas { get; } = new();
 
-    public CriarPedidoHandler Criar => new(Sessao, Clientes, Produtos, Pedidos, Ids, UnidadeDeTrabalho, Relogio);
+    /// <summary>A fábrica das métricas deste ambiente: as medidas dele não se misturam com as de outro teste.</summary>
+    public FabricaDeMedidores Medidores { get; } = new();
+
+    public MetricasDePedidos Metricas { get; }
+
+    public CriarPedidoHandler Criar => new(Sessao, Clientes, Produtos, Pedidos, Ids, UnidadeDeTrabalho, Metricas, Relogio);
 
     public ListarPedidosHandler Listar => new(Sessao, new ConsultaDePedidosEmMemoria(Pedidos));
 
@@ -59,7 +66,7 @@ internal sealed class AmbienteDePedidos
     public ResumirPedidosHandler Resumir => new(Sessao, new ConsultaDePedidosEmMemoria(Pedidos));
 
     public ProcessarPedidoHandler Processar =>
-        new(Sessao, Pedidos, MensagensProcessadas, UnidadeDeTrabalho, EsperaDoProcessamento.Padrao, Relogio);
+        new(Sessao, Pedidos, MensagensProcessadas, UnidadeDeTrabalho, EsperaDoProcessamento.Padrao, Metricas, Relogio);
 
     public Cliente ComCliente(string nome = "Maria Souza", string? email = null, ContaId? conta = null)
     {

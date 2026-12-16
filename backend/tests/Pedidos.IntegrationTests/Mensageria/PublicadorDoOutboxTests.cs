@@ -133,6 +133,28 @@ public sealed class PublicadorDoOutboxTests(BancoFixture banco)
         publicadas.ShouldBe(esperadas, ignoreOrder: true);
     }
 
+    [Fact]
+    public async Task Gauge_de_pendentes_mede_o_outbox_no_comeco_de_cada_ciclo_e_nada_antes_do_primeiro()
+    {
+        await using var publicador = new PublicadorDeTeste(banco);
+        using var medicoes = new MedicoesCapturadas(publicador.Medidores);
+
+        medicoes.LerObservaveis();
+        medicoes.De(MetricasDaMensageria.MensagensPendentes).ShouldBeEmpty();
+
+        await publicador.EsvaziarOutboxAsync();
+        await banco.GravarVendaAsync(Dados.NovaConta());
+        await banco.GravarVendaAsync(Dados.NovaConta());
+
+        (await publicador.PublicarPendentesAsync()).ShouldBe(2);
+        medicoes.LerObservaveis();
+        medicoes.De(MetricasDaMensageria.MensagensPendentes)[^1].Valor.ShouldBe(2);
+
+        (await publicador.PublicarPendentesAsync()).ShouldBe(0);
+        medicoes.LerObservaveis();
+        medicoes.De(MetricasDaMensageria.MensagensPendentes)[^1].Valor.ShouldBe(0);
+    }
+
     private async Task<LinhaLida> LinhaDoOutboxAsync(Guid id)
     {
         await using var conexao = await banco.AbrirConexaoAsync(banco.ConexaoDoSuperusuario);

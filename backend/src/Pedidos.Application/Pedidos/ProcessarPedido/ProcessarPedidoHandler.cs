@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Pedidos.Application.Comum;
 using Pedidos.Domain.Comum;
 using Pedidos.Domain.Pedidos;
@@ -15,6 +16,7 @@ public sealed class ProcessarPedidoHandler(
     IMensagensProcessadas mensagensProcessadas,
     IUnidadeDeTrabalho unidadeDeTrabalho,
     EsperaDoProcessamento espera,
+    MetricasDePedidos metricas,
     TimeProvider relogio)
 {
     public const string Consumidor = "processar-pedido";
@@ -40,28 +42,46 @@ public sealed class ProcessarPedidoHandler(
             return ErrosDePedido.NaoEncontrado;
         }
 
-        // Pedido que já estava em Processando é a retomada de uma entrega interrompida na espera: segue.
-        var processando = pedido.IniciarProcessamento(relogio.GetUtcNow());
-        if (processando.Falhou)
+        // Um span por etapa: no trace do pedido, cada transição aparece com a própria gravação, e a
+        // espera aparece entre as duas.
+        using (IniciarEtapa("iniciar processamento", pedido))
         {
-            return processando.Erro;
+            // Pedido que já estava em Processando é a retomada de uma entrega interrompida na espera: segue.
+            var processando = pedido.IniciarProcessamento(relogio.GetUtcNow());
+            if (processando.Falhou)
+            {
+                return processando.Erro;
+            }
+
+            // A mensagem ainda não é registrada aqui. Se o worker cair durante a espera, a reentrega
+            // precisa passar por este caso de uso de novo para chegar ao Finalizado.
+            await unidadeDeTrabalho.SalvarAsync(cancellationToken);
         }
 
-        // A mensagem ainda não é registrada aqui. Se o worker cair durante a espera, a reentrega
-        // precisa passar por este caso de uso de novo para chegar ao Finalizado.
-        await unidadeDeTrabalho.SalvarAsync(cancellationToken);
-
-        await Task.Delay(espera.Duracao, relogio, cancellationToken);
-
-        var finalizado = pedido.Finalizar(relogio.GetUtcNow());
-        if (finalizado.Falhou)
+        using (IniciarEtapa("esperar processamento", pedido))
         {
-            return finalizado.Erro;
+            await Task.Delay(espera.Duracao, relogio, cancellationToken);
         }
 
-        mensagensProcessadas.Registrar(Consumidor, comando.MessageId, relogio.GetUtcNow());
-        await unidadeDeTrabalho.SalvarAsync(cancellationToken);
+        using (IniciarEtapa("finalizar pedido", pedido))
+        {
+            var finalizado = pedido.Finalizar(relogio.GetUtcNow());
+            if (finalizado.Falhou)
+            {
+                return finalizado.Erro;
+            }
+
+            mensagensProcessadas.Registrar(Consumidor, comando.MessageId, relogio.GetUtcNow());
+            await unidadeDeTrabalho.SalvarAsync(cancellationToken);
+        }
+
+        metricas.PedidoFinalizado(pedido.AtualizadoEm - pedido.DataCriacao);
 
         return Resultado.Ok(DesfechoDoProcessamento.Concluido);
     }
+
+    private static Activity? IniciarEtapa(string nome, Pedido pedido) =>
+        Rastreamento.Atividades.StartActivity(nome)
+            ?.SetTag(Rastreamento.ContaId, pedido.ContaId.Valor.ToString())
+            .SetTag(Rastreamento.PedidoId, pedido.Id.Valor.ToString());
 }

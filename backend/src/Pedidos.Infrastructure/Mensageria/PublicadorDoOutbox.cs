@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ public sealed class PublicadorDoOutbox(
     BancoDoOutbox banco,
     ConexaoDoRabbitMq conexao,
     Topologia topologia,
+    MetricasDaMensageria metricas,
     TimeProvider relogio,
     ILogger<PublicadorDoOutbox> logger)
     : BackgroundService
@@ -34,6 +36,7 @@ public sealed class PublicadorDoOutbox(
     public async Task<int> PublicarPendentesAsync(CancellationToken cancellationToken)
     {
         await using var lote = await banco.ReservarLoteAsync(TamanhoDoLote, cancellationToken);
+        metricas.RegistrarPendentes(lote.Pendentes);
         if (lote.Linhas.Count == 0)
         {
             return 0;
@@ -43,14 +46,17 @@ public sealed class PublicadorDoOutbox(
         Exception? ultimaFalha = null;
         foreach (var linha in lote.Linhas)
         {
+            // A marcação também fica dentro do span: no trace, a gravação aparece logo depois da publicação.
+            using var publicacao = RastreamentoDaMensageria.IniciarPublicacao(linha);
             try
             {
-                await PublicarAsync(linha, cancellationToken);
+                await PublicarAsync(linha, publicacao?.Id ?? linha.Traceparent, cancellationToken);
                 await lote.MarcarEnviadaAsync(linha.Id, relogio.GetUtcNow(), cancellationToken);
                 publicadas++;
             }
             catch (Exception erro) when (erro is not OperationCanceledException)
             {
+                publicacao?.SetStatus(ActivityStatusCode.Error, erro.GetType().Name);
                 await lote.RegistrarFalhaAsync(linha.Id, erro, cancellationToken);
                 ultimaFalha = erro;
             }
@@ -91,7 +97,8 @@ public sealed class PublicadorDoOutbox(
         while (await temporizador.WaitForNextTickAsync(stoppingToken));
     }
 
-    private async Task PublicarAsync(LinhaDoOutbox linha, CancellationToken cancellationToken)
+    /// <param name="traceparent">O do span de publicação: quem consome abre o próprio span como filho dele.</param>
+    private async Task PublicarAsync(LinhaDoOutbox linha, string? traceparent, CancellationToken cancellationToken)
     {
         var rota = Topologia.RotaDe(linha.Tipo);
         var canal = await ObterCanalAsync(cancellationToken);
@@ -102,9 +109,9 @@ public sealed class PublicadorDoOutbox(
             [CabecalhosDaMensagem.Versao] = linha.Versao,
             [CabecalhosDaMensagem.Tentativas] = 0,
         };
-        if (linha.Traceparent is not null)
+        if (traceparent is not null)
         {
-            cabecalhos[CabecalhosDaMensagem.Traceparent] = linha.Traceparent;
+            cabecalhos[CabecalhosDaMensagem.Traceparent] = traceparent;
         }
 
         var propriedades = new BasicProperties

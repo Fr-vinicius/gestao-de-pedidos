@@ -1,0 +1,47 @@
+using System.Diagnostics;
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Pedidos.Application.Comum;
+using Pedidos.IntegrationTests.Suporte;
+using Shouldly;
+
+namespace Pedidos.IntegrationTests.Observabilidade;
+
+[Collection(ColecaoDeBanco.Nome)]
+public sealed class TelemetriaDaApiTests(ApiFactory fabrica) : IClassFixture<ApiFactory>
+{
+    // A fonte dos spans das requisições, criada pelo próprio ASP.NET Core.
+    private const string FonteDoAspNetCore = "Microsoft.AspNetCore";
+
+    // Porta onde ninguém escuta: toda exportação falha.
+    private const string ColetorForaDoAr = "http://127.0.0.1:1";
+
+    [Fact]
+    public async Task Trace_id_do_erro_e_o_span_da_requisicao_com_a_conta_da_sessao()
+    {
+        using var spans = new SpansCapturados(FonteDoAspNetCore);
+        using var cliente = fabrica.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+
+        using var resposta = await cliente.ObterAsync($"{ApiDePedidosExtensions.Pedidos}/{Guid.CreateVersion7()}", sessao.AccessToken);
+
+        resposta.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var traceId = (await resposta.LerJsonAsync()).GetProperty("trace_id").GetString();
+        ActivityContext.TryParse(traceId, null, out var contexto).ShouldBeTrue();
+        await Esperar.AteAsync("o span da requisição terminado", () => spans.DoTrace(contexto.TraceId).Count > 0);
+        var requisicao = spans.DoTrace(contexto.TraceId).ShouldHaveSingleItem();
+        requisicao.SpanId.ShouldBe(contexto.SpanId);
+        Guid.TryParse(requisicao.GetTagItem(Rastreamento.ContaId) as string, out _).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Com_o_coletor_fora_do_ar_a_API_cria_o_pedido_e_para_sem_erro()
+    {
+        // No fim do teste, parar a API descarrega o que ficou no lote: a exportação falha, e a parada termina sem exceção.
+        await using var api = fabrica.WithWebHostBuilder(construtor => construtor.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", ColetorForaDoAr));
+        using var cliente = api.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+
+        (await cliente.CriarPedidoEmTextoAsync(sessao)).Id().ShouldNotBe(Guid.Empty);
+    }
+}

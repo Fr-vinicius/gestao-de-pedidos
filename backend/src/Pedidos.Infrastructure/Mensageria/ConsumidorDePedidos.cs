@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Pedidos.Application.Comum;
+using Pedidos.Application.Pedidos.Integracao;
 using Pedidos.Application.Pedidos.ProcessarPedido;
 using Pedidos.Domain.Comum;
 using RabbitMQ.Client;
@@ -18,12 +21,15 @@ public sealed class ConsumidorDePedidos(
     ConexaoDoRabbitMq conexao,
     Topologia topologia,
     IServiceScopeFactory escopos,
+    MetricasDaMensageria metricas,
     TimeProvider relogio,
     ILogger<ConsumidorDePedidos> logger)
     : BackgroundService
 {
     /// <summary>Mensagens em andamento ao mesmo tempo: a espera de um pedido não segura os outros.</summary>
     public const ushort Simultaneas = 10;
+
+    private const string MotivoDeMensagemInvalida = "mensagem.invalida";
 
     private static readonly TimeSpan EsperaParaTentarDeNovo = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PrazoParaTerminar = TimeSpan.FromSeconds(10);
@@ -165,13 +171,28 @@ public sealed class ConsumidorDePedidos(
 
     private async Task TratarEntregaAsync(BasicDeliverEventArgs entrega, CancellationToken parada)
     {
+        // As transições do caso de uso e as gravações delas ficam dentro deste span, no trace de quem criou o pedido.
+        using var consumo = RastreamentoDaMensageria.IniciarConsumo(OrderCreated.Tipo, entrega);
+
         if (MensagemRecebida.Ler(entrega.BasicProperties) is not { } mensagem)
         {
+            consumo?.SetStatus(ActivityStatusCode.Error, MotivoDeMensagemInvalida);
             logger.MensagemInvalida(entrega.BasicProperties.MessageId);
             var tentativas = CabecalhosDaMensagem.LerTentativas(entrega.BasicProperties.Headers);
-            await EncaminharAsync(entrega, Topologia.ExchangeDeDeadLetter, string.Empty, tentativas, "mensagem.invalida");
+            await EncaminharAsync(entrega, Topologia.ExchangeDeDeadLetter, string.Empty, tentativas, MotivoDeMensagemInvalida);
             return;
         }
+
+        var conta = mensagem.ContaId.ToString();
+        var pedido = mensagem.PedidoId.ToString();
+        consumo?.SetTag(Rastreamento.ContaId, conta).SetTag(Rastreamento.PedidoId, pedido);
+
+        // Todo log desta entrega, inclusive os do banco, leva a conta e o pedido.
+        using var escopoDoLog = logger.BeginScope(new Dictionary<string, object>
+        {
+            [Rastreamento.ContaId] = conta,
+            [Rastreamento.PedidoId] = pedido,
+        });
 
         Resultado<DesfechoDoProcessamento> resultado;
         try
@@ -185,12 +206,14 @@ public sealed class ConsumidorDePedidos(
         }
         catch (Exception erro)
         {
+            consumo?.SetStatus(ActivityStatusCode.Error, erro.GetType().Name);
             await TentarDeNovoAsync(entrega, mensagem, erro);
             return;
         }
 
         if (resultado.Falhou)
         {
+            consumo?.SetStatus(ActivityStatusCode.Error, resultado.Erro.Codigo);
             logger.MensagemRecusada(mensagem.MessageId, mensagem.PedidoId, resultado.Erro.Codigo);
             await EncaminharAsync(entrega, Topologia.ExchangeDeDeadLetter, string.Empty, mensagem.Tentativas, resultado.Erro.Codigo);
             return;
@@ -263,6 +286,15 @@ public sealed class ConsumidorDePedidos(
             logger.RespostaAoBrokerFalhou(erro);
             await ResponderAsync(canal => canal.BasicNackAsync(entrega.DeliveryTag, multiple: false, requeue: true));
             return;
+        }
+
+        if (exchange == Topologia.ExchangeDeDeadLetter)
+        {
+            metricas.RegistrarDlq(motivo);
+        }
+        else
+        {
+            metricas.RegistrarRetry(motivo);
         }
 
         await ResponderAsync(canal => canal.BasicAckAsync(entrega.DeliveryTag, multiple: false));

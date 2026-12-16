@@ -20,6 +20,7 @@ public sealed class CriarPedidoHandler(
     IPedidoRepository pedidos,
     IGeradorDeId ids,
     IUnidadeDeTrabalho unidadeDeTrabalho,
+    MetricasDePedidos metricas,
     TimeProvider relogio)
 {
     public async Task<Resultado<PedidoRegistrado>> ExecutarAsync(
@@ -74,6 +75,7 @@ public sealed class CriarPedidoHandler(
 
         pedidos.Adicionar(pedido);
         await unidadeDeTrabalho.SalvarAsync(cancellationToken);
+        metricas.PedidoCriado();
 
         return Resultado.Ok(PedidoRegistrado.De(pedido));
     }
