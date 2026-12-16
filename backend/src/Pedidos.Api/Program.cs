@@ -2,6 +2,7 @@ using Pedidos.Api;
 using Pedidos.Api.Endpoints;
 using Pedidos.Api.Endpoints.Formato;
 using Pedidos.Api.Middlewares;
+using Pedidos.Api.TempoReal;
 using Pedidos.Infrastructure;
 
 if (VerificacaoDeSaude.FoiSolicitada(args))
@@ -16,6 +17,7 @@ builder.Services.AddInfraestrutura(builder.Configuration);
 builder.Services.AddTratamentoDeErros();
 builder.Services.AddAutenticacao();
 builder.Services.AddLimitesDeRequisicao();
+builder.Services.AddTempoReal();
 
 builder.Services.AddFormatoDoJson();
 builder.Services.AddValidation();

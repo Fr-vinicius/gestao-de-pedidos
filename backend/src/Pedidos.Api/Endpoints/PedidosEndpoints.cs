@@ -2,6 +2,8 @@ using Pedidos.Api.Endpoints.Listas;
 using Pedidos.Api.Endpoints.Pedidos;
 using Pedidos.Api.Endpoints.Validacao;
 using Pedidos.Api.Middlewares;
+using Pedidos.Api.TempoReal;
+using Pedidos.Application.Comum;
 using Pedidos.Application.Pedidos.CriarPedido;
 using Pedidos.Application.Pedidos.ListarPedidos;
 using Pedidos.Application.Pedidos.ObterPedido;
@@ -35,6 +37,12 @@ public static class PedidosEndpoints
         grupo.MapGet("/summary", ResumirAsync)
             .Produces<ResumoDePedidosResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        grupo.MapGet("/stream", Acompanhar)
+            .RequireRateLimiting(LimitesDeRequisicao.TempoReal)
+            .Produces(StatusCodes.Status200OK, contentType: StreamDeStatus.TipoDeConteudo)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         grupo.MapGet("/{id:guid}", ObterAsync)
             .Produces<PedidoDetalhadoResponse>()
@@ -84,6 +92,12 @@ public static class PedidosEndpoints
 
         return resultado.ParaResposta(contagem => TypedResults.Ok(ResumoDePedidosResponse.De(contagem)));
     }
+
+    // A conta e o prazo saem só do token: o stream recebe os avisos dessa conta até o token vencer.
+    private static IResult Acompanhar(SessaoDoToken sessao, DistribuidorDeStatus distribuidor) =>
+        sessao.ContaId is { } conta && sessao.ExpiraEm is { } expiraEm
+            ? new StreamDeStatus(distribuidor, conta, expiraEm)
+            : ErrosDeSessao.Invalida.ParaProblema();
 
     private static async Task<IResult> ObterAsync(Guid id, ObterPedidoHandler handler, CancellationToken cancellationToken)
     {

@@ -11,6 +11,7 @@ public static class LimitesDeRequisicao
 {
     public const string Login = "login";
     public const string Cadastro = "cadastro";
+    public const string TempoReal = "tempo-real";
 
     private static readonly TimeSpan Janela = TimeSpan.FromMinutes(1);
 
@@ -19,8 +20,14 @@ public static class LimitesDeRequisicao
         services.AddOptions<OpcoesDeLimites>()
             .BindConfiguration(OpcoesDeLimites.Secao)
             .Validate(
-                limites => limites is { LoginPorMinuto: > 0, CadastroPorMinuto: > 0, GeralPorMinuto: > 0 },
-                $"{OpcoesDeLimites.Secao} precisa dos três limites, todos maiores que zero.")
+                limites => limites is
+                {
+                    LoginPorMinuto: > 0,
+                    CadastroPorMinuto: > 0,
+                    GeralPorMinuto: > 0,
+                    ConexoesDeTempoRealPorUsuario: > 0,
+                },
+                $"{OpcoesDeLimites.Secao} precisa dos quatro limites, todos maiores que zero.")
             .ValidateOnStart();
 
         services.AddRateLimiter(_ => { });
@@ -35,7 +42,13 @@ public static class LimitesDeRequisicao
             limitador.AddPolicy(Login, http => PorMinuto(IpDe(http), limites.LoginPorMinuto));
             limitador.AddPolicy(Cadastro, http => PorMinuto(IpDe(http), limites.CadastroPorMinuto));
 
-            // O limite geral vale para todas as rotas, somado aos dois acima: por usuário quando há
+            // Conta conexões abertas, e não requisições: a vaga fica presa enquanto o stream durar e
+            // volta quando ele termina. Sem fila de espera: acima do limite, 429 na hora.
+            limitador.AddPolicy(TempoReal, http => RateLimitPartition.GetConcurrencyLimiter(
+                UsuarioDe(http) ?? IpDe(http),
+                _ => new ConcurrencyLimiterOptions { PermitLimit = limites.ConexoesDeTempoRealPorUsuario, QueueLimit = 0 }));
+
+            // O limite geral vale para todas as rotas, somado aos de cima: por usuário quando há
             // sessão, por IP quando não há (é o caso da renovação de sessão).
             limitador.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(
                 http => PorMinuto(UsuarioDe(http) ?? IpDe(http), limites.GeralPorMinuto));
