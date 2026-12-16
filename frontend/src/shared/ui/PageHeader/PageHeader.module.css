@@ -1,7 +1,4 @@
 .cabecalho {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
   margin-bottom: var(--space-6);
 }
 
@@ -10,8 +7,4 @@
   font-size: var(--text-title-page);
   font-weight: var(--weight-strong);
   line-height: var(--leading-title-page);
-}
-
-.descricao {
-  color: var(--muted);
 }

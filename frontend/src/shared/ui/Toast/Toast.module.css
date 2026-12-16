@@ -1,0 +1,123 @@
+/* O mais novo embaixo. No celular, acima da barra inferior; a partir de 768px, no canto. */
+.fila {
+  position: fixed;
+  right: var(--space-2);
+  bottom: calc(var(--bottom-bar) + var(--space-2) + env(safe-area-inset-bottom));
+  left: var(--space-2);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.fila:empty {
+  display: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+  animation: subir var(--duracao-curta) var(--curva-saida);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+.neutro {
+  background: var(--shell);
+}
+
+.erro {
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
+  color: var(--on-accent);
+}
+
+.conteudo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.clicavel {
+  cursor: pointer;
+}
+
+.clicavel:focus-visible {
+  outline-offset: -2px;
+}
+
+.titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-strong);
+}
+
+.ponto {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+}
+
+.warning {
+  background: var(--warning);
+}
+
+.accent {
+  background: var(--accent);
+}
+
+.success {
+  background: var(--success);
+}
+
+.descricao {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.erro .descricao {
+  color: var(--on-accent);
+}
+
+.fechar {
+  margin: var(--space-1);
+}
+
+.erro .fechar {
+  color: var(--on-accent);
+}
+
+@media (min-width: 768px) {
+  .fila {
+    bottom: var(--space-4);
+    right: var(--space-4);
+    left: auto;
+    width: min(var(--detail-panel), calc(100vw - 2 * var(--space-4)));
+  }
+}

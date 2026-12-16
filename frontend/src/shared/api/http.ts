@@ -4,7 +4,7 @@ import { ErroDaApi, TEXTO_DE_ERRO_INESPERADO } from '@/shared/model/erroDaApi';
 
 // No navegador a API fica sob /api na mesma origem: o Vite (desenvolvimento) e o Nginx (compose)
 // repassam para ela. Assim o cookie do refresh é primário e não há CORS.
-const BASE = '/api';
+export const BASE_DA_API = '/api';
 const CAMINHO_DA_RENOVACAO = '/auth/refresh';
 
 export const TEXTO_SEM_CONEXAO =
@@ -31,6 +31,14 @@ export function iniciarSessao(corpo: unknown): void {
 
 export function encerrarSessao(): void {
   tokenDeAcesso = null;
+}
+
+/**
+ * O token da sessão, para quem abre conexão fora deste cliente: o leitor de SSE (sse.ts), que precisa
+ * do fetch com stream e cuida da própria reconexão.
+ */
+export function tokenDaSessao(): string | null {
+  return tokenDeAcesso;
 }
 
 /** Avisa quando a renovação é recusada: a sessão acabou e a tela precisa voltar ao login. */
@@ -86,6 +94,8 @@ function perderSessao(): void {
 interface Opcoes {
   /** Padrão: true. Rotas públicas (login, cadastro) não levam token nem tentam renovar. */
   autenticada?: boolean;
+  /** Vai no header Idempotency-Key dos POSTs que criam. Quem chama reaproveita a chave no reenvio. */
+  chaveDeIdempotencia?: string;
 }
 
 interface OpcoesDeEnvio extends Opcoes {
@@ -106,9 +116,12 @@ async function enviar(metodo: string, caminho: string, opcoes: OpcoesDeEnvio): P
   if ((opcoes.autenticada ?? true) && tokenDeAcesso) {
     cabecalhos.set('Authorization', `Bearer ${tokenDeAcesso}`);
   }
+  if (opcoes.chaveDeIdempotencia) {
+    cabecalhos.set('Idempotency-Key', opcoes.chaveDeIdempotencia);
+  }
 
   try {
-    return await fetch(`${BASE}${caminho}`, {
+    return await fetch(`${BASE_DA_API}${caminho}`, {
       method: metodo,
       headers: cabecalhos,
       body: opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
@@ -133,6 +146,7 @@ async function erroDaResposta(resposta: Response): Promise<ErroDaApi> {
     erros: dados?.errors ?? {},
     traceId: dados?.trace_id,
     esperarSegundos: segundosDeEspera(resposta.headers.get('Retry-After')),
+    corpo,
   });
 }
 
@@ -143,11 +157,17 @@ function segundosDeEspera(valor: string | null): number | null {
   return Number(valor.trim());
 }
 
+/** O corpo, ainda sem formato conferido, e os headers da resposta (os totais das listas vêm neles). */
+export interface RespostaDaApi {
+  corpo: unknown;
+  cabecalhos: Headers;
+}
+
 async function requisitar(
   metodo: string,
   caminho: string,
   opcoes: OpcoesDeEnvio,
-): Promise<unknown> {
+): Promise<RespostaDaApi> {
   const autenticada = opcoes.autenticada ?? true;
   const tokenUsado = tokenDeAcesso;
   let resposta = await enviar(metodo, caminho, opcoes);
@@ -168,14 +188,18 @@ async function requisitar(
     throw await erroDaResposta(resposta);
   }
   if (resposta.status === 204) {
-    return undefined;
+    return { corpo: undefined, cabecalhos: resposta.headers };
   }
-  return resposta.json();
+  return { corpo: await resposta.json(), cabecalhos: resposta.headers };
 }
+
+const soOCorpo = async (resposta: Promise<RespostaDaApi>) => (await resposta).corpo;
 
 /** Cliente HTTP da aplicação. Devolve o corpo como `unknown`: quem chama valida o formato. */
 export const http = {
-  get: (caminho: string, opcoes: Opcoes = {}) => requisitar('GET', caminho, opcoes),
+  get: (caminho: string, opcoes: Opcoes = {}) => soOCorpo(requisitar('GET', caminho, opcoes)),
+  /** GET que devolve também os headers: as listas paginadas trazem os totais neles. */
+  getComCabecalhos: (caminho: string, opcoes: Opcoes = {}) => requisitar('GET', caminho, opcoes),
   post: (caminho: string, corpo?: unknown, opcoes: Opcoes = {}) =>
-    requisitar('POST', caminho, { ...opcoes, corpo }),
+    soOCorpo(requisitar('POST', caminho, { ...opcoes, corpo })),
 };

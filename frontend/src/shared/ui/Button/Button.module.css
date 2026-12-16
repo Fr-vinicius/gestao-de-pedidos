@@ -39,6 +39,15 @@
   background: var(--accent-hover);
 }
 
+.danger {
+  background: var(--danger-solid);
+  color: var(--on-accent);
+}
+
+.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger-solid) 88%, var(--shell));
+}
+
 .outline {
   background: var(--card);
   border-color: var(--line-strong);

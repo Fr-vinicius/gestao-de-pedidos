@@ -1,0 +1,56 @@
+/* Celular: título em cima, campos embaixo. A partir de 768px, o título numa coluna estreita e os
+   campos no resto da largura; a partir de 1200px, os campos de uma seção ficam lado a lado. */
+.secao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+}
+
+.secao + .secao {
+  border-top: 1px solid var(--line);
+}
+
+.titulo {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: var(--space-2);
+  font-size: var(--text-title-section);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
+}
+
+.ponto {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.ponto[data-completa] {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .secao {
+    grid-template-columns: var(--form-section-side) minmax(0, 1fr);
+    gap: var(--space-6);
+    padding: var(--space-6);
+  }
+}
+
+@media (min-width: 1200px) {
+  .campos {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--form-field-min)), 1fr));
+  }
+}

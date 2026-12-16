@@ -1,0 +1,76 @@
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--leading-body);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.ponto {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ponto[data-pulsando] {
+  animation: pulsar 1.2s ease-in-out infinite;
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.success {
+  background: var(--success-soft);
+  color: var(--success-strong);
+}
+
+.success .ponto {
+  background: var(--success);
+}
+
+.warning {
+  background: var(--warning-soft);
+  color: var(--warning-strong);
+}
+
+.warning .ponto {
+  background: var(--warning);
+}
+
+.accent {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.accent .ponto {
+  background: var(--accent);
+}
+
+.info {
+  background: var(--info-soft);
+  color: var(--info-strong);
+}
+
+.info .ponto {
+  background: var(--info);
+}
+
+.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.neutral {
+  background: var(--sunken);
+  color: var(--muted);
+}
