@@ -8,10 +8,11 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 
 | Seção | Revisada em | Implementação |
 |---|---|---|
-| Convenções | 15/12/2026 | não iniciada |
-| Rotas | 16/12/2026 (exclusão de clientes e produtos) | só `/health/live` e `/health/ready` (sem verificações de dependência ainda) |
+| Convenções | 15/12/2026 | JSON em snake_case, ProblemDetails com `trace_id`, validação com `errors` por campo, autenticação e OpenAPI em `/openapi/v1.json` (sem a interface de leitura). Paginação ainda não |
+| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live` e `/health/ready` (sem verificações de dependência ainda) |
 | Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | não iniciada |
-| Login seguro | 15/12/2026 | não iniciada |
+| Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual` e rate limit. Idempotência ainda não |
+| Login seguro | 15/12/2026 | as cinco rotas e todas as regras. O seed cria as duas contas com um usuário cada; clientes, produtos e pedidos de demonstração entram com as fases deles |
 | Idempotência na API | 15/12/2026 | não iniciada |
 | Tempo real | 15/12/2026 | não iniciada |
 | Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
@@ -171,6 +172,37 @@ Erro de validação (400):
 
 Tratamento de erro (exceção vira ProblemDetails, sem stack trace fora do desenvolvimento), autenticação, `ContaAtual`, idempotência nos POSTs, rate limit, correlação com o trace_id em toda resposta de erro.
 
+### Formato dos erros
+
+Todo erro sai em `application/problem+json`, com `type`, `title`, `status` e `trace_id`. São três origens, e a tela lê as três do mesmo jeito:
+
+| origem | `title` | campos a mais |
+|---|---|---|
+| Erro de domínio (regra, conflito, não encontrado, sessão) | a mensagem do erro | `codigo`, estável, no formato `contexto.motivo` |
+| Entrada inválida | "Dados inválidos." | `errors` por campo, nos nomes do JSON |
+| Resposta do framework (sem sessão, rota inexistente, corpo ilegível, limite, exceção) | texto fixo por status | nenhum |
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos.",
+  "status": 401,
+  "codigo": "usuario.credenciais_invalidas",
+  "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+}
+```
+
+Textos fixos por status: 400 "Requisição inválida. Conferir o formato do corpo enviado.", 401 "Sessão ausente ou expirada. Entrar novamente para continuar.", 404 "Recurso não encontrado.", 429 "Muitas requisições. Aguardar antes de tentar novamente." (com `Retry-After` em segundos) e 500 "Erro inesperado. Tentar novamente em instantes.".
+
+Decidido por padrão:
+
+| decisão | alternativa |
+|---|---|
+| No erro de domínio, `title` leva a mensagem e `codigo` leva o código estável | título fixo por status, com a mensagem em `detail` |
+| Rota que não existe responde 401 a quem não tem sessão e 404 a quem tem | 404 para todos |
+| `/openapi/v1.json` é público: o frontend gera os tipos a partir dele sem sessão | exigir sessão também no contrato |
+| A exceção não tratada responde sem detalhe em qualquer ambiente, e o stack trace fica só no log | mostrar o detalhe em desenvolvimento |
+
 ---
 
 ## Login seguro
@@ -194,15 +226,113 @@ Tratamento de erro (exceção vira ProblemDetails, sem stack trace fora do desen
 - Refresh token aleatório de 32 bytes, válido por 7 dias, em cookie `HttpOnly`, `Secure`, `SameSite=Strict` e `Path=/api/auth`. No banco fica só o hash SHA-256.
 - Rotação a cada uso. Se um refresh token já usado aparecer de novo, a família inteira é revogada e a sessão cai. Isso pega token roubado.
 - Depois de 5 tentativas erradas, o usuário fica bloqueado por 15 minutos.
-- Mensagem de erro genérica, que não diz se o e-mail existe. Quando o e-mail não existe, o servidor verifica a senha contra um hash falso mesmo assim, para o tempo de resposta não denunciar.
+- Mensagem de erro genérica, que não diz se o e-mail existe: e-mail sem cadastro, senha errada e usuário bloqueado respondem igual. Quando o e-mail não existe, o servidor verifica a senha contra um hash falso mesmo assim, para o tempo de resposta não denunciar. Durante o bloqueio a senha também é conferida, pelo mesmo motivo.
 - Rate limit com o RateLimiter do ASP.NET Core: login com 10 por minuto por IP (o bloqueio de 5 tentativas é por usuário e age antes), cadastro com 3 por minuto por IP, e um limite geral por usuário nas rotas autenticadas. Resposta 429 com `Retry-After`.
 - O refresh, que usa cookie, também confere o header `Origin`, além do SameSite.
 - Nginx com headers de segurança: Content-Security-Policy, X-Content-Type-Options, Referrer-Policy e frame-ancestors 'none'.
 - Logs estruturados sem senha, sem token e com o e-mail mascarado.
 
+### Requisições e respostas
+
+Todas as respostas de `/auth` levam `Cache-Control: no-store`.
+
+`POST /auth/register`
+
+```json
+{ "nome_da_conta": "Loja da Maria", "nome": "Maria Souza", "email": "maria@exemplo.com", "senha": "uma senha de 8 a 128 caracteres" }
+```
+
+201 Created, com o refresh token no cookie:
+
+```json
+{ "access_token": "eyJhbGciOiJIUzI1NiIs...", "expira_em": "2026-12-17T14:47:05Z" }
+```
+
+`POST /auth/login`
+
+```json
+{ "email": "maria@exemplo.com", "senha": "..." }
+```
+
+200 OK, com o mesmo corpo do cadastro e o refresh token no cookie. Cada login abre uma sessão própria (uma família de refresh tokens).
+
+`POST /auth/refresh`
+
+Sem corpo. Lê o cookie `refresh_token` e exige o header `Origin` com uma das origens permitidas (`Sessao:OrigensPermitidas`). 200 OK, com o mesmo corpo do login e um refresh token novo no cookie.
+
+`POST /auth/logout`
+
+Sem corpo, com o access token no header `Authorization` e o cookie. 204 No Content, com o cookie apagado.
+
+`GET /auth/me`
+
+```json
+{
+  "usuario": { "id": "0193f6a1-...", "nome": "Maria Souza", "email": "maria@exemplo.com" },
+  "conta": { "id": "0193f6a0-...", "nome": "Loja da Maria" }
+}
+```
+
+Cookie do refresh token: `refresh_token`, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`, com a validade do token (7 dias). O valor nunca aparece no corpo.
+
+Access token: `sub` (id do usuário), `conta_id`, `jti`, `iss`, `aud`, `iat`, `nbf` e `exp`, assinado com HS256.
+
+### Erros
+
+| rota | status | `codigo` | `title` |
+|---|---|---|---|
+| register, login | 400 | | "Dados inválidos.", com `errors` em `nome_da_conta`, `nome`, `email` e `senha` |
+| register | 409 | `usuario.email_ja_cadastrado` | "E-mail já cadastrado. Entrar com este e-mail ou usar outro." |
+| login | 401 | `usuario.credenciais_invalidas` | "E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos." (e-mail sem cadastro, senha errada ou usuário bloqueado) |
+| refresh | 401 | `refresh_token.inativo` | "Sessão expirada. Entrar novamente para continuar." (cookie ausente, desconhecido, já usado, revogado ou vencido) |
+| refresh | 401 | `sessao.origem_nao_permitida` | "Origem da requisição não permitida." |
+| logout, me | 401 | | "Sessão ausente ou expirada. Entrar novamente para continuar." (sem token, ou token vencido, adulterado, de outro emissor ou de outra audiência) |
+| logout, me | 401 | `sessao.invalida` | "Sessão inválida. Entrar novamente para continuar." (token válido que não corresponde mais a um usuário da conta) |
+| todas | 429 | | "Muitas requisições. Aguardar antes de tentar novamente.", com `Retry-After` |
+
+Mensagens de validação: "Campo obrigatório.", "Use no máximo 120 caracteres.", "E-mail inválido. Use o formato nome@dominio.com." e "Senha deve ter de 8 a 128 caracteres.". São as mesmas regras e os mesmos textos do domínio.
+
+### Limites de requisição
+
+| limite | padrão | contado por | configuração |
+|---|---|---|---|
+| login | 10 por minuto | IP | `LimitesDeRequisicao:LoginPorMinuto` |
+| cadastro | 3 por minuto | IP | `LimitesDeRequisicao:CadastroPorMinuto` |
+| geral | 120 por minuto | usuário; sem sessão, IP | `LimitesDeRequisicao:GeralPorMinuto` |
+
+O limite geral vale para todas as rotas, somado aos outros dois, menos `/health/*`. No compose, a API lê o IP do navegador no `X-Forwarded-For` que o Nginx envia.
+
+### Concorrência
+
+Requisições simultâneas que disputam o mesmo dado rodam em fila, uma de cada vez, por uma trava consultiva do Postgres presa à transação:
+
+| disputa | fila por | resultado |
+|---|---|---|
+| cadastros com o mesmo e-mail | e-mail | um responde 201 e os outros 409 |
+| logins no mesmo e-mail | e-mail | toda senha errada conta para o bloqueio |
+| renovações com o mesmo refresh token | sessão | uma responde 200 e as outras 401; como as outras chegam com um token já usado, a sessão cai |
+| renovação e logout da mesma sessão | sessão | o logout revoga a sessão inteira, com o token que a renovação acabou de emitir |
+
+O frontend faz uma renovação por vez: duas ao mesmo tempo, com o mesmo cookie, encerram a sessão.
+
+### Decidido por padrão
+
+| decisão | alternativa |
+|---|---|
+| O cadastro recebe `nome_da_conta` e `nome`, e responde 201 sem `Location` | nome da conta tirado do nome do usuário; responder 200 |
+| O bloqueio responde como a senha errada, com o mesmo status, código e texto, e o texto avisa da regra do bloqueio | resposta própria para o bloqueio, que diria que o e-mail tem cadastro |
+| Refresh de origem não permitida, ou sem o header `Origin`, responde 401 e não gasta o token | 403; aceitar requisição sem `Origin` |
+| Refresh recusado manda o navegador apagar o cookie | deixar o cookie vencer sozinho |
+| Reuso de refresh token derruba a família dele, e as outras sessões do usuário continuam | derrubar todas as sessões do usuário |
+| Logout exige o access token. Sem cookie, ou com o cookie de outro usuário, responde 204 e não revoga nada | logout público, só pelo cookie |
+| O limite geral é de 120 por minuto e, sem sessão, conta por IP: é o que limita o refresh | refresh sem limite |
+| O e-mail vai para o log com a primeira letra e o domínio (`m***@exemplo.com`) | hash do e-mail |
+
 ### Contas de demonstração
 
 Um seed opcional, ligado por variável de ambiente, cria duas contas de demonstração com clientes, produtos e alguns pedidos. As credenciais de demonstração ficam no `.env.example`, marcadas como só para demonstração. Assim dá para testar o isolamento entrando nas duas.
+
+O seed roda no Migrator a cada subida e não mexe em conta que já existe. Com `SEED_DEMO` desligado, ou sem e-mail e senha, não cria nada. E-mail ou senha fora das regras do cadastro interrompem a subida.
 
 ---
 
