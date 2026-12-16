@@ -9,7 +9,7 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Seção | Revisada em | Implementação |
 |---|---|---|
 | Convenções | 15/12/2026 | não iniciada |
-| Rotas | 15/12/2026 | só `/health/live` e `/health/ready` (sem verificações de dependência ainda) |
+| Rotas | 16/12/2026 (exclusão de clientes e produtos) | só `/health/live` e `/health/ready` (sem verificações de dependência ainda) |
 | Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | não iniciada |
 | Login seguro | 15/12/2026 | não iniciada |
 | Idempotência na API | 15/12/2026 | não iniciada |
@@ -48,14 +48,25 @@ Os três endpoints do enunciado são `POST /orders`, `GET /orders` e `GET /order
 | POST | /customers | cria (Idempotency-Key) | 201, 400, 409, 422 |
 | GET | /customers/{id} | detalhe | 200, 404 |
 | PUT | /customers/{id} | altera | 200, 400, 404 |
-| GET | /products | lista, com `busca` por nome, `nome` para o nome exato e `incluir_arquivados` | 200 |
+| DELETE | /customers/{id} | exclui; recusa cliente que tem pedido | 204, 404, 409 |
+| GET | /products | lista, com `busca` por nome e `nome` para o nome exato | 200 |
 | POST | /products | cria (Idempotency-Key) | 201, 400, 409, 422 |
 | GET | /products/{id} | detalhe | 200, 404 |
 | PUT | /products/{id} | altera | 200, 400, 404 |
-| POST | /products/{id}/archive | arquiva | 204, 404 |
+| DELETE | /products/{id} | exclui; recusa produto que tem pedido | 204, 404, 409 |
 | POST | /analytics/ask | pergunta sobre os pedidos | 200, 400, 429, 503 |
 | GET | /health/live | o processo está de pé | 200 |
 | GET | /health/ready | Postgres e RabbitMQ respondendo | 200, 503 |
+
+---
+
+Regras das rotas (decisões do dono em 16/12/2026):
+
+- Pedido não tem edição nem exclusão. Depois de criado, só o status muda, e quem muda é o worker.
+- Um pedido tem um cliente e um produto.
+- Cliente e produto podem ser alterados e excluídos. Alterar não muda os pedidos já feitos, que guardam o nome e o preço do dia da venda.
+- Cliente ou produto que tem pedido não é excluído: a resposta é 409, com "Cliente com pedidos não pode ser excluído." ou "Produto com pedidos não pode ser excluído."
+- O status de todo erro sai do tipo do erro: validação 400, sessão inválida 401, não encontrado 404, conflito 409, regra de negócio 422.
 
 ---
 
@@ -111,7 +122,7 @@ Regras:
   Para produto, cada candidato traz `id`, `nome`, `preco` e `criado_em`.
 - Cadastro criado pelo pedido nasce na mesma transação do pedido. O cliente nasce sem e-mail. O produto nasce com o preço igual ao `valor` do pedido.
 - Dois pedidos simultâneos com o mesmo nome novo criam um cadastro só: a busca e o cadastro por nome rodam sob uma trava por conta e nome dentro da transação.
-- Produto arquivado não entra na busca por texto. Por id, produto arquivado devolve 422. Id inexistente ou de outra conta devolve 404.
+- Id inexistente ou de outra conta devolve 404.
 
 Decisão do dono em 16/12/2026: nome não é único; com mais de um cadastro de mesmo nome, a tela mostra a lista para escolher e a API exige o id.
 

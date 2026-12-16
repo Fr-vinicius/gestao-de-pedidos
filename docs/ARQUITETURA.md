@@ -17,6 +17,7 @@ Como o sistema é organizado. O contrato HTTP e das mensagens está em `docs/API
 | Publicação | Outbox na mesma transação do pedido | Pedido e mensagem são gravados juntos, ou nenhum dos dois. |
 | Tempo real | SSE com fallback para polling | O fluxo é só do servidor para o navegador. |
 | Validação | Nativa das Minimal APIs na borda, invariantes no domínio | Entrada conferida na borda, regra de negócio no agregado. |
+| Falhas | `Resultado` com erro tipado, do domínio ao endpoint | A mesma falha tem um tratamento só. Exceção fica para defeito e infraestrutura. |
 | Erros | ProblemDetails (RFC 9457) | Formato padrão, com um tratamento só no frontend. |
 | Ids | UUID v7 | Não expõe volume e mantém a ordem de inserção no índice. |
 | Recurso de outra conta | 404 | Não confirma que o recurso existe. |
@@ -35,3 +36,482 @@ Como o sistema é organizado. O contrato HTTP e das mensagens está em `docs/API
 | IA | Tool calling com funções tipadas | O modelo escolhe a função. O servidor executa com o isolamento da conta. |
 | Provedor de IA | Claude API, SDK `Anthropic` para C#, modelo configurável | SDK oficial e schema estrito nas ferramentas. |
 | Repositório | GitHub, com a `main` protegida | Uma branch e um pull request por fase. |
+
+---
+
+## Arquitetura geral
+
+```mermaid
+flowchart LR
+  subgraph Navegador
+    FE[Frontend React]
+  end
+  FE -- HTTPS /api --> NG[Nginx]
+  NG --> API[API .NET]
+  API -- EF Core --> PG[(PostgreSQL)]
+  API -- SSE --> NG
+  OP[Publicador do outbox<br/>BackgroundService na API] -- lê outbox --> PG
+  OP -- publica --> MQ[(RabbitMQ)]
+  MQ -- pedidos.criados --> WK[Worker .NET]
+  WK -- transições e outbox --> PG
+  MQ -- pedido.status_alterado --> API
+  API -- tool calling --> LLM[Provedor de IA]
+  API & WK -. OTLP .-> JG[Aspire Dashboard]
+  AD[Adminer] --> PG
+```
+
+- O frontend é servido pelo Nginx, que também faz o proxy de `/api` para a API. Assim navegador, frontend e API ficam na mesma origem, o cookie de refresh é primário e não é preciso liberar CORS.
+- O publicador do outbox roda dentro da API como BackgroundService.
+- O worker é um processo separado (Worker Service do .NET).
+- O worker grava a mudança de status no outbox, na mesma transação da transição. O publicador do outbox envia para a exchange de eventos. A API assina essa fila e repassa para os navegadores daquela conta por SSE.
+
+---
+
+## Fluxo de um pedido
+
+```mermaid
+sequenceDiagram
+  participant N as Navegador
+  participant A as API
+  participant B as Postgres
+  participant P as Publicador do outbox
+  participant R as RabbitMQ
+  participant W as Worker
+  N->>A: POST /orders (Idempotency-Key)
+  A->>B: transação: chave de idempotência + pedido Pendente + histórico + outbox
+  A-->>N: 201 com o pedido
+  P->>B: lê outbox pendente
+  P->>R: publica OrderCreated (publisher confirm)
+  P->>B: marca outbox como enviado
+  R->>W: entrega a mensagem
+  W->>B: transação: Processando + histórico + outbox
+  P->>R: publica OrderStatusChanged
+  W->>W: espera 5 segundos
+  W->>B: transação: Finalizado + histórico + outbox + mensagem processada
+  W->>R: ack
+  P->>R: publica OrderStatusChanged
+  R->>A: OrderStatusChanged
+  A-->>N: evento SSE da conta
+  N->>N: atualiza a linha e mostra o toast
+```
+
+### O que acontece quando algo falha
+
+| falha | resultado |
+|---|---|
+| Duplo clique ou reenvio do formulário | Mesma Idempotency-Key, mesma resposta, nenhum pedido novo. |
+| API cai depois do commit e antes de publicar | A linha do outbox continua pendente e o publicador envia quando voltar. |
+| Publicador cai depois de publicar e antes de marcar | A mensagem sai de novo. O consumidor reconhece pela tabela de mensagens processadas e pelo agregado. |
+| Worker cai durante a espera de 5 segundos | Sem ack, o RabbitMQ entrega de novo. O pedido está em Processando, a transição repetida é reconhecida e o worker segue para Finalizado. |
+| Erro inesperado no worker | Retry com espera crescente (5 s, 15 s e 45 s). Depois de 3 tentativas, a mensagem vai para a dead-letter queue, sem se perder. |
+| Conexão SSE cai | O frontend passa a consultar a cada 3 segundos e tenta reconectar. |
+
+---
+
+## DDD
+
+### Linguagem ubíqua
+
+O enunciado fala em português e define os termos, então o domínio usa esses termos. O próprio enunciado mistura idiomas no contrato (rota `/orders`, EventType `OrderCreated`, campos `cliente` e `data_criacao`), e o contrato segue o enunciado literalmente.
+
+| onde | idioma | exemplos |
+|---|---|---|
+| Domínio e casos de uso | português | Pedido, Cliente, Produto, StatusDoPedido.Pendente, IniciarProcessamento(), CriarPedidoHandler |
+| Termos técnicos de framework | inglês | Repository, Handler, DbContext, Middleware |
+| Rotas | inglês, como o enunciado | /orders, /customers, /products, /auth, /analytics/ask |
+| Campos do JSON | português em snake_case, como o enunciado | cliente, produto, valor, status, data_criacao |
+| Valores de status | português, como o enunciado | Pendente, Processando, Finalizado |
+| Mensagem da fila | como o enunciado | CorrelationId, EventType = OrderCreated |
+| Tabelas e colunas | português em snake_case | pedidos, historico_status_pedido, conta_id |
+
+Glossário:
+
+| termo | significado |
+|---|---|
+| Conta | dona dos dados. Tudo pertence a uma conta. |
+| Usuário | quem entra no sistema. Pertence a uma conta. |
+| Cliente | quem compra. Cadastrado pela conta. |
+| Produto | o que é vendido, com nome e preço. |
+| Pedido | venda de um produto para um cliente, com valor e status. |
+| Status | Pendente, Processando ou Finalizado, nessa ordem. |
+| Histórico de status | cada mudança de status, com data e hora. |
+| data_criacao | momento em que o pedido foi criado. |
+| Tempo de aprovação | tempo entre a criação do pedido (Pendente) e o Finalizado, calculado pelo histórico. |
+
+### Contextos delimitados
+
+| contexto | tipo | responsabilidade |
+|---|---|---|
+| Pedidos | núcleo | criar pedido, regras de status, histórico |
+| Catálogo | apoio | produtos e preço |
+| Clientes | apoio | cadastro de clientes |
+| Identidade | genérico | conta, usuário, login e tokens |
+| Análises | apoio | perguntas sobre os pedidos, só leitura |
+
+Mapa de contextos:
+
+- O ContaId é o núcleo compartilhado entre todos os contextos.
+- Pedidos depende de Catálogo e de Clientes só pelo id. No momento da venda, o pedido guarda uma cópia do nome do cliente, do nome do produto e do preço do produto, porque o produto pode mudar de preço depois e o pedido não pode mudar junto.
+- Análises lê os dados de Pedidos e nunca escreve.
+- O RabbitMQ e o provedor de IA ficam atrás de interfaces (camada anticorrupção). O domínio não conhece nenhum dos dois.
+
+### Agregados
+
+**Pedido** é a raiz do agregado. O histórico de status faz parte dele, e nada altera o status por fora.
+
+| operação | regra | evento |
+|---|---|---|
+| Pedido.Criar(id, contaId, cliente, produto, valor, agora) | valor maior que zero, cliente e produto informados, status inicial Pendente, primeira linha do histórico | PedidoCriado |
+| pedido.IniciarProcessamento(agora) | só sai de Pendente | StatusDoPedidoAlterado |
+| pedido.Finalizar(agora) | só sai de Processando | StatusDoPedidoAlterado |
+
+- Transição inválida (Pendente direto para Finalizado, ou voltar de Finalizado) gera erro de domínio.
+- Transição repetida (pedir Processando com o pedido já em Processando) é reconhecida como já feita. Não gera evento nem linha nova no histórico, e devolve um resultado "já estava neste status". Isso torna o consumidor idempotente pelo próprio domínio.
+- O pedido não é editado nem apagado depois de criado.
+
+**Cliente** e **Produto** são agregados separados, cada um com o ContaId. Os dois podem ser alterados e excluídos. Cadastro que já tem pedido não é excluído: o caso de uso devolve conflito, e a chave estrangeira do pedido (`ON DELETE RESTRICT`) garante o mesmo no banco. Um pedido tem um produto só.
+
+**Conta** e **Usuário** ficam no contexto de Identidade.
+
+Agregados se referenciam só por id, nunca por objeto.
+
+### Objetos de valor
+
+| objeto | regra |
+|---|---|
+| ContaId, UsuarioId, PedidoId, ClienteId, ProdutoId | ids tipados sobre UUID v7, para o compilador impedir trocar um pelo outro |
+| Dinheiro | reais, maior que zero no pedido, duas casas decimais. Valor com mais de duas casas é recusado, sem arredondar |
+| Email | formato válido, guardado em minúsculas e sem espaços |
+| NomeDoCliente, NomeDoProduto | não vazio, até 120 caracteres, sem espaços nas pontas |
+
+Todos imutáveis e com igualdade por valor. No EF Core, mapeados com conversores ou ComplexProperty.
+
+### Falhas
+
+Falha esperada volta como `Resultado` com um `ErroDeDominio`, e nunca como exceção. O erro tem tipo, código estável e mensagem. O tipo decide a resposta da API em um único ponto:
+
+| tipo | quando | resposta |
+|---|---|---|
+| `Validacao` | dado fora do formato ou do limite | 400 |
+| `NaoAutorizado` | sessão inválida ou credencial que não confere | 401 |
+| `NaoEncontrado` | não existe para esta conta | 404 |
+| `Conflito` | esbarra em algo que já aconteceu ou está em andamento | 409 |
+| `RegraDeNegocio` | dado válido, operação não permitida no estado atual | 422 |
+
+Exceção fica para defeito de programação e falha de infraestrutura. Um teste de arquitetura recusa classe de exceção no domínio e na aplicação.
+
+Decidido por padrão na implementação do domínio:
+
+| decisão | alternativa |
+|---|---|
+| Ids e objetos de valor usados por mais de um contexto ficam no núcleo compartilhado (`Comum`), e um contexto nunca depende de outro | cada id no próprio contexto |
+| O id nasce fora do domínio e chega pronto às fábricas (`Pedido.Criar(id, ...)`), para os testes controlarem | gerar o id dentro do agregado |
+| `Dinheiro` é sempre maior que zero, também no preço do produto | aceitar zero no preço |
+| Senha errada durante o bloqueio não conta nem estende o prazo | cada tentativa renova os 15 minutos |
+
+### Eventos de domínio e outbox
+
+- O agregado registra os eventos de domínio numa lista interna.
+- No SaveChanges, um interceptor recolhe esses eventos, converte cada um no evento de integração (a mensagem pública) e grava a conversão em `outbox_mensagens`, na mesma transação do pedido.
+- Evento de domínio é interno e pode mudar à vontade. Evento de integração é contrato público e tem versão.
+
+### Repositórios e casos de uso
+
+- Um repositório por agregado (IPedidoRepository, IClienteRepository, IProdutoRepository, IContaRepository). Interface na aplicação, implementação com EF Core na infraestrutura. Sem repositório genérico.
+- CQRS leve. Comandos (CriarPedido, ProcessarPedido, CadastrarCliente, CadastrarProduto) passam pelo agregado. Consultas (ListarPedidos, ObterPedido, ferramentas da IA) leem direto em DTO, com AsNoTracking.
+- A regra que envolve mais de um agregado (cliente e produto da mesma conta) fica no caso de uso CriarPedido. A chave estrangeira composta garante a mesma coisa no banco.
+- O CriarPedido recebe cliente e produto em texto ou por id, nunca as duas formas do mesmo campo. Em texto, ele procura o cadastro pelo nome na conta: sem nenhum, cadastra na mesma transação do pedido; com um, usa esse; com mais de um, recusa com erro de domínio de nome ambíguo, que leva os candidatos, e o pedido precisa vir com o id. A busca e o cadastro por nome rodam sob uma trava consultiva do Postgres por conta e nome (`pg_advisory_xact_lock`), dentro da transação, para dois pedidos simultâneos com o mesmo nome novo criarem um cadastro só. A trava fica atrás da porta do repositório, e o caso de uso não conhece o Postgres. O contrato está em `docs/API.md` ("Exemplos de pedidos").
+- O tempo vem do TimeProvider do .NET, injetado. Testes controlam o relógio, inclusive a espera de 5 segundos.
+- O worker chama o caso de uso ProcessarPedido. A regra não fica no consumidor.
+
+---
+
+## Modelo de dados
+
+Todas as datas em `timestamptz`, gravadas em UTC e exibidas no fuso America/Sao_Paulo. Dinheiro em `numeric(12,2)`. Ids em `uuid` (v7, gerado na aplicação).
+
+Nada mora no schema `public`. Cada contexto tem o próprio schema, criado pelas migrations:
+
+| schema | tabelas |
+|---|---|
+| `identidade` | contas, usuarios, refresh_tokens |
+| `clientes` | clientes |
+| `catalogo` | produtos |
+| `pedidos` | pedidos, historico_status_pedido |
+| `plataforma` | chaves_idempotencia, outbox_mensagens, mensagens_processadas e o histórico de migrations do EF Core |
+
+| tabela | colunas principais | chaves e índices | RLS |
+|---|---|---|---|
+| identidade.contas | id, nome, criada_em | PK id | não (ver "Identidade") |
+| identidade.usuarios | id, conta_id, nome, email, senha_hash, tentativas_falhas, bloqueado_ate, criado_em | PK id, UNIQUE email, FK conta_id | não (ver "Identidade") |
+| identidade.refresh_tokens | id, usuario_id, familia_id, token_hash, expira_em, usado_em, revogado_em, criado_em | PK id, UNIQUE token_hash, índice familia_id | não (ver "Identidade") |
+| clientes.clientes | conta_id, id, nome, email (opcional), criado_em | PK id, UNIQUE (conta_id, id), índice (conta_id, lower(nome)) | sim |
+| catalogo.produtos | conta_id, id, nome, preco, criado_em | PK id, UNIQUE (conta_id, id), índice (conta_id, lower(nome)) | sim |
+| pedidos.pedidos | conta_id, id, cliente_id, produto_id, cliente_nome, produto_nome, produto_preco, valor, status, data_criacao, atualizado_em | PK id, UNIQUE (conta_id, id), FK (conta_id, cliente_id) → clientes (conta_id, id), FK (conta_id, produto_id) → produtos (conta_id, id), CHECK status, CHECK valor > 0, índices (conta_id, data_criacao desc) e (conta_id, status) | sim |
+| pedidos.historico_status_pedido | id, conta_id, pedido_id, status_anterior, status_novo, ocorrido_em | PK id, FK (conta_id, pedido_id) → pedidos (conta_id, id), UNIQUE (pedido_id, status_novo) | sim |
+| plataforma.chaves_idempotencia | conta_id, chave, rota, hash_requisicao, situacao, status_http, resposta, criada_em, expira_em | PK (conta_id, chave) | sim |
+| plataforma.outbox_mensagens | id (= MessageId), conta_id, tipo, versao, payload jsonb, correlation_id, traceparent, criada_em, enviada_em, tentativas, ultimo_erro | PK id, índice parcial em criada_em onde enviada_em é nulo | não (ver "Banco (Row Level Security)") |
+| plataforma.mensagens_processadas | consumidor, message_id, processada_em | PK (consumidor, message_id) | não (ver "Banco (Row Level Security)") |
+
+Pontos de destaque:
+
+- As chaves estrangeiras compostas impedem que um pedido de uma conta aponte para o cliente ou o produto de outra.
+- O `UNIQUE (pedido_id, status_novo)` do histórico é uma trava no banco contra transição duplicada, além da regra do agregado.
+- O `CHECK` de status e de valor repete no banco as invariantes do domínio.
+- `pedidos` guarda a cópia do nome do cliente, do nome do produto e do preço do produto no momento da venda.
+- O nome não é único em clientes nem em produtos: a conta pode ter homônimos. O índice por `lower(nome)` serve à busca do pedido em texto, que só segue sozinha quando o nome tem um cadastro ou nenhum.
+- `pedidos` usa token de concorrência (`xmin` do Postgres no EF Core). Duas escritas simultâneas no mesmo pedido geram conflito em vez de uma sobrescrever a outra.
+
+Migrations: EF Core, aplicadas automaticamente na subida por um serviço `migrator` no compose, que roda com o usuário dono das tabelas e termina. A API e o worker só sobem depois que ele termina com sucesso. As políticas de RLS e os GRANTs entram na própria migration, em SQL.
+
+---
+
+## Isolamento entre contas
+
+Três camadas. Qualquer uma sozinha já impede o vazamento.
+
+### Aplicação
+
+- O `conta_id` sai só do token. Nunca do corpo, da rota ou da query.
+- Um serviço `ContaAtual`, preenchido por middleware, expõe o `conta_id` para o resto da aplicação.
+- Um query filter global do EF Core aplica `conta_id` em toda consulta das entidades de negócio.
+- Um interceptor de SaveChanges preenche o `conta_id` em toda inserção e recusa qualquer alteração em que o `conta_id` não seja o da conta atual.
+- Recurso de outra conta responde 404.
+
+### Modelo
+
+- Chaves estrangeiras compostas com `conta_id` (ver "Modelo de dados").
+
+### Banco (Row Level Security)
+
+- `ENABLE ROW LEVEL SECURITY` e `FORCE ROW LEVEL SECURITY` em clientes, produtos, pedidos, historico_status_pedido e chaves_idempotencia.
+- Política `USING` e `WITH CHECK` com `conta_id = nullif(current_setting('app.conta_id', true), '')::uuid`. Sem contexto definido, a comparação dá nulo e nenhuma linha aparece. A regra falha fechada.
+- Um interceptor de conexão do EF Core executa `set_config('app.conta_id', <id>, false)` ao abrir a conexão. O pool do Npgsql limpa o estado da sessão quando a conexão volta para o pool, desde que a connection string não use `No Reset On Close=true`. Um teste de integração prova que duas requisições de contas diferentes, usando a mesma conexão do pool, não se enxergam.
+
+Usuários do banco:
+
+| usuário | uso | permissões |
+|---|---|---|
+| pedidos_owner | migrations | dono dos schemas e das tabelas |
+| pedidos_app | API e worker | USAGE nos cinco schemas, CRUD nas tabelas de negócio, INSERT em outbox_mensagens e mensagens_processadas, sem BYPASSRLS, não é dono de nada, sem acesso ao `public` |
+| pedidos_outbox | publicador do outbox | USAGE só em `plataforma`, SELECT e UPDATE só em outbox_mensagens |
+
+As tabelas de outbox e de mensagens processadas não têm RLS porque são infraestrutura interna. Nenhuma rota da API lê essas tabelas, e o publicador lê todas as contas por definição.
+
+O worker recebe o `conta_id` dentro da mensagem e define o mesmo contexto antes de tocar no pedido.
+
+O canal de tempo real e as ferramentas da IA passam pelas mesmas camadas.
+
+### Identidade
+
+contas, usuarios e refresh_tokens não têm RLS, porque o login precisa achar o usuário pelo e-mail antes de saber a conta. Essas tabelas só são acessadas pelos casos de uso de Identidade, e o teste de arquitetura garante que nenhum outro contexto as use.
+
+---
+
+## Idempotência
+
+### Na API
+
+- Todo POST que cria algo (`/orders`, `/customers` e `/products`) exige o header `Idempotency-Key` (UUID). Sem o header, a resposta é 400.
+- A tabela `chaves_idempotencia` guarda a conta, a chave, a rota, o hash do corpo, a situação (em andamento ou concluída), o status HTTP e a resposta.
+- Fluxo: a chave é inserida como "em andamento" na mesma transação do caso de uso. Ao concluir, a resposta é gravada.
+- Mesma chave com o mesmo corpo devolve a resposta salva, com o mesmo status e o header `Idempotent-Replayed: true`.
+- Mesma chave com corpo diferente devolve 422.
+- Mesma chave ainda em andamento (requisição paralela) devolve 409.
+- As chaves expiram em 24 horas. Um job de limpeza remove as vencidas.
+- O frontend gera a chave quando a página do formulário abre e reaproveita a mesma chave em qualquer reenvio.
+- Implementado como filtro de endpoint aplicado aos POSTs, escrito uma vez só.
+
+### No consumidor
+
+São três travas.
+
+1. A tabela `mensagens_processadas` com `(consumidor, message_id)`. Se a mensagem já foi concluída, o worker só confirma (ack).
+2. O agregado reconhece a transição repetida (ver "Agregados").
+3. O `UNIQUE (pedido_id, status_novo)` do histórico.
+
+Detalhe que importa: a mensagem só é registrada como processada **na mesma transação que grava o Finalizado**, e não na primeira transação. Se fosse registrada junto com o Processando e o worker caísse durante a espera, a reentrega seria descartada e o pedido ficaria preso em Processando para sempre.
+
+---
+
+## Mensageria
+
+### Topologia no RabbitMQ
+
+| peça | tipo | detalhe |
+|---|---|---|
+| pedidos | exchange topic, durável | recebe todos os eventos de pedido |
+| pedidos.processamento | fila quorum, durável | ligada a `pedido.criado`, consumida pelo worker |
+| pedidos.processamento.retry.5s, .15s e .45s | filas duráveis com TTL de 5, 15 e 45 s | cada uma devolve a mensagem para a fila principal depois do tempo. A espera cresce a cada tentativa |
+| pedidos.dlx | exchange de dead-letter | |
+| pedidos.processamento.dlq | fila durável | mensagens que passaram do limite de tentativas |
+| fila por instância da API | exclusiva e temporária | ligada a `pedido.status_alterado`, alimenta o SSE |
+
+### Mensagem OrderCreated
+
+Propriedades AMQP:
+
+| propriedade | valor |
+|---|---|
+| message_id | id da linha do outbox (UUID) |
+| correlation_id | PedidoId |
+| type | OrderCreated |
+| content_type | application/json |
+| delivery_mode | persistente |
+| headers | traceparent, conta_id, versao = 1, tentativas |
+
+Corpo:
+
+```json
+{
+  "event_type": "OrderCreated",
+  "correlation_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
+  "versao": 1,
+  "pedido_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
+  "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
+  "valor": 249.90,
+  "data_criacao": "2026-12-17T14:32:05Z"
+}
+```
+
+O `CorrelationId` (igual ao id do pedido) e o `EventType` aparecem nas propriedades AMQP (`correlation_id` e `type`) e no corpo (`correlation_id` e `event_type`), para ficarem visíveis em qualquer ferramenta.
+
+### Mensagem StatusDoPedidoAlterado
+
+Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alterado`, e corpo com `pedido_id`, `conta_id`, `status_anterior`, `status_novo`, `ocorrido_em`, `cliente_nome` e `produto_nome` (para o toast).
+
+### Publicador do outbox
+
+- BackgroundService na API, com o usuário de banco `pedidos_outbox`.
+- A cada segundo, lê até 50 linhas pendentes com `FOR UPDATE SKIP LOCKED`, o que permite mais de uma instância sem publicar a mesma linha duas vezes ao mesmo tempo.
+- Publica com publisher confirms e só marca `enviada_em` depois da confirmação do broker.
+- Em falha, soma `tentativas`, grava `ultimo_erro` e tenta de novo no próximo ciclo.
+- Os eventos de status gerados pelo worker também passam pelo outbox, pelo mesmo interceptor.
+
+### Consumidor
+
+- Ack manual, prefetch de 10 e concorrência de 10 no consumidor, para a espera de 5 segundos de um pedido não segurar os outros.
+- Erro: o worker republica a mensagem na fila de retry da vez (5 s, 15 s, 45 s) com o header `tentativas` somado e confirma a original. Depois de 3 tentativas, publica na DLQ.
+- O README mostra como ver a DLQ no painel do RabbitMQ.
+
+---
+
+## Worker
+
+- Worker Service do .NET, processo e imagem próprios.
+- Para cada mensagem: confere `mensagens_processadas`. Se já foi concluída, faz ack.
+- Senão, chama o caso de uso ProcessarPedido, que, numa primeira transação, define o contexto da conta, carrega o pedido e chama `IniciarProcessamento` (se já estava em Processando, segue).
+- Espera 5 segundos com `Task.Delay` e o TimeProvider, sem bloquear thread.
+- Numa segunda transação, chama `Finalizar` e grava a mensagem como processada.
+- Só então faz ack.
+- Os eventos de status saem pelo outbox nas duas transações.
+- Health check próprio (conexão com Postgres e RabbitMQ) exposto para o compose.
+- Desligamento gracioso: ao receber o sinal de parada, para de pegar mensagens novas e termina a atual, ou devolve sem ack.
+
+---
+
+## Tempo real
+
+- `GET /orders/stream` em SSE, autenticado pelo access token no header `Authorization`. O `EventSource` nativo do navegador não envia headers, então o frontend usa uma leitura de SSE via `fetch` com stream (por exemplo, a biblioteca @microsoft/fetch-event-source).
+- A API mantém as conexões abertas agrupadas por conta e só entrega eventos daquela conta.
+- Evento `status` com o mesmo corpo da mensagem StatusDoPedidoAlterado. Um comentário de keep-alive a cada 15 segundos.
+- O access token dura 15 minutos. Quando ele expira, o servidor encerra o stream, e o frontend renova o token e reconecta.
+- Fallback: se a conexão cair, o frontend consulta `GET /orders/summary` e a página atual da lista a cada 3 segundos, mostra o aviso "Atualização em tempo real pausada. Consultando a cada 3 segundos." e tenta reconectar com espera crescente. Ao reconectar, faz uma consulta completa para não perder eventos do intervalo.
+
+---
+
+## Observabilidade
+
+- OpenTelemetry na API e no worker: ASP.NET Core, HttpClient, Npgsql, e spans próprios para publicar e consumir mensagens.
+- Métricas: as do ASP.NET Core e do runtime, mais as próprias (pedidos criados, pedidos finalizados, tempo de processamento, mensagens pendentes no outbox, tentativas de retry e mensagens na DLQ).
+- O `traceparent` vai nos headers da mensagem, então um trace no Aspire Dashboard mostra a requisição POST, a gravação no banco, a publicação pelo outbox, o consumo no worker e as duas transições, numa linha só.
+- Logs estruturados em JSON com `trace_id`, `conta_id` e `pedido_id`, sem dado pessoal.
+- Toda resposta de erro leva o `trace_id`, para cruzar com o Aspire Dashboard.
+- Health checks: `/health/live` (processo) e `/health/ready` (Postgres e RabbitMQ).
+
+---
+
+## Infraestrutura
+
+### Serviços do compose
+
+| serviço | imagem | porta no host | healthcheck | depende de |
+|---|---|---|---|---|
+| postgres | postgres (versão estável atual) | 5432 | pg_isready | |
+| rabbitmq | rabbitmq com management | 5672 e 15672 (painel) | rabbitmq-diagnostics ping | |
+| migrator | build próprio (bundle de migrations do EF Core) | | termina com código 0 | postgres saudável |
+| api | build próprio | interna (8080) | GET /health/ready | migrator concluído, rabbitmq saudável |
+| worker | build próprio | interna | health check próprio | migrator concluído, rabbitmq saudável |
+| frontend | build próprio (Nginx servindo o build e fazendo proxy de /api) | 8080 | GET / | api saudável |
+| adminer | adminer | 8081 | GET / | postgres saudável |
+| observabilidade | Aspire Dashboard, recebendo OTLP | 18888 (interface) | GET na interface | |
+
+- Um comando sobe tudo: `docker compose up --build`. Com `--wait`, o comando só devolve quando tudo estiver saudável. O `.env` fica fora do repositório, e copiar o `.env.example` para `.env` é preparação, não comando de subida. O `.env.example` traz valores que funcionam localmente como estão, marcados como de desenvolvimento.
+- Todos os `depends_on` usam `condition: service_healthy` ou `service_completed_successfully`.
+- Um script de inicialização do Postgres cria os usuários `pedidos_owner`, `pedidos_app` e `pedidos_outbox` com as senhas vindas do `.env`.
+- A topologia do RabbitMQ é declarada pela própria aplicação na subida, de forma idempotente.
+- Dockerfiles em múltiplos estágios, rodando com usuário sem privilégio, com `.dockerignore`. Se a imagem final não tiver curl, o healthcheck usa um modo de verificação embutido no próprio executável.
+- Volumes nomeados para os dados do Postgres e do RabbitMQ.
+
+### Variáveis de ambiente (.env.example)
+
+| variável | exemplo | uso |
+|---|---|---|
+| POSTGRES_DB | pedidos | banco |
+| POSTGRES_SUPERUSER_PASSWORD | trocar | superusuário do contêiner; só o script de inicialização usa |
+| POSTGRES_OWNER_USER / POSTGRES_OWNER_PASSWORD | pedidos_owner / trocar | migrations |
+| POSTGRES_APP_USER / POSTGRES_APP_PASSWORD | pedidos_app / trocar | API e worker |
+| POSTGRES_OUTBOX_USER / POSTGRES_OUTBOX_PASSWORD | pedidos_outbox / trocar | publicador do outbox |
+| RABBITMQ_USER / RABBITMQ_PASSWORD | pedidos / trocar | broker |
+| JWT_SIGNING_KEY | valor de desenvolvimento no exemplo, trocar fora do ambiente local | assinatura do access token |
+| JWT_ISSUER / JWT_AUDIENCE | pedidos-api / pedidos-web | validação do token |
+| PROCESSAMENTO_ESPERA_SEGUNDOS | 5 | espera do worker |
+| SEED_DEMO | true | cria as contas de demonstração |
+| DEMO_EMAIL_1 / DEMO_SENHA_1 / DEMO_EMAIL_2 / DEMO_SENHA_2 | só para demonstração | contas de demonstração |
+| ANTHROPIC_API_KEY / IA_MODELO | vazio / claude-opus-5-5 | módulo de IA (opcional) |
+| OTEL_EXPORTER_OTLP_ENDPOINT | http://observabilidade:18889 | traces, métricas e logs |
+
+O `.env` real está no `.gitignore`. O README explica como copiar o `.env.example`. A chave do JWT do exemplo serve só para rodar localmente.
+
+---
+
+## Testes
+
+| tipo | ferramenta | o que cobre |
+|---|---|---|
+| Unidade do domínio | xUnit e Shouldly | todas as transições válidas, as inválidas e a repetida, eventos gerados, objetos de valor (Dinheiro, Email, nomes) |
+| Aplicação | xUnit com repositórios falsos e TimeProvider falso | casos de uso, regra de cliente e produto da mesma conta, pedido em texto que encontra o cadastro, que cria o cadastro, que esbarra em nome com mais de um cadastro, e as duas formas no mesmo campo recusadas |
+| Integração (+1) | Testcontainers com Postgres e RabbitMQ reais | ver a lista abaixo |
+| Arquitetura | NetArchTest | direção das dependências e isolamento entre contextos |
+| Golden (+2) | Verify | respostas JSON da API, sequência do histórico, fluxo da IA com modelo falso |
+| Frontend: model e shared | Vitest, sem DOM | regras de status, schemas de validação com as mensagens, formatadores pt-BR, Dinheiro |
+| Frontend: api | Vitest com MSW | mappers de DTO para modelo e de volta, envio da Idempotency-Key, renovação do token com chamadas paralelas, ProblemDetails virando erro de campo |
+| Frontend: componentes | Vitest e Testing Library, com MSW simulando a API | componentes do `shared/ui` (estados, teclado, acessibilidade) e formulário de pedido (validação, seções completas, botão desativado, mesma Idempotency-Key no reenvio), fila de toasts (máximo 3, pausa no hover), selo de status, formatadores |
+| Ponta a ponta | Playwright com o compose de pé | cadastro, login, criar pedido, ver o toast de Finalizado, segunda conta sem ver o pedido |
+
+Testes de integração obrigatórios:
+
+1. Criar pedido grava o pedido, o histórico e a linha do outbox na mesma transação.
+2. O publicador envia a mensagem com CorrelationId = PedidoId e EventType = OrderCreated.
+3. O pedido chega a Finalizado passando por Processando, com o histórico completo.
+4. A mesma mensagem entregue duas vezes não duplica transição nem histórico.
+5. O worker interrompido durante a espera é retomado e o pedido termina em Finalizado.
+6. Uma mensagem que falha sempre vai para a DLQ depois de 3 tentativas.
+7. A mesma Idempotency-Key com o mesmo corpo não cria um segundo pedido e devolve a mesma resposta.
+8. A mesma Idempotency-Key com corpo diferente devolve 422.
+9. A conta A não lê, não lista e não referencia nada da conta B, pela API.
+10. Com o usuário `pedidos_app`, um SQL direto sem filtro não devolve linhas de outra conta (RLS).
+11. Duas requisições de contas diferentes reaproveitando a mesma conexão do pool não se enxergam.
+12. Login bloqueia depois de 5 tentativas erradas.
+13. Refresh token reutilizado derruba a família inteira.
+14. O health check fica indisponível quando o RabbitMQ cai.
+
+Testes de arquitetura obrigatórios:
+
+- Domain não referencia EF Core, RabbitMQ, ASP.NET nem nenhum pacote externo.
+- Application não referencia Infrastructure.
+- Api e Worker não usam o DbContext direto, só casos de uso.
+- Um contexto não usa classes internas de outro, e só Identidade usa as tabelas de identidade.
+- No frontend, as regras de dependência entre pastas, entre funcionalidades e do `shared/` (eslint-plugin-boundaries).
+
+Comandos: `dotnet test` na raiz, `npm test` no frontend, `npx playwright test` com o compose de pé.
