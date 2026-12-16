@@ -108,6 +108,7 @@ Movimento só onde ele explica uma mudança de estado, com os tokens de `tokens.
 | Fundo do painel | escurece com fade junto com a entrada e clareia junto com a saída |
 | Conteúdo da lista de pedidos | fade de 180ms ao abrir a tela |
 | Linha do pedido recém-criado | entra num tom do acento mais forte que o accent-soft (`--destaque-de-linha`, porque a linha também está selecionada, e o accent-soft sozinho não apareceria) e se apaga até o fundo de repouso em 1,5s |
+| Modal | entra subindo 8px com fade em 180ms, e o fundo escurece junto; fecha sem animação |
 | Toast | entra subindo 8px em 180ms |
 | Ponto de Processando | pulsa |
 
@@ -171,9 +172,23 @@ Comportamento:
 - Sair com dados escolhidos pede confirmação dentro da página ("Sair sem criar o pedido?", "Os dados preenchidos serão descartados.", "Continuar editando" e "Descartar pedido"), pelo Cancelar, pelo menu e pelo voltar do navegador. Fechar a aba ou recarregar não pergunta: o único jeito seria o diálogo do navegador.
 - No celular as duas colunas viram uma: título da seção em cima, campos embaixo, rodapé fixo na base da tela.
 
-Cliente e produto: o mesmo formato em seções, com uma seção só (Identificação), dentro de um modal, porque os dois têm poucos campos. Botão desativado com "Salvando…" enquanto envia.
+Clientes e produtos (`/clientes`, `/produtos`): as mesmas peças da lista de pedidos, sem cards nem filtro de status. Cabeçalho só com o título, e "Novo cliente" ou "Novo produto" na topbar (`AcaoDaPagina`). Busca por nome ("Buscar cliente por nome"), com a mesma espera de 500 ms, e a página na URL, só com o que difere do padrão (20 por página). A ordem é a da API: por nome, sem diferenciar maiúsculas. Contagem ("4 clientes") em cima da tabela e a paginação embaixo (`ListaPaginada`, a mesma da lista de pedidos).
 
-Clientes e produtos: as mesmas peças da lista de pedidos. Cada linha tem as ações Editar e Excluir. Excluir pede confirmação dentro da página ("Excluir cliente Maria Souza?"). Cadastro que tem pedido não é excluído, e o erro aparece no próprio diálogo: "Cliente com pedidos não pode ser excluído." Pedido não tem edição nem exclusão.
+- Tabela de clientes: nome, e-mail ("—" sem e-mail), data de cadastro (relativa quando é de hoje) e as ações. Tabela de produtos: nome, preço à direita e data de cadastro. No celular a data de cadastro se esconde e a tabela rola de lado dentro do contêiner se precisar. Nome e e-mail longos cortam com reticências, com o texto inteiro no `title`.
+- Cada linha termina com Editar e Excluir (`AcoesDaLinha`): botões de ícone (lápis e lixeira) com o nome do cadastro no nome acessível ("Editar Maria Souza"); a lixeira fica vermelha só no hover e no foco. Homônimos são linhas separadas, e o e-mail (ou o preço) e a data os diferenciam. A linha não abre nada ao clicar: não há detalhe de cadastro.
+- Vazio sem busca: "Nenhum cliente ainda." com "Cadastrar cliente"; com busca: "Nenhum cliente encontrado para "maria"." com "Limpar filtros". Excluído o último item da última página, a lista volta para a página que ainda tem item.
+
+Modal de cliente e de produto (`Modal`): o formulário em seções, com uma seção só (Identificação, sem legenda), porque os dois têm poucos campos. Título "Novo cliente" ou "Editar cliente". Cliente: Nome * (até 120 caracteres) e E-mail (opcional; em branco é cliente sem e-mail). Produto: Nome * e Preço * em R$ (`MoneyField`). Rodapé com "1 de 1 seção completa", "Cancelar" e "Salvar cliente" ou "Salvar produto".
+
+- O foco começa no Nome; Esc, "Fechar" e o clique fora fecham, e o foco volta ao botão que abriu. No celular o modal ocupa a tela inteira, com o rodapé na base.
+- "Salvar" fica desativado até a seção estar completa, e durante o envio mostra "Salvando…" com spinner; enquanto envia, nada fecha o modal.
+- O cadastro usa a Idempotency-Key gerada quando o modal abre, reaproveitada em qualquer reenvio. A alteração é o PUT com o cadastro inteiro.
+- Erro de validação da API cai no campo pelo nome; outro erro (rede, idempotência, cadastro que sumiu) aparece num alerta no topo do modal.
+- Sucesso fecha o modal, mostra o toast ("Cliente criado", "Cliente alterado") e a linha do cadastro salvo entra destacada e se apaga, como o pedido recém-criado. Salvar um cadastro invalida também as buscas dos seletores do novo pedido.
+- Fechar com dados alterados pede confirmação dentro da página: "Sair sem salvar o cliente?", "Os dados preenchidos serão descartados.", "Continuar editando" e "Descartar alterações".
+- O nome pode repetir o de outro cadastro: a tela não impede nem avisa, como o backend.
+
+Excluir pede confirmação dentro da página (`ConfirmDialog`): "Excluir cliente Maria Souza?", "A exclusão não pode ser desfeita.", "Cancelar" e "Excluir cliente" em danger, com "Excluindo…" durante o envio. Excluído, o diálogo fecha, o toast diz "Cliente excluído" e a lista se atualiza. Cadastro que tem pedido não é excluído: o texto da API ("Cliente com pedidos não pode ser excluído.") aparece dentro do diálogo, que continua aberto. Cadastro que já não existe fecha o diálogo, atualiza a lista e mostra o toast de erro "Cliente não encontrado." com "A lista foi atualizada.". Pedido não tem edição nem exclusão.
 
 Pergunte sobre os pedidos: painel com campo de pergunta, três exemplos clicáveis e a resposta com os números destacados.
 
@@ -262,4 +277,4 @@ Exemplos:
 
 O tema segue o sistema operacional na primeira visita e fica salvo depois da troca manual.
 
-O foco visível é um contorno sólido de 2px em `--accent`, definido em `base.css`: o `--focus-ring` translúcido sozinho fica abaixo de 3:1. As medidas sem cor (ícone, ponto de status, avatar, menu aberto e fechado, topbar, barra inferior, largura do formulário de acesso, coluna do título e largura mínima de campo do formulário em seções, painel lateral, linha da tabela, altura máxima da lista do seletor, texto de campo no celular) e as de movimento (durações e curvas) também são tokens, em `tokens.css`.
+O foco visível é um contorno sólido de 2px em `--accent`, definido em `base.css`: o `--focus-ring` translúcido sozinho fica abaixo de 3:1. As medidas sem cor (ícone, ponto de status, avatar, menu aberto e fechado, topbar, barra inferior, largura do formulário de acesso, coluna do título e largura mínima de campo do formulário em seções, painel lateral, largura do modal, linha da tabela, altura máxima da lista do seletor, texto de campo no celular) e as de movimento (durações e curvas) também são tokens, em `tokens.css`.

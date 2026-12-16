@@ -1,0 +1,39 @@
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  animation: aparecer var(--duracao-curta) var(--curva-saida);
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+.alerta {
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+/* Nome longo não alarga a coluna sem fim: corta com reticências e o title mostra o texto todo. */
+.texto {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 768px) {
+  .alerta {
+    padding: var(--space-6) var(--space-6) 0;
+  }
+
+  .texto {
+    max-width: 28ch;
+  }
+}
+
+@media (min-width: 1200px) {
+  .texto {
+    max-width: 40ch;
+  }
+}

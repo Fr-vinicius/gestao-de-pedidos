@@ -202,4 +202,27 @@ export const http = {
   getComCabecalhos: (caminho: string, opcoes: Opcoes = {}) => requisitar('GET', caminho, opcoes),
   post: (caminho: string, corpo?: unknown, opcoes: Opcoes = {}) =>
     soOCorpo(requisitar('POST', caminho, { ...opcoes, corpo })),
+  put: (caminho: string, corpo: unknown, opcoes: Opcoes = {}) =>
+    soOCorpo(requisitar('PUT', caminho, { ...opcoes, corpo })),
+  delete: async (caminho: string, opcoes: Opcoes = {}): Promise<void> => {
+    await requisitar('DELETE', caminho, opcoes);
+  },
 };
+
+// Os totais das listas vêm nos headers (docs/API.md, "Paginação das listas").
+const inteiroDoHeader = z.string().regex(/^\d+$/).transform(Number);
+
+export interface TotaisDaLista {
+  total: number;
+  pagina: number;
+  tamanho: number;
+}
+
+/** Os totais de uma lista paginada, lidos dos headers. Header ausente ou fora do formato é recusado. */
+export function totaisDaLista(cabecalhos: Headers): TotaisDaLista {
+  return {
+    total: inteiroDoHeader.parse(cabecalhos.get('X-Total-Count')),
+    pagina: inteiroDoHeader.parse(cabecalhos.get('X-Pagina')),
+    tamanho: inteiroDoHeader.parse(cabecalhos.get('X-Tamanho')),
+  };
+}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { http } from '@/shared/api/http';
+import { http, totaisDaLista } from '@/shared/api/http';
 import type { components } from '@/shared/api/schema';
 import { abrirStream, type SituacaoDoStream } from '@/shared/api/sse';
 import { ErroDaApi, textoDoErro } from '@/shared/model/erroDaApi';
@@ -53,9 +53,6 @@ const esquemaDoResumo = z.object({
   processando: z.number().int(),
   finalizado: z.number().int(),
 }) satisfies z.ZodType<ResumoDePedidosResponse>;
-
-// Os totais da lista vêm nos headers (docs/API.md, "Paginação das listas").
-const inteiroDoHeader = z.string().regex(/^\d+$/).transform(Number);
 
 const esquemaDoAmbiguo = z.discriminatedUnion('campo', [
   z.object({
@@ -152,9 +149,7 @@ export function caminhoDaLista(filtro: FiltroDePedidos): string {
 export function paginaDaResposta(corpo: unknown, cabecalhos: Headers): PaginaDePedidos {
   return {
     pedidos: z.array(esquemaDoPedido).parse(corpo).map(pedidoDeDto),
-    total: inteiroDoHeader.parse(cabecalhos.get('X-Total-Count')),
-    pagina: inteiroDoHeader.parse(cabecalhos.get('X-Pagina')),
-    tamanho: inteiroDoHeader.parse(cabecalhos.get('X-Tamanho')),
+    ...totaisDaLista(cabecalhos),
   };
 }
 

@@ -1,7 +1,9 @@
 import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 
+import { useDevolverFoco } from '@/shared/hooks/useDevolverFoco';
 import { manterTabDentro } from '@/shared/lib/foco';
 
+import { Alert } from '../Alert/Alert';
 import { Button } from '../Button/Button';
 import estilos from './ConfirmDialog.module.css';
 
@@ -13,11 +15,15 @@ interface ConfirmDialogProps {
   rotuloCancelar: string;
   aoConfirmar: () => void;
   aoCancelar: () => void;
+  /** A ação confirmada está em andamento: o confirmar mostra o spinner e nada cancela. */
+  confirmando?: boolean;
+  /** Por que a ação falhou: aparece dentro do diálogo, que continua aberto. */
+  erro?: string | null;
 }
 
 /**
  * Confirmação dentro da página, no lugar do confirm() do navegador. O foco começa no cancelar, a
- * opção que não perde nada; Esc e o clique fora cancelam.
+ * opção que não perde nada; Esc e o clique fora cancelam. Ao fechar, o foco volta a quem abriu.
  */
 export function ConfirmDialog({
   titulo,
@@ -26,19 +32,28 @@ export function ConfirmDialog({
   rotuloCancelar,
   aoConfirmar,
   aoCancelar,
+  confirmando = false,
+  erro = null,
 }: ConfirmDialogProps) {
   const dialogo = useRef<HTMLDivElement>(null);
   const cancelar = useRef<HTMLButtonElement>(null);
   const id = useId();
+  useDevolverFoco();
 
   useEffect(() => {
     cancelar.current?.focus();
   }, []);
 
+  function pedirParaCancelar() {
+    if (!confirmando) {
+      aoCancelar();
+    }
+  }
+
   function aoTeclar(evento: KeyboardEvent<HTMLDivElement>) {
     if (evento.key === 'Escape') {
       evento.stopPropagation();
-      aoCancelar();
+      pedirParaCancelar();
       return;
     }
     manterTabDentro(evento, dialogo.current);
@@ -49,7 +64,7 @@ export function ConfirmDialog({
       className={estilos.fundo}
       onMouseDown={(evento) => {
         if (evento.target === evento.currentTarget) {
-          aoCancelar();
+          pedirParaCancelar();
         }
       }}
     >
@@ -68,11 +83,16 @@ export function ConfirmDialog({
         <p id={`${id}-descricao`} className={estilos.descricao}>
           {descricao}
         </p>
+        {erro && (
+          <div className={estilos.erro}>
+            <Alert tom="danger">{erro}</Alert>
+          </div>
+        )}
         <div className={estilos.acoes}>
-          <Button ref={cancelar} variante="outline" onClick={aoCancelar}>
+          <Button ref={cancelar} variante="outline" disabled={confirmando} onClick={aoCancelar}>
             {rotuloCancelar}
           </Button>
-          <Button variante="danger" onClick={aoConfirmar}>
+          <Button variante="danger" carregando={confirmando} onClick={aoConfirmar}>
             {rotuloConfirmar}
           </Button>
         </div>

@@ -33,6 +33,10 @@
   color: var(--muted);
 }
 
+.erro {
+  margin-top: var(--space-2);
+}
+
 /* No celular os botões ficam um sobre o outro, o de confirmar por baixo, perto do polegar. */
 .acoes {
   display: flex;
