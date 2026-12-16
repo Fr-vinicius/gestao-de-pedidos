@@ -180,7 +180,7 @@ Agregados se referenciam só por id, nunca por objeto.
 | objeto | regra |
 |---|---|
 | ContaId, UsuarioId, PedidoId, ClienteId, ProdutoId | ids tipados sobre UUID v7, para o compilador impedir trocar um pelo outro |
-| Dinheiro | reais, maior que zero no pedido, duas casas decimais. Valor com mais de duas casas é recusado, sem arredondar |
+| Dinheiro | reais, maior que zero no pedido, duas casas decimais. Valor com mais de duas casas é recusado, sem arredondar. O valor fica guardado com as duas casas (10.5 vira 10.50), e é assim que sai no JSON e nas mensagens |
 | Email | formato válido, guardado em minúsculas e sem espaços |
 | NomeDoCliente, NomeDoProduto | não vazio, até 120 caracteres, sem espaços nas pontas |
 
@@ -222,6 +222,9 @@ Decidido por padrão na implementação do domínio:
 - CQRS leve. Comandos (CriarPedido, ProcessarPedido, CadastrarCliente, CadastrarProduto) passam pelo agregado. Consultas (ListarPedidos, ObterPedido, ferramentas da IA) leem direto em DTO, com AsNoTracking.
 - A regra que envolve mais de um agregado (cliente e produto da mesma conta) fica no caso de uso CriarPedido. A chave estrangeira composta garante a mesma coisa no banco.
 - O CriarPedido recebe cliente e produto em texto ou por id, nunca as duas formas do mesmo campo. Em texto, ele procura o cadastro pelo nome na conta: sem nenhum, cadastra na mesma transação do pedido; com um, usa esse; com mais de um, recusa com erro de domínio de nome ambíguo, que leva os candidatos, e o pedido precisa vir com o id. A busca e o cadastro por nome rodam sob uma trava consultiva do Postgres por conta e nome (`pg_advisory_xact_lock`), dentro da transação, para dois pedidos simultâneos com o mesmo nome novo criarem um cadastro só. A trava fica atrás da porta do repositório, e o caso de uso não conhece o Postgres. O contrato está em `docs/API.md` ("Exemplos de pedidos").
+- Alterar e excluir um cliente ou um produto, e conferir se ele tem pedido, rodam sob a trava do cadastro, a mesma trava consultiva presa à transação. A criação de pedidos pede a mesma trava ao usar o cadastro: ou o pedido chega antes e a exclusão é recusada com conflito, ou chega depois e já não encontra o cadastro. Ninguém esbarra na chave estrangeira. A trava fica atrás das portas `IClienteRepository` e `IProdutoRepository`, e as chaves são `clientes:cliente:<id>` e `catalogo:produto:<id>`, com o id em 32 dígitos hexadecimais, sem hífens.
+- As listas de cadastro leem direto em DTO e comparam e ordenam por `lower(nome)`, a expressão do índice `(conta_id, lower(nome))`.
+- A paginação é uma regra só (`Paginacao`, em `Application/Comum`), usada por toda lista.
 - O tempo vem do TimeProvider do .NET, injetado. Testes controlam o relógio, inclusive a espera de 5 segundos.
 - O worker chama o caso de uso ProcessarPedido. A regra não fica no consumidor.
 
@@ -318,7 +321,7 @@ O canal de tempo real e as ferramentas da IA passam pelas mesmas camadas.
 
 ### Identidade
 
-Cadastro e login do mesmo e-mail, e renovação e saída da mesma sessão, rodam em fila pela mesma trava consultiva do Postgres usada no cadastro por nome dos pedidos (`pg_advisory_xact_lock`, presa à transação). A trava fica atrás das portas dos repositórios de usuário e de refresh token, e quem confirma a transação é a unidade de trabalho.
+Cadastro e login do mesmo e-mail, e renovação e saída da mesma sessão, rodam em fila pela mesma trava consultiva do Postgres usada no cadastro por nome dos pedidos (`pg_advisory_xact_lock`, presa à transação). A trava fica atrás das portas dos repositórios de usuário e de refresh token, e quem confirma a transação é a unidade de trabalho. A exceção é a requisição com `Idempotency-Key`, em que quem confirma é a idempotência (ver "Idempotência").
 
 contas, usuarios e refresh_tokens não têm RLS, porque o login precisa achar o usuário pelo e-mail antes de saber a conta. Essas tabelas só são acessadas pelos casos de uso de Identidade, e o teste de arquitetura garante que nenhum outro contexto as use.
 
@@ -328,15 +331,15 @@ contas, usuarios e refresh_tokens não têm RLS, porque o login precisa achar o 
 
 ### Na API
 
-- Todo POST que cria algo (`/orders`, `/customers` e `/products`) exige o header `Idempotency-Key` (UUID). Sem o header, a resposta é 400.
-- A tabela `chaves_idempotencia` guarda a conta, a chave, a rota, o hash do corpo, a situação (em andamento ou concluída), o status HTTP e a resposta.
-- Fluxo: a chave é inserida como "em andamento" na mesma transação do caso de uso. Ao concluir, a resposta é gravada.
-- Mesma chave com o mesmo corpo devolve a resposta salva, com o mesmo status e o header `Idempotent-Replayed: true`.
-- Mesma chave com corpo diferente devolve 422.
-- Mesma chave ainda em andamento (requisição paralela) devolve 409.
-- As chaves expiram em 24 horas. Um job de limpeza remove as vencidas.
-- O frontend gera a chave quando a página do formulário abre e reaproveita a mesma chave em qualquer reenvio.
-- Implementado como filtro de endpoint aplicado aos POSTs, escrito uma vez só.
+O contrato está em `docs/API.md` ("Idempotência na API"). Aqui fica como ele é cumprido.
+
+- Um filtro de endpoint, escrito uma vez só e aplicado aos POSTs que criam, sobre a porta `IRegistroDeIdempotencia`, implementada na infraestrutura com a tabela `chaves_idempotencia`.
+- O filtro reserva a chave, roda o caso de uso e guarda a resposta de sucesso. Qualquer outra resposta desfaz a transação.
+- Uma transação só. Ao reservar a chave, a idempotência abre a transação da requisição e fica com a confirmação. O caso de uso chama a unidade de trabalho como sempre: ela grava, mas não confirma. No fim, a idempotência grava a resposta e confirma tudo junto: a chave, o que o caso de uso gravou (com as mensagens do outbox) e a resposta. Sem `Idempotency-Key`, nada muda: quem confirma é a unidade de trabalho.
+- A requisição paralela com a mesma chave é reconhecida por uma trava consultiva tentada sem esperar (`pg_try_advisory_xact_lock`), com a chave `idempotencia:<conta>:<chave>`, e não por uma linha já confirmada. Se o processo cair no meio, o banco desfaz a transação e solta a trava.
+- A chave vale por conta (a conta faz parte da chave primária e da trava, e a tabela tem RLS) e por 24 horas, contadas pelo TimeProvider. Chave vencida é apagada e gravada de novo na mesma transação.
+- O hash da requisição é o SHA-256 do corpo já lido, escrito de volta com as opções de JSON da API.
+- A limpeza das chaves vencidas entra com o worker.
 
 ### No consumidor
 
@@ -386,7 +389,7 @@ Corpo:
   "pedido_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
   "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
   "valor": 249.90,
-  "data_criacao": "2026-12-17T14:32:05Z"
+  "data_criacao": "2026-12-17T14:32:05.000Z"
 }
 ```
 
