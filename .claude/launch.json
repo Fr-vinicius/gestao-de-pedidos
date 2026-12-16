@@ -4,7 +4,7 @@
     {
       "name": "api",
       "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["run", "--project", "src/Pedidos.Api", "--launch-profile", "http"],
+      "runtimeArgs": ["run", "--project", "backend/src/Pedidos.Api", "--launch-profile", "http"],
       "port": 5080
     },
     {

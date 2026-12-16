@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <!-- O contêiner de teste cria os usuários do banco com o mesmo script do compose. -->
-    <Content Include="..\..\infra\postgres\init\01-usuarios.sh" Link="Suporte\01-usuarios.sh" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\infra\postgres\init\01-usuarios.sh" Link="Suporte\01-usuarios.sh" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
