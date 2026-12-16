@@ -1,0 +1,139 @@
+# Arquitetura de módulos do frontend
+
+As camadas, o que cada uma pode importar, o que é global e como a regra é garantida. A lei é o `CLAUDE.md`; este arquivo é o detalhe.
+
+## Stack
+
+- React 19, Vite e TypeScript em modo estrito.
+- React Router para as rotas, TanStack Query para cache e sincronização dos dados do servidor, React Hook Form com Zod para formulários.
+- Tipos da API gerados do OpenAPI com openapi-typescript.
+- Estilo com variáveis CSS (os tokens da "Cor") e CSS Modules. Sem biblioteca de componentes pronta, para o padrão de UI ser seguido à risca.
+- Ícones com lucide-react.
+
+## Arquitetura: funcionalidades com camadas leves
+
+O frontend é organizado por funcionalidade, e cada funcionalidade corresponde a um contexto do backend: `auth`, `pedidos`, `clientes`, `produtos` e `analises`. Dentro de cada uma, as pastas separam o que muda por motivos diferentes.
+
+| pasta | o que tem | pode importar | não pode importar |
+|---|---|---|---|
+| api | chamadas HTTP da funcionalidade, mappers do JSON da API para o modelo e de volta, leitura do SSE | model, shared | hooks, components |
+| model | tipos do modelo (Pedido, StatusDoPedido), regras puras (rótulo e tom de cada status) e o schema de validação | shared/model | React, api, hooks, components |
+| hooks | hooks do TanStack Query que chamam a api, estado de tela que não é visual | api, model, shared | components |
+| components | páginas e componentes da funcionalidade. Só desenham e chamam hooks | hooks, model, shared | api |
+| index.ts | API pública da funcionalidade | | |
+
+Regras:
+
+- Os tipos gerados do OpenAPI só aparecem em `api/`. Se a API mudar um campo, a mudança fica nos mappers e não espalha pelas telas.
+- O mapper converte o JSON em snake_case para o modelo em camelCase. Data vira Date, valor vira Dinheiro, status vira o tipo StatusDoPedido.
+- Componente nunca chama fetch nem `api/` direto. Sempre passa por um hook.
+- Uma funcionalidade só usa outra pelo `index.ts` dela. A página de novo pedido usa o `SelectDeCliente` exportado por `clientes/index.ts`, sem importar arquivos internos de clientes.
+- A Idempotency-Key nasce no hook `useCriarPedido` quando a página abre (`useState(() => gerarChaveDeIdempotencia())`) e vale para qualquer reenvio daquela página.
+- Não existem portas, casos de uso de repasse nem contêiner de dependências no frontend. A regra de negócio está no backend, e no frontend a complexidade fica no contrato com a API, nas regras de tela e na sessão com o tempo real, que já estão isolados nas pastas acima.
+
+Motivo da escolha: a arquitetura acompanha onde está a complexidade. No backend, a regra de negócio justifica DDD e camadas completas. No frontend, a Clean Architecture completa criaria casos de uso que só repassam chamadas e portas com uma única implementação, o que é código a mais sem ganho e pouco idiomático em React. Sem camada nenhuma, o formato do JSON e as regras espalhariam pelos componentes. As camadas leves isolam exatamente o contrato da API e as regras, com metade dos arquivos.
+
+## O que é global (`shared/`)
+
+Regra: se não sabe nada do negócio, é global. Se sabe o que é pedido, cliente ou produto, fica na funcionalidade.
+
+```
+src/shared/
+  ui/                         componentes do design system, sem regra de negócio
+    Button/                   primary, outline, ghost, danger · sm 32, md 36, lg 44 · estado carregando
+    IconButton/
+    TextField/                rótulo, ajuda, erro, obrigatório
+    MoneyField/               campo de R$ com máscara
+    Select/                   dropdown simples
+    Combobox/                 dropdown com busca
+    Checkbox/, Switch/, Segmented/
+    SearchInput/
+    FormSection/              a linha do formulário em seções (título, ponto verde, descrição, campos)
+    FormFooter/               "2 de 3 seções completas", Cancelar, ação principal
+    Modal/, ConfirmDialog/, DetailPanel/
+    Table/                    Th, Td, ordenação, densidade, linhas alternadas
+    Pagination/
+    Badge/                    tons: success, warning, accent, info, danger, neutral
+    Toast/                    componente, fila e useToast
+    Alert/, EmptyState/, ErrorState/, Skeleton/, Spinner/
+    PageHeader/, KpiCard/
+    AppShell/                 menu lateral, topbar, barra inferior no celular
+  model/
+    dinheiro.ts
+    validacoes.ts             regras atômicas: obrigatorio, email, dinheiroPositivo, uuid, tamanhoMaximo
+  lib/
+    formatadores.ts           moeda, número, porcentagem, data, data relativa (sempre pt-BR)
+    idempotencia.ts           gerar a chave de idempotência
+  api/
+    http.ts                   cliente base: token em memória, refresh, ProblemDetails
+    sse.ts                    leitura de SSE via fetch
+  hooks/
+    useTema.ts, useMediaQuery.ts, useDebounce.ts
+```
+
+Validações: as regras atômicas ficam em `shared/model/validacoes.ts`, e cada funcionalidade monta o próprio schema com elas. Assim cada mensagem de erro existe em um lugar só e o pedido e o produto usam exatamente a mesma regra de valor.
+
+```ts
+// shared/model/validacoes.ts
+export const obrigatorio = z.string().min(1, 'Campo obrigatório.');
+export const email = z.string().email('E-mail inválido. Use o formato nome@dominio.com.');
+export const dinheiroPositivo = z
+  .number({ invalid_type_error: 'Campo obrigatório.' })
+  .positive('Valor deve ser maior que zero.')
+  .refine((v) => Math.round(v * 100) === v * 100, 'Use no máximo duas casas decimais.');
+
+// features/pedidos/model/validacao.ts
+export const novoPedidoSchema = z.object({
+  clienteId: obrigatorio,
+  produtoId: obrigatorio,
+  valor: dinheiroPositivo,
+});
+
+// features/produtos/model/validacao.ts
+export const produtoSchema = z.object({
+  nome: obrigatorio.max(120, 'Use no máximo 120 caracteres.'),
+  preco: dinheiroPositivo,
+});
+```
+
+Regras do global:
+
+- O `shared/` nunca importa de uma funcionalidade. O `Badge` conhece só tons. Quem sabe que Processando é azul é o `SeloDeStatus`, dentro de pedidos, que usa o `Badge`.
+- Componente com regra de negócio fica na funcionalidade, mesmo quando outra funcionalidade usa. O `SelectDeCliente` fica em `clientes/`, montado sobre o `Combobox` global, e é exportado pelo `index.ts` de clientes.
+- Só vai para o global o que é peça do design system ou o que já é usado em dois lugares. Componente feito uma vez e "talvez reutilizável" fica na funcionalidade até aparecer o segundo uso.
+- Todo componente global usa só os tokens (ver "Cor") e tem teste.
+
+## Como a regra é garantida
+
+`eslint-plugin-boundaries` no lint, com os elementos `app`, `shared`, `api`, `model`, `hooks`, `components` e as funcionalidades. Importação proibida quebra o lint e, portanto, o gate.
+
+## Exemplo do fluxo de criação
+
+```ts
+// features/pedidos/api/pedidosApi.ts
+export const pedidosApi = {
+  async criar(dados: NovoPedido, chave: string): Promise<Pedido> {
+    const dto = await http.post<PedidoDto>('/orders', paraDto(dados), { idempotencyKey: chave });
+    return deDto(dto);
+  },
+  listar: async (filtro: FiltroDePedidos) => deDtoPagina(await http.get<PaginaDto>('/orders', filtro)),
+  obter: async (id: string) => deDto(await http.get<PedidoDto>(`/orders/${id}`)),
+};
+
+// features/pedidos/hooks/useCriarPedido.ts
+export function useCriarPedido() {
+  const qc = useQueryClient();
+  const [chave] = useState(() => gerarChaveDeIdempotencia());
+  return useMutation({
+    mutationFn: (dados: NovoPedido) => pedidosApi.criar(dados, chave),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pedidos'] }),
+  });
+}
+
+// features/pedidos/components/NovoPedidoPage.tsx
+const form = useForm<NovoPedido>({ resolver: zodResolver(novoPedidoSchema) });
+const criar = useCriarPedido();
+const onSubmit = form.handleSubmit((dados) => criar.mutate(dados));
+```
+
+Rotas: `/entrar`, `/cadastro`, `/pedidos`, `/pedidos/novo`, `/pedidos/:id` (abre a lista com o painel lateral), `/clientes`, `/produtos`, `/perguntas`.

@@ -1,0 +1,78 @@
+# Matriz de testes
+
+## Níveis e comandos
+
+| nível | onde | comando | precisa de Docker |
+|---|---|---|---|
+| Unidade do domínio | `tests/Pedidos.Domain.Tests` | `npm run back:test` | não |
+| Aplicação (casos de uso com repositórios falsos e `TimeProvider` falso) | `tests/Pedidos.Application.Tests` | `npm run back:test` | não |
+| Arquitetura | `tests/Pedidos.ArchitectureTests` | `npm run arch:check` | não |
+| Integração (Postgres e RabbitMQ reais, descartáveis) | `tests/Pedidos.IntegrationTests` | `npm run back:test:integration` | sim |
+| Golden (JSON aprovado em arquivo) | `tests/Pedidos.GoldenTests` | `npm run back:test:integration` | sim |
+| Front: model, shared, api, componentes | `frontend/src/**/*.test.ts(x)` | `npm run front:test` | não |
+| Fronteiras do front | `eslint-plugin-boundaries` | `npm run front:lint` | não |
+| Ponta a ponta | `frontend/e2e` | `npm run e2e` (com `npm run compose:up` antes) | sim |
+
+Um teste só: `dotnet test tests/Pedidos.IntegrationTests --filter "FullyQualifiedName~<Nome>"` e
+`npm --prefix frontend run test -- <arquivo>`.
+
+## O que cada mudança exige
+
+### Backend
+
+| mudou | teste obrigatório |
+|---|---|
+| Agregado, transição de status | unidade: cada transição válida, cada inválida, a repetida, e os eventos gerados |
+| Objeto de valor | unidade: valores válidos, inválidos e igualdade |
+| Caso de uso | aplicação: sucesso, cada erro de negócio, e o que não pode acontecer (nada gravado quando falha) |
+| Endpoint | integração: sucesso, 400 de validação com `errors` por campo, 401 sem token, 404 de recurso de outra conta, cada erro documentado em `docs/API.md`; golden da resposta de sucesso |
+| POST que cria | integração: mesma `Idempotency-Key` com mesmo corpo, com corpo diferente (422), sem a chave (400) |
+| `POST /orders` | integração: cliente e produto em texto que já existem (não duplica cadastro), em texto novos (cadastra na mesma transação), em texto com mais de um cadastro de mesmo nome (422 com os candidatos da própria conta e nenhum de outra), por id, as duas formas do mesmo campo (400), nenhuma forma (400), produto arquivado (422), id de outra conta (404), e dois pedidos simultâneos com o mesmo nome novo criando um cadastro só |
+| Tabela de negócio | integração: SQL direto com `pedidos_app` não vê outra conta; duas contas na mesma conexão do pool |
+| Migration | sobe do zero num contêiner limpo (o `ApiFactory` de integração já faz isso); nenhuma tabela, enum, view ou sequência no schema `public` |
+| Outbox, publicador | integração: pedido, histórico e outbox na mesma transação; mensagem com `correlation_id` e `type` certos |
+| Worker, consumidor | integração: chega a Finalizado passando por Processando; mensagem repetida não duplica; worker interrompido retoma; falha repetida vai para a DLQ |
+| Health check | integração: `ready` fica 503 quando a dependência cai |
+| Login | integração: bloqueio após 5 tentativas; refresh token reutilizado derruba a família |
+| Ferramenta de IA | aplicação: argumento inválido recusado, limite cortado no servidor, só dados da conta; golden do fluxo com o modelo falso |
+| Regra de dependência entre camadas | arquitetura: teste novo em `Pedidos.ArchitectureTests` |
+| Bug | teste que reproduz e falha antes da correção |
+
+A lista completa dos 14 testes de integração obrigatórios está em `docs/ARQUITETURA.md` ("Testes").
+
+### Frontend
+
+| mudou | teste obrigatório |
+|---|---|
+| `model` (regra de status, schema de validação) | Vitest sem DOM, com as mensagens de erro exatas |
+| `shared/lib` (formatadores) | Vitest sem DOM, em pt-BR |
+| `api` (chamada, mapper) | Vitest com MSW: mapper nos dois sentidos, `Idempotency-Key` enviada, ProblemDetails virando erro de campo |
+| Cliente HTTP (`shared/api/http.ts`) | MSW: renovação do token com chamadas paralelas, uma renovação só |
+| Componente de `shared/ui` | Testing Library: estados, teclado, atributos de acessibilidade |
+| Formulário | Testing Library: validação, botão desativado, mesma chave no reenvio |
+| Toast | máximo de 3, pausa com o mouse, `role` certo |
+| Tela ou fluxo novo | validação no navegador real (CLAUDE.md §13); fluxo principal no Playwright |
+
+## Golden tests (Verify)
+
+O arquivo `.verified.*` é a resposta aprovada e fica versionado. Quando o teste falha, o Verify grava
+um `.received.*` ao lado. Leia a diferença. Se a mudança era pedida, o `.received` vira o novo
+`.verified` e a diferença entra no relatório como comportamento alterado. Se não era, o código está
+errado. `.received.*` nunca é versionado.
+
+## Provar que uma falha já existia
+
+```bash
+git worktree add ../_base <hash-do-ultimo-commit>
+cd ../_base && npm --prefix frontend ci && npm run verify
+cd - && git worktree remove ../_base
+```
+
+Só depois de ver a mesma falha na base é que ela pode ser relatada como anterior. Mesmo assim ela
+entra no relatório.
+
+## O que um teste nunca faz
+
+Não chama a Claude API. Não aponta para o banco nem para o broker do compose. Não depende da ordem
+de execução nem do relógio de verdade (use `TimeProvider`). Não usa `Thread.Sleep` para esperar
+mensagem: espera por condição com tempo limite. Não deixa contêiner de pé no fim.
