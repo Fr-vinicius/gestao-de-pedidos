@@ -1,0 +1,8 @@
+namespace Pedidos.Api.Middlewares;
+
+internal static class IdempotenciaEndpointExtensions
+{
+    /// <summary>Para POST que cria: aplica o filtro e declara o header no contrato, sempre os dois juntos.</summary>
+    public static RouteHandlerBuilder ComIdempotencia<TRequisicao>(this RouteHandlerBuilder rota) =>
+        rota.AddEndpointFilter<Idempotencia<TRequisicao>>().WithMetadata(ExigeChaveDeIdempotencia.Marca);
+}

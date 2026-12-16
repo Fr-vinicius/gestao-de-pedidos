@@ -4,5 +4,5 @@ namespace Pedidos.Api.Endpoints.Validacao;
 
 public sealed class EmailValidoAttribute : RegraDoDominioAttribute
 {
-    protected override Resultado Conferir(string? valor) => Email.Criar(valor);
+    protected override Resultado Conferir(object? valor) => Email.Criar(valor as string);
 }

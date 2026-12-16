@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Pedidos.Api;
 using Pedidos.Api.Endpoints;
+using Pedidos.Api.Endpoints.Formato;
 using Pedidos.Api.Middlewares;
 using Pedidos.Infrastructure;
 
@@ -17,10 +17,9 @@ builder.Services.AddTratamentoDeErros();
 builder.Services.AddAutenticacao();
 builder.Services.AddLimitesDeRequisicao();
 
-builder.Services.ConfigureHttpJsonOptions(json =>
-    json.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
+builder.Services.AddFormatoDoJson();
 builder.Services.AddValidation();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(contrato => contrato.AddOperationTransformer<ChaveDeIdempotenciaNoContrato>());
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
@@ -35,6 +34,8 @@ app.UseAuthorization();
 app.MapOpenApi().AllowAnonymous();
 app.MapSaude();
 app.MapIdentidade();
+app.MapClientes();
+app.MapProdutos();
 
 await app.RunAsync();
 
