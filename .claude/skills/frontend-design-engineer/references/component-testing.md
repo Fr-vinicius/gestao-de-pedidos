@@ -31,21 +31,26 @@ número. Teclado numérico no celular.
 Abrir por clique e por teclado. Setas navegam, Enter escolhe, Esc fecha sem escolher. Busca filtra e
 mostra "Nenhum resultado" quando não acha. Lista longa rola dentro do menu. O menu não sai da tela em
 390px. Na página de novo pedido: o seletor de produto mostra o preço ao lado do nome e preenche o
-valor. Digitar um nome que não existe mostra a opção "Cadastrar \"nome\""; escolher essa opção envia o
-nome em texto, e escolher um item da lista envia só o id (conferir o corpo na aba de rede: nunca os
-dois campos juntos). Digitar depois de escolher limpa a escolha. Com dois clientes de mesmo nome
-cadastrados, digitar o nome mostra os dois, com a segunda linha diferente em cada um, não mostra a
-opção "Cadastrar", e o pedido sai com o id do escolhido.
+valor. Não há opção "Cadastrar": o texto digitado sem escolher é o valor do campo e vai em texto
+(`cliente`, `produto`), e o backend usa o cadastro com esse nome ou cria um; escolher um item da lista
+envia só o id (conferir o corpo na aba de rede: nunca os dois campos juntos). Texto igual ao nome de um
+produto não preenche o valor. Digitar depois de escolher volta a ser texto. Com dois clientes de mesmo
+nome cadastrados, digitar o nome mostra os dois, com a segunda linha diferente em cada um, e o pedido
+sai com o id do escolhido; enviado em texto, o 422 reabre o seletor com os dois. A busca espera 500 ms
+sem tecla: contar as requisições na aba de rede digitando devagar e depressa.
 
 ## Formulário de novo pedido
 
 - "Criar pedido" desativado até as seções obrigatórias estarem completas; durante o envio, "Criando…"
   com spinner e sem segundo envio.
-- Ponto verde da seção acende quando ela está completa; o rodapé conta "2 de 3 seções completas".
+- Ponto verde da seção acende quando ela está completa, também com texto digitado sem escolher; o
+  rodapé conta "1 de 2 seções completas". Título de seção sem legenda embaixo.
 - Duplo clique e novo envio depois de erro de rede usam a **mesma** `Idempotency-Key` (conferir na
   aba de rede).
 - Erro de validação da API cai no campo certo. Erro geral aparece no alerta do topo do card.
-- Sucesso volta para a lista, mostra "Pedido criado" e abre o pedido no painel lateral.
+- Sucesso volta para a lista, mostra "Pedido criado" e abre o pedido no painel lateral: a lista entra
+  com fade, o painel desliza da direita, a linha nova entra destacada e se apaga em 1,5s. Fechar o
+  painel faz o caminho inverso. Com prefers-reduced-motion, nada se move.
 - Sair com dado preenchido pede confirmação dentro da página.
 - Em 390px, uma coluna e rodapé fixo na base.
 

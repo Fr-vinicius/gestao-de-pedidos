@@ -15,7 +15,7 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Login seguro | 15/12/2026 | as cinco rotas e todas as regras, e o seed das duas contas com clientes, produtos e pedidos |
 | Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
 | Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio, e a limpeza das chaves vencidas pelo worker, de hora em hora |
-| Tempo real | 15/12/2026; o detalhe está em "Decidido por padrão" | lado do servidor: `GET /orders/stream` com o evento `status`, keep-alive, fim pelo token vencido, limite de conexões e fila limitada por conexão. A leitura no navegador, o aviso e o polling entram com `feat/frontend-pedidos` |
+| Tempo real | 15/12/2026; o detalhe está em "Decidido por padrão" | lado do servidor: `GET /orders/stream` com o evento `status`, keep-alive, fim pelo token vencido, limite de conexões e fila limitada por conexão. No navegador: leitura por `fetch` com o token, reconexão com espera crescente, aviso e consulta a cada 3 segundos enquanto o stream está fora |
 | Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
 | Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` é consumida pela API, numa fila exclusiva de cada instância, e repassada por SSE |
 
@@ -615,12 +615,22 @@ Depois de 15 segundos sem evento, um comentário de keep-alive, que o leitor de 
 - Stream encerrado, por qualquer lado e por qualquer motivo, sai da memória da API.
 - Aviso é aviso, não dado: sem stream aberto ele não é guardado, e o estado atual está sempre nas consultas.
 
-### O que o frontend faz (especificação para `feat/frontend-pedidos`)
+### O que o frontend faz
 
-- Abre o stream depois do login, com o access token em memória.
+- Abre o stream depois do login, com o access token em memória. Um stream só por aba, aberto pela moldura do app enquanto há sessão e fechado ao sair.
 - Ao receber `status`, atualiza a linha do pedido e o resumo e mostra o toast. Ignora comentários e tipos de evento que não conhece.
 - Quando o stream termina ou cai (token vencido, rede, 429, API parando), renova o token se ele venceu e reconecta com espera crescente.
 - Fallback: enquanto não reconecta, consulta `GET /orders/summary` e a página atual da lista a cada 3 segundos e mostra o aviso "Atualização em tempo real pausada. Consultando a cada 3 segundos.". Ao reconectar, faz uma consulta completa para não perder eventos do intervalo.
+
+Decidido por padrão no frontend:
+
+| decisão | alternativa |
+|---|---|
+| Stream que termina (token vencido, servidor encerrando) renova a sessão pela renovação única e reconecta sem aviso; 401 ao abrir renova uma vez | decodificar o `exp` do token para renovar antes |
+| Queda, 429, erro do servidor e renovação sem resposta mostram o aviso e tentam de novo em 1, 2, 4, 8 e depois a cada 15 segundos | espera fixa; parar depois de N tentativas |
+| Stream que o servidor fecha em menos de 5 segundos conta como queda, para não virar laço de renovações | reconectar sempre na hora |
+| Com o aviso no ar, o detalhe aberto também é consultado a cada 3 segundos, junto do resumo e da página atual | só o resumo e a lista |
+| O aviso aplica o status na linha e no detalhe que já estão na tela, só para a frente na sequência, e consulta de novo o resumo e as listas filtradas por status ou que não têm o pedido | consultar tudo a cada aviso |
 
 ### Decidido por padrão
 
