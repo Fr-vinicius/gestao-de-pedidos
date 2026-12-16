@@ -186,7 +186,8 @@ backend/
     Pedidos.IntegrationTests  Pedidos.GoldenTests
 frontend/
   src/app/                providers e rotas
-  src/shared/             ui, model, lib, api, hooks, styles
+  src/shared/             ui, model, lib, api, hooks, styles, testes (servidor MSW)
+  public/                 tema.js (aplica o tema antes do primeiro desenho)
   src/features/           auth, pedidos, clientes, produtos, analises (api, model, hooks, components, index.ts)
   e2e/                    Playwright
 .claude/skills/           regression-gate, backend-engineer, frontend-design-engineer

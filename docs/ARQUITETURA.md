@@ -488,6 +488,38 @@ flowchart LR
 
 ---
 
+## Frontend
+
+As camadas e as regras de dependência estão na skill `frontend-design-engineer` (`references/module-architecture.md`) e são conferidas pelo `eslint-plugin-boundaries` no `npm run lint`.
+
+Rotas: `/entrar` e `/cadastro` fora da moldura; `/pedidos` (a inicial, também em `/`), `/clientes`, `/produtos` e `/perguntas` dentro dela; qualquer outra mostra "Página não encontrada".
+
+Sessão no navegador:
+
+- O access token fica só na memória do módulo `shared/api/http.ts`. Toda chamada autenticada leva `Authorization: Bearer`. O refresh token fica no cookie `HttpOnly`, fora do alcance do JavaScript.
+- Em 401 de rota autenticada, o cliente renova com `POST /api/auth/refresh` e repete a chamada uma vez. As chamadas que recebem 401 juntas esperam a mesma renovação, porque duas renovações com o mesmo cookie derrubam a sessão no backend.
+- Entre abas, a renovação passa pela trava do navegador (Web Locks), para duas abas abertas juntas não renovarem ao mesmo tempo. A renovação vai com `keepalive`: um F5 no meio dela não cancela a resposta, e o cookie novo não se perde.
+- Ao abrir a tela (inclusive depois de F5), a sessão é recuperada pelo cookie antes de decidir entre login e app. Enquanto isso, as rotas do app mostram a moldura vazia, e o login mostra só um indicador depois de 300 ms.
+- Renovação recusada, ou 401 de novo depois de renovar, encerra a sessão: o cache do TanStack Query é limpo e a tela volta ao login com "Sessão expirada. Entrar novamente para continuar.", guardando a rota para depois de entrar. Sair (`POST /auth/logout`) faz o mesmo sem o aviso e sem guardar a rota.
+- A funcionalidade `auth` guarda o estado da sessão (recuperando, sem sessão, com sessão, falha ao recuperar) e o expõe às rotas e à moldura.
+
+Tema: claro e escuro, no atributo `data-theme` do `<html>`. Na primeira visita segue a preferência do sistema; a escolha manual fica no `localStorage` (chave `tema`, o único dado guardado ali). O `public/tema.js` aplica o tema antes do primeiro desenho, para a página não piscar no tema errado. A moldura é escura nos dois temas: o menu e a topbar levam `data-theme="dark"`.
+
+Decidido por padrão:
+
+| decisão | alternativa |
+|---|---|
+| O tema não tem provedor React: o `useTema` lê o `data-theme` do `<html>` com `useSyncExternalStore` | contexto de tema em `src/app` |
+| O tema antes do primeiro desenho sai de um arquivo em `public/`, porque a CSP só aceita script da própria origem | script embutido no `index.html`, com o hash dele liberado na CSP |
+| Sem conexão (ou erro do servidor) ao recuperar a sessão mostra o erro e "Tentar novamente", em vez de mandar ao login | tratar como sessão ausente e abrir o login |
+| Falha ao sair mantém a sessão e mostra o erro acima da página | limpar a sessão só no navegador, com o cookie ainda válido no servidor |
+| A senha do login é só obrigatória no formulário, como no backend; o tamanho de 8 a 128 vale no cadastro | conferir o tamanho também no login |
+| O Zod roda sem compilar validações (`jitless`), porque a CSP não libera `eval` | liberar `unsafe-eval` na CSP |
+| Erro de rede em qualquer chamada: "Sem conexão com o servidor. Conferir a conexão e tentar novamente." | o exemplo do design system, que fala de dados de formulário salvos |
+| 429 mostra o texto da API e, com `Retry-After`, "Tempo de espera: N segundos." | só o texto da API |
+
+---
+
 ## Observabilidade
 
 - OpenTelemetry na API e no worker: ASP.NET Core, HttpClient, Npgsql, e spans próprios para publicar e consumir mensagens.

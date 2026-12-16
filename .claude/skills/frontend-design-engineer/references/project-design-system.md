@@ -114,7 +114,15 @@ Inter com fallback de sistema, números tabulares em tudo que é número.
 
 ## Telas e componentes
 
-Login e cadastro: formulário centralizado até 400px, senha com botão de mostrar, mínimo de 8 caracteres, erro embaixo do campo.
+Moldura (`AppShell`): menu lateral e topbar na mesma faixa escura, com o painel de conteúdo recuado dentro dela. O `shared/ui` só desenha: a marca, a navegação, a conta, o caminho e a saída chegam por props, e quem liga a sessão à moldura é o `LayoutDoApp`.
+
+- Menu lateral, de cima para baixo: a marca com o botão "Recolher menu" à direita; o bloco da conta (quadrado com as iniciais da conta em accent-soft, o nome da conta e, embaixo, o nome do usuário em caption muted); a navegação (Pedidos, Clientes, Produtos, Perguntas), com o item atual em accent-soft e `aria-current`; no pé, separado por uma linha, o cartão do usuário (círculo com a inicial em accent-solid, nome e e-mail com reticências), a chave de tema "Claro | Escuro" (`Segmented`, com sol e lua) e o "Sair" discreto, em muted.
+- Recolhido, o menu mostra só os ícones, com o nome no `title` e para o leitor de tela: o bloco da conta vira o quadrado, o cartão vira o círculo, a chave de tema vira o botão de ícone e o "Sair" também. O botão leva `aria-expanded`. Começa aberto a partir de 1200px e recolhido abaixo disso; a escolha vale enquanto a página estiver aberta e não vai para o `localStorage`.
+- Topbar: à esquerda o caminho da página em label ("Pedidos › Novo pedido"), tirado do `handle.titulo` das rotas; à direita o lugar da ação principal, que a página preenche com `AcaoDaPagina` (um botão primário). Sem ação, o lugar fica vazio.
+- Painel de conteúdo: fundo panel, raio de 16px, borda de 1px line (no escuro, panel e shell têm tons próximos) e a moldura aparecendo em volta, 8px à direita e embaixo. Só o painel rola; o menu e a topbar ficam parados.
+- Celular: sem menu lateral. A topbar mostra o caminho, a ação e o botão "Conta" (círculo com a inicial, 44px, `aria-expanded`), que abre o painel da conta logo abaixo dela: diálogo modal com o bloco da conta, o cartão do usuário, a chave de tema e "Sair", foco preso dentro, Esc, "Fechar" e clique fora fecham, e o foco volta ao botão. A navegação fica na barra inferior com os quatro itens, e o painel de conteúdo encosta nela, com 8px de cada lado.
+
+Login e cadastro: formulário centralizado até 400px, senha com botão de mostrar, erro embaixo do campo. No cadastro, a senha tem de 8 a 128 caracteres; no login, só é obrigatória, como no backend, para a tela não contar a regra.
 
 Pedidos: cabeçalho com título e botão "Novo pedido". Linha de cards com a contagem por status (Total, Pendentes, Processando, Finalizados), cada um filtrando a lista ao clicar. Busca e filtro de status. Tabela com número do pedido, cliente, produto, valor à direita, selo de status e data relativa ("há 2 min"). Ordena por qualquer coluna, cabeçalho fixo, densidade confortável de 48px, linha inteira clicável. No celular a lista continua tabela, como o enunciado pede (tabela responsiva): mostra pedido, cliente, valor e status, esconde produto e data, e rola de lado dentro do próprio contêiner se precisar. O número do pedido exibido (`#A1B2C3`) são os 6 últimos caracteres hexadecimais do id, em maiúsculas, calculados no frontend por uma função única. Não é campo da API.
 
@@ -195,13 +203,12 @@ Exemplos:
 | subtítulo | Pedidos criados, com o status atualizado em tempo real. |
 | vazio | Nenhum pedido ainda. Pedidos novos aparecem aqui assim que são criados. Botão "Criar pedido". |
 | busca sem resultado | Nenhum pedido encontrado para "maria". |
-| login com erro | E-mail ou senha incorretos. |
-| login bloqueado | Acesso bloqueado por 15 minutos após 5 tentativas. |
+| login com erro ou bloqueado | E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos. (o mesmo texto nos dois casos: a resposta não diz se o e-mail existe) |
 | sessão expirada | Sessão expirada. Entrar novamente para continuar. |
 | campo obrigatório | Campo obrigatório. |
 | e-mail inválido | E-mail inválido. Use o formato nome@dominio.com. |
-| senha curta | Senha precisa ter pelo menos 8 caracteres. |
-| erro de rede | Sem conexão com o servidor. Os dados continuam salvos. Tentar novamente. |
+| senha fora do tamanho | Senha deve ter de 8 a 128 caracteres. |
+| erro de rede | Sem conexão com o servidor. Conferir a conexão e tentar novamente. |
 | tempo real caiu | Atualização em tempo real pausada. Consultando a cada 3 segundos. |
 | recurso inexistente | Pedido não encontrado. |
 | IA sem resposta | Pergunta fora do escopo dos pedidos. Exemplos: pedidos de hoje, valor finalizado no mês. |
@@ -237,3 +244,5 @@ Exemplos:
 ```
 
 O tema segue o sistema operacional na primeira visita e fica salvo depois da troca manual.
+
+O foco visível é um contorno sólido de 2px em `--accent`, definido em `base.css`: o `--focus-ring` translúcido sozinho fica abaixo de 3:1. As medidas sem cor (ícone, avatar, menu aberto e fechado, topbar, barra inferior, largura do conteúdo e do formulário, texto de campo no celular) também são tokens, em `tokens.css`.
