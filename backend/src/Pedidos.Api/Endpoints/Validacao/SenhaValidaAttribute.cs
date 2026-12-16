@@ -5,5 +5,5 @@ namespace Pedidos.Api.Endpoints.Validacao;
 
 public sealed class SenhaValidaAttribute : RegraDoDominioAttribute
 {
-    protected override Resultado Conferir(string? valor) => Senha.Criar(valor);
+    protected override Resultado Conferir(object? valor) => Senha.Criar(valor as string);
 }

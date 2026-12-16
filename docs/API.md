@@ -8,12 +8,13 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 
 | Seção | Revisada em | Implementação |
 |---|---|---|
-| Convenções | 15/12/2026 | JSON em snake_case, ProblemDetails com `trace_id`, validação com `errors` por campo, autenticação e OpenAPI em `/openapi/v1.json` (sem a interface de leitura). Paginação ainda não |
-| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live` e `/health/ready` (sem verificações de dependência ainda) |
+| Convenções | 15/12/2026 | JSON em snake_case, ProblemDetails com `trace_id`, validação com `errors` por campo, autenticação, paginação das listas e OpenAPI em `/openapi/v1.json` (sem a interface de leitura) |
+| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live` e `/health/ready` (sem verificações de dependência ainda), `/auth`, `/customers` e `/products` |
 | Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | não iniciada |
-| Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual` e rate limit. Idempotência ainda não |
-| Login seguro | 15/12/2026 | as cinco rotas e todas as regras. O seed cria as duas contas com um usuário cada; clientes, produtos e pedidos de demonstração entram com as fases deles |
-| Idempotência na API | 15/12/2026 | não iniciada |
+| Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual`, rate limit e idempotência |
+| Login seguro | 15/12/2026 | as cinco rotas e todas as regras. O seed cria as duas contas com um usuário cada; clientes, produtos e pedidos de demonstração entram juntos, com a fase de pedidos |
+| Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
+| Idempotência na API | 15/12/2026 | filtro aplicado a `POST /customers` e `POST /products`. `POST /orders` entra com a fase de pedidos, e a limpeza das chaves vencidas, com a do worker |
 | Tempo real | 15/12/2026 | não iniciada |
 | Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
 | Mensagens na fila | 15/12/2026 | não iniciada |
@@ -28,11 +29,37 @@ Os três endpoints do enunciado são `POST /orders`, `GET /orders` e `GET /order
 
 - Minimal APIs, um grupo por contexto, com os endpoints em classes próprias por caso de uso.
 - JSON em snake_case, como o enunciado (`data_criacao`).
-- Datas em ISO 8601 UTC. Dinheiro como número com duas casas.
+- Datas em ISO 8601 UTC, com milissegundos e terminadas em `Z` (`2026-12-17T14:32:05.000Z`). Dinheiro como número com duas casas.
 - Erros em ProblemDetails. Erro de validação com `errors` por campo, nos mesmos nomes do JSON.
-- OpenAPI gerado pelo próprio .NET em `/openapi/v1.json`, com interface de leitura só em desenvolvimento.
+- OpenAPI gerado pelo próprio .NET em `/openapi/v1.json`, com interface de leitura só em desenvolvimento. O header `Idempotency-Key` aparece como obrigatório nos POSTs que criam.
 - Todas as rotas exigem autenticação, menos `/auth/register`, `/auth/login`, `/auth/refresh` e `/health/*`.
 - `GET /orders` devolve um array JSON com os pedidos da conta, como o enunciado descreve. A paginação é opcional por query (`pagina` e `tamanho`, com teto de 100), e os totais vão nos headers `X-Total-Count`, `X-Pagina` e `X-Tamanho`. Sem os parâmetros, a resposta traz os 100 pedidos mais recentes. As outras listas seguem o mesmo formato.
+
+### Paginação das listas
+
+Vale para toda lista da API. O corpo é sempre um array.
+
+| query | faixa | padrão |
+|---|---|---|
+| `pagina` | 1 a 100000 | 1 |
+| `tamanho` | 1 a 100 | 100 |
+
+| header da resposta | valor |
+|---|---|
+| `X-Total-Count` | itens que a consulta encontrou, somando todas as páginas |
+| `X-Pagina` | a página devolvida |
+| `X-Tamanho` | o tamanho de página usado |
+
+- Página depois da última devolve um array vazio, com o total nos headers.
+- Valor fora da faixa responde 400 com `errors` em `pagina` ou `tamanho`: "Página inválida. Use um número de 1 a 100000." e "Tamanho inválido. Use um número de 1 a 100.".
+- Valor que não é número responde 400 com "Requisição inválida. Conferir o formato do corpo enviado.".
+
+Decidido por padrão:
+
+| decisão | alternativa |
+|---|---|
+| Valor fora da faixa responde 400 | cortar no limite em silêncio |
+| `pagina` vai até 100000 | sem limite de página |
 
 ---
 
@@ -45,12 +72,12 @@ Os três endpoints do enunciado são `POST /orders`, `GET /orders` e `GET /order
 | GET | /orders/{id} | detalhe com o histórico | 200, 404 |
 | GET | /orders/summary | contagem por status para os cards | 200 |
 | GET | /orders/stream | SSE com as mudanças de status da conta | 200 (text/event-stream) |
-| GET | /customers | lista, com `busca` por nome e `nome` para o nome exato | 200 |
+| GET | /customers | lista, com `busca` por nome e `nome` para o nome exato | 200, 400 |
 | POST | /customers | cria (Idempotency-Key) | 201, 400, 409, 422 |
 | GET | /customers/{id} | detalhe | 200, 404 |
 | PUT | /customers/{id} | altera | 200, 400, 404 |
 | DELETE | /customers/{id} | exclui; recusa cliente que tem pedido | 204, 404, 409 |
-| GET | /products | lista, com `busca` por nome e `nome` para o nome exato | 200 |
+| GET | /products | lista, com `busca` por nome e `nome` para o nome exato | 200, 400 |
 | POST | /products | cria (Idempotency-Key) | 201, 400, 409, 422 |
 | GET | /products/{id} | detalhe | 200, 404 |
 | PUT | /products/{id} | altera | 200, 400, 404 |
@@ -113,8 +140,8 @@ Regras:
   "detail": "Informar cliente_id.",
   "campo": "cliente",
   "candidatos": [
-    { "id": "0193f6a3-...", "nome": "Maria Souza", "email": "maria@exemplo.com", "criado_em": "2026-12-10T13:00:00Z" },
-    { "id": "0193f6b7-...", "nome": "Maria Souza", "email": null, "criado_em": "2026-12-15T09:20:00Z" }
+    { "id": "0193f6a3-...", "nome": "Maria Souza", "email": "maria@exemplo.com", "criado_em": "2026-12-10T13:00:00.000Z" },
+    { "id": "0193f6b7-...", "nome": "Maria Souza", "email": null, "criado_em": "2026-12-15T09:20:00.000Z" }
   ],
   "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 }
@@ -138,7 +165,7 @@ Decisão do dono em 16/12/2026: nome não é único; com mais de um cadastro de 
   "produto_id": "0193f6a4-...",
   "valor": 249.90,
   "status": "Pendente",
-  "data_criacao": "2026-12-17T14:32:05Z"
+  "data_criacao": "2026-12-17T14:32:05.000Z"
 }
 ```
 
@@ -148,9 +175,9 @@ GET /orders/{id} acrescenta:
 
 ```json
 "historico": [
-  { "status_anterior": null, "status_novo": "Pendente", "ocorrido_em": "2026-12-17T14:32:05Z" },
-  { "status_anterior": "Pendente", "status_novo": "Processando", "ocorrido_em": "2026-12-17T14:32:06Z" },
-  { "status_anterior": "Processando", "status_novo": "Finalizado", "ocorrido_em": "2026-12-17T14:32:11Z" }
+  { "status_anterior": null, "status_novo": "Pendente", "ocorrido_em": "2026-12-17T14:32:05.000Z" },
+  { "status_anterior": "Pendente", "status_novo": "Processando", "ocorrido_em": "2026-12-17T14:32:06.000Z" },
+  { "status_anterior": "Processando", "status_novo": "Finalizado", "ocorrido_em": "2026-12-17T14:32:11.000Z" }
 ]
 ```
 
@@ -245,7 +272,7 @@ Todas as respostas de `/auth` levam `Cache-Control: no-store`.
 201 Created, com o refresh token no cookie:
 
 ```json
-{ "access_token": "eyJhbGciOiJIUzI1NiIs...", "expira_em": "2026-12-17T14:47:05Z" }
+{ "access_token": "eyJhbGciOiJIUzI1NiIs...", "expira_em": "2026-12-17T14:47:05.000Z" }
 ```
 
 `POST /auth/login`
@@ -336,17 +363,147 @@ O seed roda no Migrator a cada subida e não mexe em conta que já existe. Com `
 
 ---
 
+## Clientes e produtos
+
+### Rotas
+
+| método | rota | o que faz |
+|---|---|---|
+| GET | /customers, /products | lista os cadastros da conta, com filtros por nome e paginação |
+| POST | /customers, /products | cadastra. Exige `Idempotency-Key` |
+| GET | /customers/{id}, /products/{id} | detalhe |
+| PUT | /customers/{id}, /products/{id} | troca o cadastro inteiro |
+| DELETE | /customers/{id}, /products/{id} | exclui o cadastro que não tem pedido |
+
+### Regras
+
+- O cadastro pertence à conta do token. Cadastro de outra conta responde 404, como um id que não existe.
+- O nome não é único: a conta pode ter dois clientes ou dois produtos com o mesmo nome.
+- Nome de 1 a 120 caracteres, guardado sem espaços nas pontas.
+- O e-mail do cliente é opcional. Campo ausente ou nulo é cliente sem e-mail. Informado, segue a regra de todo e-mail e é guardado em minúsculas.
+- Preço maior que zero, com até duas casas decimais e até 9.999.999.999,99. Valor com mais de duas casas é recusado, sem arredondar. No JSON o preço sai sempre com duas casas (`10.50`).
+- O PUT troca o cadastro inteiro: cliente alterado sem `email` fica sem e-mail. Alterar não muda os pedidos já feitos.
+- Cadastro com pedido não é excluído (409) e continua podendo ser alterado.
+- O `id` é gerado pela API (UUID v7). O `criado_em` não muda na alteração.
+
+### Requisições e respostas
+
+`POST /customers` e `PUT /customers/{id}`
+
+```json
+{ "nome": "Maria Souza", "email": "maria@exemplo.com" }
+```
+
+201 Created no POST, sem `Location`, e 200 OK no PUT e no `GET /customers/{id}`:
+
+```json
+{ "id": "0193f6a3-7c1e-7b3a-9c51-2f4e8d1a6b90", "nome": "Maria Souza", "email": "maria@exemplo.com", "criado_em": "2026-12-17T14:32:05.000Z" }
+```
+
+Cliente sem e-mail sai com `"email": null`.
+
+`POST /products` e `PUT /products/{id}`
+
+```json
+{ "nome": "Curso de Excel", "preco": 249.90 }
+```
+
+201 Created no POST, sem `Location`, e 200 OK no PUT e no `GET /products/{id}`:
+
+```json
+{ "id": "0193f6a4-7c1e-7b3a-9c51-2f4e8d1a6b90", "nome": "Curso de Excel", "preco": 249.90, "criado_em": "2026-12-17T14:32:05.000Z" }
+```
+
+`DELETE /customers/{id}` e `DELETE /products/{id}`: 204 No Content, sem corpo.
+
+### Listas
+
+`GET /customers` e `GET /products` devolvem um array com os mesmos objetos do detalhe, paginado como toda lista ("Paginação das listas").
+
+| query | o que faz |
+|---|---|
+| `busca` | trecho do nome, sem diferenciar maiúsculas |
+| `nome` | o nome inteiro, sem diferenciar maiúsculas e sem contar espaços nas pontas |
+
+- Os dois filtros valem juntos. Filtro em branco não filtra.
+- Ordem: nome, sem diferenciar maiúsculas. Em empate, id, que segue a ordem de cadastro.
+- `X-Total-Count` conta o que os filtros encontraram.
+
+### Erros
+
+| rota | status | `codigo` | `title` |
+|---|---|---|---|
+| POST, PUT | 400 | | "Dados inválidos.", com `errors` em `nome`, `email` ou `preco` |
+| GET da lista | 400 | | "Dados inválidos.", com `errors` em `pagina` ou `tamanho` |
+| POST | 400, 409, 422 | `idempotencia.*` | ver "Idempotência na API" |
+| GET, PUT e DELETE com id | 404 | `cliente.nao_encontrado` | "Cliente não encontrado." (id que não existe ou de outra conta) |
+| GET, PUT e DELETE com id | 404 | `produto.nao_encontrado` | "Produto não encontrado." (id que não existe ou de outra conta) |
+| GET, PUT e DELETE com id | 404 | | "Recurso não encontrado." (id que não é UUID) |
+| DELETE | 409 | `cliente.com_pedidos` | "Cliente com pedidos não pode ser excluído." |
+| DELETE | 409 | `produto.com_pedidos` | "Produto com pedidos não pode ser excluído." |
+| todas | 401 | | "Sessão ausente ou expirada. Entrar novamente para continuar." |
+
+Mensagens de validação: "Campo obrigatório.", "Use no máximo 120 caracteres.", "E-mail inválido. Use o formato nome@dominio.com.", "Valor deve ser maior que zero.", "Use no máximo duas casas decimais." e "Valor acima do limite de R$ 9.999.999.999,99.". São as mesmas regras e os mesmos textos do domínio.
+
+### Concorrência
+
+Quem altera, exclui ou usa o mesmo cadastro roda em fila, um de cada vez, pela trava consultiva do Postgres presa à transação:
+
+| disputa | fila por | resultado |
+|---|---|---|
+| exclusões simultâneas do mesmo cadastro | cadastro | uma responde 204 e as outras 404 |
+| alteração e exclusão do mesmo cadastro | cadastro | a alteração que chega depois da exclusão responde 404 |
+| exclusão e pedido novo para o mesmo cadastro | cadastro | ou o pedido chega antes e a exclusão responde 409, ou a exclusão chega antes e o pedido não encontra o cadastro |
+
+A criação de pedidos pede a mesma trava ao usar um cadastro. As chaves estão em `docs/ARQUITETURA.md` ("Repositórios e casos de uso").
+
+### Decidido por padrão
+
+| decisão | alternativa |
+|---|---|
+| O cadastro responde 201 sem `Location`, como o cadastro de conta | `Location: /customers/{id}` |
+| `email` ausente ou nulo é cliente sem e-mail, e texto em branco é recusado com 400 | tratar o texto em branco como sem e-mail |
+| `preco` ausente responde "Campo obrigatório." | "Valor deve ser maior que zero." |
+| O PUT troca o cadastro inteiro | alteração parcial, campo a campo |
+| A lista é ordenada por nome sem diferenciar maiúsculas | ordem do banco, com as maiúsculas antes |
+| `busca` e `nome` diferenciam acento: "joao" não encontra "João" | busca que ignora acento |
+| Cadastro não encontrado tem código próprio (`cliente.nao_encontrado`, `produto.nao_encontrado`) | um código só para todo recurso |
+
+---
+
 ## Idempotência na API
 
-- Todo POST que cria algo (`/orders`, `/customers` e `/products`) exige o header `Idempotency-Key` (UUID). Sem o header, a resposta é 400.
+- Todo POST que cria algo (`/orders`, `/customers` e `/products`) exige o header `Idempotency-Key` (UUID). Sem o header, ou com valor que não é UUID, a resposta é 400.
+- A chave vale por conta e por 24 horas. A mesma chave em duas contas não se enxerga. Chave vencida é tratada como nova e sobrescrita.
 - A tabela `chaves_idempotencia` guarda a conta, a chave, a rota, o hash do corpo, a situação (em andamento ou concluída), o status HTTP e a resposta.
-- Fluxo: a chave é inserida como "em andamento" na mesma transação do caso de uso. Ao concluir, a resposta é gravada.
-- Mesma chave com o mesmo corpo devolve a resposta salva, com o mesmo status e o header `Idempotent-Replayed: true`.
-- Mesma chave com corpo diferente devolve 422.
-- Mesma chave ainda em andamento (requisição paralela) devolve 409.
-- As chaves expiram em 24 horas. Um job de limpeza remove as vencidas.
+- Uma transação só: a chave, o que o caso de uso grava e a resposta guardada são confirmados juntos, ou nada é. A chave entra como "em andamento" e passa a "concluída", com a resposta, na mesma transação.
+- Mesma chave com o mesmo conteúdo devolve a resposta guardada, com o mesmo status e o header `Idempotent-Replayed: true`, sem rodar o caso de uso. É a resposta da primeira vez, mesmo que o recurso tenha mudado depois.
+- "Mesmo conteúdo" é o hash SHA-256 do corpo já lido, escrito de volta no formato da API. Espaço em branco e ordem dos campos não contam.
+- Mesma chave com conteúdo diferente, ou em outra rota, devolve 422.
+- Mesma chave ainda em andamento (requisição paralela) devolve 409. A requisição em andamento é reconhecida por uma trava consultiva do Postgres tentada sem esperar (`pg_try_advisory_xact_lock`), presa à transação. Se o processo cair no meio, o banco desfaz a transação e solta a trava: a chave não fica presa.
+- Só resposta de sucesso é guardada. Resposta de erro desfaz o que a requisição gravou e deixa a chave livre: a requisição corrigida segue com a mesma chave.
+- Entrada inválida é recusada antes de a chave ser reservada.
 - O frontend gera a chave quando a página do formulário abre e reaproveita a mesma chave em qualquer reenvio.
 - Implementado como filtro de endpoint aplicado aos POSTs, escrito uma vez só.
+- A limpeza das chaves vencidas entra com a fase do worker: quem apaga as chaves de todas as contas precisa de uma política de RLS própria. Até lá, a chave vencida fica na tabela e é sobrescrita se voltar a ser usada.
+
+### Erros
+
+| situação | status | `codigo` | `title` |
+|---|---|---|---|
+| sem o header | 400 | `idempotencia.chave_obrigatoria` | "Header Idempotency-Key obrigatório. Enviar um UUID." |
+| header que não é UUID | 400 | `idempotencia.chave_invalida` | "Idempotency-Key inválida. Enviar um UUID." |
+| mesma chave ainda em andamento | 409 | `idempotencia.em_andamento` | "Requisição com esta Idempotency-Key ainda em andamento. Aguardar e tentar novamente." |
+| mesma chave com outro conteúdo ou em outra rota | 422 | `idempotencia.chave_reutilizada` | "Idempotency-Key já usada em outra requisição. Gerar uma chave nova." |
+
+### Decidido por padrão
+
+| decisão | alternativa |
+|---|---|
+| A chave usada em outra rota responde 422, com o mesmo erro do conteúdo diferente | erro próprio para a rota |
+| De várias requisições simultâneas com a mesma chave, uma cria e cada uma das outras responde 409 ou repete a resposta, conforme chegue durante ou depois da primeira | segurar as outras até a primeira terminar |
+| A resposta repetida leva o status e o corpo. Outros headers da primeira resposta, como `Location`, não são guardados | coluna nova para os headers |
+| A validação da entrada roda antes da idempotência: corpo inválido responde 400 de validação mesmo sem a chave | conferir a chave primeiro |
 
 ---
 
@@ -451,7 +608,7 @@ Corpo:
   "pedido_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
   "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
   "valor": 249.90,
-  "data_criacao": "2026-12-17T14:32:05Z"
+  "data_criacao": "2026-12-17T14:32:05.000Z"
 }
 ```
 
@@ -472,7 +629,7 @@ Decidido por padrão: o corpo leva também `event_type`, `correlation_id` e `ver
   "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
   "status_anterior": "Pendente",
   "status_novo": "Processando",
-  "ocorrido_em": "2026-12-17T14:32:06Z",
+  "ocorrido_em": "2026-12-17T14:32:06.000Z",
   "cliente_nome": "Maria Souza",
   "produto_nome": "Curso de Excel"
 }

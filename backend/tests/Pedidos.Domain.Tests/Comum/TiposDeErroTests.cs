@@ -1,3 +1,5 @@
+using Pedidos.Domain.Catalogo;
+using Pedidos.Domain.Clientes;
 using Pedidos.Domain.Comum;
 using Pedidos.Domain.Identidade;
 using Pedidos.Domain.Pedidos;
@@ -24,6 +26,10 @@ public sealed class TiposDeErroTests
         { ErrosDeUsuario.CredenciaisInvalidas, TipoDeErro.NaoAutorizado },
         { ErrosDeSenha.TamanhoInvalido, TipoDeErro.Validacao },
         { ErrosDeRefreshToken.Inativo, TipoDeErro.NaoAutorizado },
+        { ErrosDeCliente.NaoEncontrado, TipoDeErro.NaoEncontrado },
+        { ErrosDeCliente.ComPedidos, TipoDeErro.Conflito },
+        { ErrosDeProduto.NaoEncontrado, TipoDeErro.NaoEncontrado },
+        { ErrosDeProduto.ComPedidos, TipoDeErro.Conflito },
         {
             ErrosDePedido.TransicaoInvalida(StatusDoPedido.Pendente, StatusDoPedido.Finalizado),
             TipoDeErro.RegraDeNegocio
@@ -48,6 +54,13 @@ public sealed class TiposDeErroTests
             erro.Codigo.ShouldMatch("^[a-z_]+\\.[a-z_]+$");
             erro.Mensagem.ShouldEndWith(".");
         }
+    }
+
+    [Fact]
+    public void Cadastro_com_pedido_e_recusado_com_o_texto_combinado()
+    {
+        ErrosDeCliente.ComPedidos.Mensagem.ShouldBe("Cliente com pedidos não pode ser excluído.");
+        ErrosDeProduto.ComPedidos.Mensagem.ShouldBe("Produto com pedidos não pode ser excluído.");
     }
 
     [Fact]

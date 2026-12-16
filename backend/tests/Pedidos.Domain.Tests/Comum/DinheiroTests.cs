@@ -60,6 +60,22 @@ public sealed class DinheiroTests
         dezEMeio.GetHashCode().ShouldBe(dezECinquenta.GetHashCode());
     }
 
+    // O decimal lembra quantas casas foram escritas, e o JSON as repete: é o Dinheiro que garante as duas.
+    [Theory]
+    [InlineData("10", "10.00")]
+    [InlineData("10.5", "10.50")]
+    [InlineData("10.50", "10.50")]
+    [InlineData("0.1", "0.10")]
+    [InlineData("9999999999.99", "9999999999.99")]
+    public void Valor_guardado_tem_sempre_duas_casas(string informado, string guardado)
+    {
+        var valor = Dinheiro.Criar(decimal.Parse(informado, System.Globalization.CultureInfo.InvariantCulture)).Valor.Valor;
+
+        valor.Scale.ShouldBe((byte)2);
+        valor.ToString(System.Globalization.CultureInfo.InvariantCulture).ShouldBe(guardado);
+        System.Text.Json.JsonSerializer.Serialize(valor).ShouldBe(guardado);
+    }
+
     [Fact]
     public void Texto_do_valor_sai_sempre_com_duas_casas_e_ponto()
     {

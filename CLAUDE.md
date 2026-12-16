@@ -67,9 +67,9 @@ Antes de criar qualquer coisa, procure a que já existe (guia §3.3). Ordem de c
 2. `docs/API.md`: rotas, formatos, login, idempotência, tempo real, perguntas e mensagens.
 3. `docs/ARQUITETURA.md`: decisões, DDD, modelo de dados, isolamento, mensageria, worker, testes.
 4. O módulo de referência: no backend, o contexto **Pedidos** (`backend/src/*/Pedidos/`); enquanto ele não
-   existe, a referência é o contexto **Identidade** (`backend/src/*/Identidade/`,
-   `backend/src/Pedidos.Api/Endpoints/IdentidadeEndpoints.cs` e os testes em
-   `backend/tests/*/Identidade/`). No frontend, `frontend/src/features/pedidos/`; enquanto não
+   existe, a referência é o contexto **Clientes** (`backend/src/*/Clientes/`,
+   `backend/src/Pedidos.Api/Endpoints/ClientesEndpoints.cs` e os testes em
+   `backend/tests/*/Clientes/`). No frontend, `frontend/src/features/pedidos/`; enquanto não
    existe, `frontend/src/app/` e `frontend/src/shared/lib/formatadores.ts`.
 5. O compartilhado: `backend/src/Pedidos.Domain/Comum`, `backend/src/Pedidos.Application/Comum`,
    `frontend/src/shared/`.
@@ -146,6 +146,7 @@ Regras conferidas por `npm run arch:check` (`backend/tests/Pedidos.ArchitectureT
 7. `Pedidos.Domain` e `Pedidos.Application` não declaram classe de exceção (§9, "Falhas").
 8. Na `Api`, só o conversor de erros olha o `TipoDeErro`, e nenhum endpoint monta resposta de erro
    (§9, "Falhas").
+9. Na aplicação, Clientes e Catálogo não dependem um do outro.
 
 No frontend, funcionalidades com camadas leves (`api`, `model`, `hooks`, `components`) e um
 `shared/` global, conferidas pelo `eslint-plugin-boundaries` no `npm run lint`: componente nunca
@@ -178,7 +179,7 @@ backend/
     Pedidos.Domain/         Comum, Identidade, Clientes, Catalogo, Pedidos
     Pedidos.Application/    Comum (portas), Identidade, Clientes, Catalogo, Pedidos, Analises
     Pedidos.Infrastructure/ Persistencia, Mensageria, Identidade, IA, Observabilidade
-    Pedidos.Api/            Endpoints (um arquivo por grupo e uma pasta com os Request e Response dele), Middlewares, TempoReal
+    Pedidos.Api/            Endpoints (um arquivo por grupo e uma pasta com os Request e Response dele; Validacao, Listas e Formato são de todos), Middlewares, TempoReal
     Pedidos.Worker/         ProcessamentoDePedidos
     Pedidos.Migrator/       aplica as migrations e termina
   tests/
@@ -287,7 +288,8 @@ Quem aplica é o serviço `migrator` do compose.
     `NaoAutorizado` 401, `NaoEncontrado` 404, `Conflito` 409, `RegraDeNegocio` 422. Essa conversão
     existe em um lugar só, em `backend/src/Pedidos.Api/Middlewares`.
   - Erro novo nasce em `ErrosDe<Tipo>.cs`, ao lado do tipo dono dele, com código estável no formato
-    `contexto.motivo` e mensagem em uma frase, e entra em `TiposDeErroTests`.
+    `contexto.motivo` e mensagem em uma frase, e entra em `TiposDeErroTests` (domínio) ou em
+    `ErrosDaAplicacaoTests` (aplicação).
   - Quem recebe um `Resultado` confere antes de usar o valor. Nunca se ignora um `Resultado`.
 - Comentário explica o porquê e o custo da decisão, nunca o quê.
 - C#: `Nullable` ligado, warnings como erro, records imutáveis para Request, Response e objetos de

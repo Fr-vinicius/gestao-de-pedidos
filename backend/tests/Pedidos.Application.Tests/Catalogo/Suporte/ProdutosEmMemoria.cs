@@ -1,0 +1,35 @@
+using Pedidos.Application.Catalogo;
+using Pedidos.Application.Tests.Suporte;
+using Pedidos.Domain.Catalogo;
+using Pedidos.Domain.Comum;
+
+namespace Pedidos.Application.Tests.Catalogo.Suporte;
+
+/// <summary>Guarda os produtos de todas as contas e, como o banco, só mostra os da conta da sessão.</summary>
+internal sealed class ProdutosEmMemoria(SessaoFalsa sessao) : IProdutoRepository
+{
+    public List<Produto> Itens { get; } = [];
+
+    public HashSet<ProdutoId> ComPedidos { get; } = [];
+
+    /// <summary>Os produtos travados, na ordem. Em memória não há concorrência: quem prova a fila é a integração.</summary>
+    public List<ProdutoId> Travados { get; } = [];
+
+    public IEnumerable<Produto> DaContaDaSessao => Itens.Where(produto => produto.ContaId == sessao.ContaId);
+
+    public Task TravarAsync(ProdutoId id, CancellationToken cancellationToken)
+    {
+        Travados.Add(id);
+        return Task.CompletedTask;
+    }
+
+    public Task<Produto?> ObterPorIdAsync(ProdutoId id, CancellationToken cancellationToken) =>
+        Task.FromResult(DaContaDaSessao.SingleOrDefault(produto => produto.Id == id));
+
+    public Task<bool> TemPedidosAsync(ProdutoId id, CancellationToken cancellationToken) =>
+        Task.FromResult(ComPedidos.Contains(id));
+
+    public void Adicionar(Produto produto) => Itens.Add(produto);
+
+    public void Remover(Produto produto) => Itens.Remove(produto);
+}

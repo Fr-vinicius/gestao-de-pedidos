@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Pedidos.Application.Catalogo;
+using Pedidos.Application.Clientes;
 using Pedidos.Application.Comum;
 using Pedidos.Application.Identidade;
 using Pedidos.Application.Identidade.ObterSessaoAtual;
 using Pedidos.Infrastructure.Persistencia.Consultas;
 using Pedidos.Infrastructure.Persistencia.Interceptors;
+using Pedidos.Infrastructure.Persistencia.Plataforma;
 using Pedidos.Infrastructure.Persistencia.Repositorios;
 
 namespace Pedidos.Infrastructure.Persistencia;
@@ -14,7 +17,7 @@ public static class PersistenciaServiceCollectionExtensions
 {
     /// <summary>
     /// Registra o contexto com os interceptors de conta e de outbox, e o que a aplicação usa para
-    /// ler e gravar: repositórios, consultas e a unidade de trabalho. Quem chama registra a
+    /// ler e gravar: repositórios, consultas, idempotência e a unidade de trabalho. Quem chama registra a
     /// implementação de <see cref="IContaAtual"/>.
     /// </summary>
     public static IServiceCollection AddPersistencia(this IServiceCollection services, string connectionString)
@@ -34,13 +37,20 @@ public static class PersistenciaServiceCollectionExtensions
                 provedor.GetRequiredService<IsolamentoPorContaInterceptor>()));
 
         services.AddScoped<IUnidadeDeTrabalho, UnidadeDeTrabalho>();
+        services.AddScoped<TransacaoAtual>();
         services.AddScoped<TravaPorChave>();
+        services.AddScoped<IRegistroDeIdempotencia, RegistroDeIdempotencia>();
         services.AddSingleton<IGeradorDeId, GeradorDeId>();
 
         services.AddScoped<IContaRepository, ContaRepository>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IConsultaDeSessaoAtual, ConsultaDeSessaoAtual>();
+
+        services.AddScoped<IClienteRepository, ClienteRepository>();
+        services.AddScoped<IConsultaDeClientes, ConsultaDeClientes>();
+        services.AddScoped<IProdutoRepository, ProdutoRepository>();
+        services.AddScoped<IConsultaDeProdutos, ConsultaDeProdutos>();
 
         return services;
     }

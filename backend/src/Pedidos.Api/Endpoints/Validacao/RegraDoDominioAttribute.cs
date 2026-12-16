@@ -10,11 +10,11 @@ namespace Pedidos.Api.Endpoints.Validacao;
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public abstract class RegraDoDominioAttribute : ValidationAttribute
 {
-    protected abstract Resultado Conferir(string? valor);
+    protected abstract Resultado Conferir(object? valor);
 
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
-        var resultado = Conferir(value as string);
+        var resultado = Conferir(value);
 
         return resultado.Falhou
             ? new ValidationResult(resultado.Erro.Mensagem, [validationContext.MemberName ?? string.Empty])

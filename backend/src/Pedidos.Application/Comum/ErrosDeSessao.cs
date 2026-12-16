@@ -1,6 +1,6 @@
 using Pedidos.Domain.Comum;
 
-namespace Pedidos.Application.Identidade;
+namespace Pedidos.Application.Comum;
 
 public static class ErrosDeSessao
 {

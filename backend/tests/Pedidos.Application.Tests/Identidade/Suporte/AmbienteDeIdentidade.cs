@@ -5,6 +5,7 @@ using Pedidos.Application.Identidade.ObterSessaoAtual;
 using Pedidos.Application.Identidade.RegistrarConta;
 using Pedidos.Application.Identidade.RenovarSessao;
 using Pedidos.Application.Identidade.Sair;
+using Pedidos.Application.Tests.Suporte;
 using Pedidos.Domain.Comum;
 using Pedidos.Domain.Identidade;
 using Shouldly;

@@ -6,6 +6,8 @@ public sealed record Dinheiro
     // Teto de numeric(12,2), o tipo da coluna no banco.
     public const decimal Maximo = 9_999_999_999.99m;
 
+    private const decimal ZeroComDuasCasas = 0.00m;
+
     private Dinheiro(decimal valor) => Valor = valor;
 
     public decimal Valor { get; }
@@ -28,7 +30,9 @@ public sealed record Dinheiro
             return ErrosDeDinheiro.AcimaDoLimite;
         }
 
-        return Resultado.Ok(new Dinheiro(valor));
+        // O decimal guarda quantas casas foram escritas: somar zero com duas casas faz 10.5 virar 10.50.
+        // É daqui que o valor sai sempre com duas casas, no JSON e na mensagem, venha de quem digitou ou do banco.
+        return Resultado.Ok(new Dinheiro(valor + ZeroComDuasCasas));
     }
 
     public override string ToString() => Valor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
