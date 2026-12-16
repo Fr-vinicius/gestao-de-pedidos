@@ -52,7 +52,7 @@ flowchart LR
   API -- SSE --> NG
   OP[Publicador do outbox<br/>BackgroundService na API] -- lê outbox --> PG
   OP -- publica --> MQ[(RabbitMQ)]
-  MQ -- pedidos.criados --> WK[Worker .NET]
+  MQ -- pedido.criado --> WK[Worker .NET]
   WK -- transições e outbox --> PG
   MQ -- pedido.status_alterado --> API
   API -- tool calling --> LLM[Provedor de IA]
@@ -311,7 +311,7 @@ Usuários do banco:
 | usuário | uso | permissões |
 |---|---|---|
 | pedidos_owner | migrations | dono dos schemas e das tabelas |
-| pedidos_app | API e worker | USAGE nos cinco schemas, CRUD em clientes, produtos, chaves de idempotência e identidade, pedido sem DELETE, histórico só com SELECT e INSERT, INSERT em outbox_mensagens, SELECT e INSERT em mensagens_processadas, sem BYPASSRLS, não é dono de nada, sem acesso ao `public` |
+| pedidos_app | API e worker | USAGE nos cinco schemas, CRUD em clientes, produtos, chaves de idempotência e identidade, pedido sem DELETE, histórico só com SELECT e INSERT, INSERT em outbox_mensagens, SELECT e INSERT em mensagens_processadas, EXECUTE na função de limpeza das chaves vencidas, sem BYPASSRLS, não é dono de nada, sem acesso ao `public` |
 | pedidos_outbox | publicador do outbox | USAGE só em `plataforma`, SELECT e UPDATE só em outbox_mensagens |
 
 As tabelas de outbox e de mensagens processadas não têm RLS porque são infraestrutura interna. Nenhuma rota da API lê essas tabelas, e o publicador lê todas as contas por definição.
@@ -340,7 +340,7 @@ O contrato está em `docs/API.md` ("Idempotência na API"). Aqui fica como ele �
 - A requisição paralela com a mesma chave é reconhecida por uma trava consultiva tentada sem esperar (`pg_try_advisory_xact_lock`), com a chave `idempotencia:<conta>:<chave>`, e não por uma linha já confirmada. Se o processo cair no meio, o banco desfaz a transação e solta a trava.
 - A chave vale por conta (a conta faz parte da chave primária e da trava, e a tabela tem RLS) e por 24 horas, contadas pelo TimeProvider. Chave vencida é apagada e gravada de novo na mesma transação.
 - O hash da requisição é o SHA-256 do corpo já lido, escrito de volta com as opções de JSON da API.
-- A limpeza das chaves vencidas entra com o worker.
+- O worker apaga as chaves vencidas de todas as contas uma vez por hora (ver "Worker").
 
 ### No consumidor
 
@@ -361,11 +361,13 @@ Detalhe que importa: a mensagem só é registrada como processada **na mesma tra
 | peça | tipo | detalhe |
 |---|---|---|
 | pedidos | exchange topic, durável | recebe todos os eventos de pedido |
-| pedidos.processamento | fila quorum, durável | ligada a `pedido.criado`, consumida pelo worker |
-| pedidos.processamento.retry.5s, .15s e .45s | filas duráveis com TTL de 5, 15 e 45 s | cada uma devolve a mensagem para a fila principal depois do tempo. A espera cresce a cada tentativa |
-| pedidos.dlx | exchange de dead-letter | |
-| pedidos.processamento.dlq | fila durável | mensagens que passaram do limite de tentativas |
-| fila por instância da API | exclusiva e temporária | ligada a `pedido.status_alterado`, alimenta o SSE |
+| pedidos.processamento | fila quorum, durável | ligada a `pedido.criado`, consumida pelo worker. Dead-letter para `pedidos.dlx` |
+| pedidos.processamento.retry.5s, .15s e .45s | filas duráveis com TTL de 5, 15 e 45 s | cada uma devolve a mensagem para a fila principal depois do tempo (dead-letter pela exchange padrão, com a chave `pedidos.processamento`). A espera cresce a cada tentativa |
+| pedidos.dlx | exchange fanout, durável | dead-letter |
+| pedidos.processamento.dlq | fila durável | ligada a `pedidos.dlx`. Mensagens que passaram do limite de tentativas ou que não têm como ser processadas |
+| fila por instância da API | exclusiva e temporária | ligada a `pedido.status_alterado`, alimenta o SSE (fase de tempo real) |
+
+A classe `Topologia` (`Pedidos.Infrastructure/Mensageria`) declara tudo isso ao abrir um canal, no publicador e no worker. Declarar de novo com os mesmos argumentos não muda nada, e a recuperação automática do cliente redeclara a topologia quando o broker volta. O TTL fica gravado na fila: mudar uma espera exige apagar a fila de retry antes.
 
 ### Mensagem OrderCreated
 
@@ -402,31 +404,60 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 
 ### Publicador do outbox
 
-- BackgroundService na API, com o usuário de banco `pedidos_outbox`.
-- A cada segundo, lê até 50 linhas pendentes com `FOR UPDATE SKIP LOCKED`, o que permite mais de uma instância sem publicar a mesma linha duas vezes ao mesmo tempo.
-- Publica com publisher confirms e só marca `enviada_em` depois da confirmação do broker.
-- Em falha, soma `tentativas`, grava `ultimo_erro` e tenta de novo no próximo ciclo.
+- BackgroundService na API (`PublicadorDoOutbox`), com o usuário de banco `pedidos_outbox` (`ConnectionStrings__Outbox`), por Npgsql direto, sem o EF Core.
+- A cada segundo, lê até 50 linhas pendentes, as mais antigas primeiro, com `FOR UPDATE SKIP LOCKED`, numa transação que fica aberta até o fim do ciclo. Mais de uma instância não publica a mesma linha.
+- Publica cada linha com publisher confirm (`CreateChannelOptions` com confirmação e acompanhamento) e só marca `enviada_em` depois da confirmação do broker.
+- Em falha, soma `tentativas`, grava `ultimo_erro` (tipo e mensagem da exceção, até 500 caracteres, sem corpo nem credencial) e tenta de novo no próximo ciclo. Com o broker fora do ar, todas as linhas do lote ficam pendentes. A recuperação automática do cliente refaz a conexão quando o broker volta.
+- A `OrderCreated` é publicada com `mandatory`: se não chegar a nenhuma fila, o broker a devolve, e a linha continua pendente. A `OrderStatusChanged` não: é aviso, e sem a fila do tempo real não há quem a receba.
 - Os eventos de status gerados pelo worker também passam pelo outbox, pelo mesmo interceptor.
 
 ### Consumidor
 
-- Ack manual, prefetch de 10 e concorrência de 10 no consumidor, para a espera de 5 segundos de um pedido não segurar os outros.
-- Erro: o worker republica a mensagem na fila de retry da vez (5 s, 15 s, 45 s) com o header `tentativas` somado e confirma a original. Depois de 3 tentativas, publica na DLQ.
-- O README mostra como ver a DLQ no painel do RabbitMQ.
+- `ConsumidorDePedidos`, um BackgroundService do worker. Ack manual, prefetch de 10 e concorrência de 10 (`consumerDispatchConcurrency`), para a espera de 5 segundos de um pedido não segurar os outros.
+- Cada mensagem abre um escopo, põe a conta do header `conta_id` na sessão (`ContaDaMensagem`, que o interceptor leva para a conexão e para o RLS) e chama o caso de uso `ProcessarPedido`. O ack sai depois do commit do Finalizado.
+- Erro de infraestrutura (exceção): o worker republica a mensagem, com as mesmas propriedades e o corpo, na fila de retry da vez (5 s, 15 s, 45 s), com o header `tentativas` somado, espera a confirmação do broker e só então confirma a original. A mensagem é processada até 4 vezes: a primeira e as 3 tentativas do retry. Se a quarta falhar, vai para a DLQ com `tentativas = 3`.
+- Erro de domínio (pedido que não existe na conta da mensagem, transição inválida) vai direto para a DLQ, sem retry: repetir não muda o resultado. Mensagem sem os dados de uma OrderCreated (`message_id`, `correlation_id`, header `conta_id`, `type`) também.
+- A mensagem que vai para o retry ou para a DLQ leva o header `motivo`: o código do erro de domínio, `mensagem.invalida` ou o tipo da exceção.
+- Se a republicação falhar, a original volta para a fila (nack com requeue). Se o ack ou o nack não chegar ao broker, a mensagem volta quando o canal fechar ou for recuperado. Nos dois casos o consumidor idempotente a reconhece.
+- A fila principal tem dead-letter para `pedidos.dlx`: o que a própria fila descartar (as filas quorum desistem de uma mensagem depois de 20 entregas sem confirmação, o `x-delivery-limit` padrão do RabbitMQ 4) vai para a DLQ, e não some.
+- `docs/RABBITMQ.md` mostra como ver as filas, o retry e a DLQ no painel do RabbitMQ.
+
+Decidido por padrão na implementação da mensageria:
+
+| decisão | alternativa |
+|---|---|
+| Erro de domínio vai direto para a DLQ, sem retry | passar pelas três filas de retry antes |
+| O retry conta 3 republicações: a mensagem é processada até 4 vezes antes da DLQ | 3 processamentos ao todo, sem usar a fila de 45 s |
+| `pedidos.dlx` é fanout, e a DLQ recebe tudo o que chega nela | exchange direct com chave por fila de origem |
+| As filas de retry e a DLQ são clássicas, só a principal é quorum | todas quorum |
+| `OrderStatusChanged` é publicada sem `mandatory` | `mandatory` em todas, com a fila do tempo real obrigatória |
+| O publicador fala com o banco por Npgsql direto | um segundo `DbContext` só para o outbox |
+| A retomada de um pedido em Processando espera os 5 segundos inteiros de novo | descontar o tempo já passado desde o Processando |
+| Desligamento: o consumidor para de receber e as mensagens em andamento são interrompidas e voltam para a fila sem ack | esperar a espera de 5 segundos terminar |
 
 ---
 
 ## Worker
 
-- Worker Service do .NET, processo e imagem próprios.
-- Para cada mensagem: confere `mensagens_processadas`. Se já foi concluída, faz ack.
-- Senão, chama o caso de uso ProcessarPedido, que, numa primeira transação, define o contexto da conta, carrega o pedido e chama `IniciarProcessamento` (se já estava em Processando, segue).
-- Espera 5 segundos com `Task.Delay` e o TimeProvider, sem bloquear thread.
-- Numa segunda transação, chama `Finalizar` e grava a mensagem como processada.
+- Worker Service do .NET, processo e imagem próprios. O `Program` só registra o worker (`AddWorker`); o consumidor, a conexão com o broker e a limpeza moram em `Pedidos.Infrastructure` e entram por `AddProcessamentoDePedidos`.
+- Para cada mensagem, o consumidor define a conta da mensagem na sessão e chama o caso de uso ProcessarPedido, que confere `mensagens_processadas`: se a mensagem já foi concluída, devolve "já processada", e o consumidor só faz ack.
+- Senão, numa primeira transação, carrega o pedido da conta e chama `IniciarProcessamento` (se já estava em Processando, segue). A mensagem ainda não é registrada.
+- Espera 5 segundos com `Task.Delay` e o TimeProvider, sem bloquear thread. A espera vem de `Processamento:EsperaSegundos` (padrão 5).
+- Numa segunda transação, chama `Finalizar` e registra a mensagem como processada.
 - Só então faz ack.
 - Os eventos de status saem pelo outbox nas duas transações.
-- Health check próprio (conexão com Postgres e RabbitMQ) exposto para o compose.
-- Desligamento gracioso: ao receber o sinal de parada, para de pegar mensagens novas e termina a atual, ou devolve sem ack.
+- Health check próprio: banco, broker e consumo (canal de consumo aberto). A cada 5 segundos o worker roda as verificações e renova um arquivo de batimento no diretório temporário; com alguma falha, apaga o arquivo. O healthcheck do compose roda `dotnet Pedidos.Worker.dll --healthcheck`, que só confere se o arquivo existe e tem menos de 15 segundos. Nenhuma porta é aberta.
+- Desligamento gracioso: ao receber o sinal de parada, cancela o consumo, interrompe as mensagens em andamento (que saem sem ack e voltam para a fila) e fecha os canais.
+- Limpeza das Idempotency-Keys vencidas: uma vez por hora (e na subida), o worker chama a função `plataforma.apagar_chaves_idempotencia_vencidas()`. A tabela tem RLS forçado e o worker só enxerga a conta da sessão, então quem apaga é a função, `SECURITY DEFINER`, dona `pedidos_owner`, com `search_path` fixo. Duas políticas só para `pedidos_owner` (`SELECT` e `DELETE`) deixam a função alcançar uma coisa: linha com `expira_em < now()`, de qualquer conta. O horário é o do banco, e quem chama não escolhe o que venceu. `EXECUTE` só para `pedidos_app`; `PUBLIC` não tem. Migration `LimpezaDeChavesVencidas`.
+
+Decidido por padrão no worker:
+
+| decisão | alternativa |
+|---|---|
+| Health check por arquivo de batimento, conferido pelo próprio executável | porta HTTP interna com `/health`; ou `--healthcheck` abrindo conexão nova com o banco e o broker a cada consulta |
+| A limpeza roda de hora em hora | job externo agendado no compose |
+
+Decisão do dono em 16/12/2026: a limpeza das chaves vencidas de todas as contas é feita pela função `SECURITY DEFINER`, com as duas políticas só para o dono, como descrito acima.
 
 ---
 
@@ -447,7 +478,7 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 - O `traceparent` vai nos headers da mensagem, então um trace no Aspire Dashboard mostra a requisição POST, a gravação no banco, a publicação pelo outbox, o consumo no worker e as duas transições, numa linha só.
 - Logs estruturados em JSON com `trace_id`, `conta_id` e `pedido_id`, sem dado pessoal.
 - Toda resposta de erro leva o `trace_id`, para cruzar com o Aspire Dashboard.
-- Health checks: `/health/live` (processo) e `/health/ready` (Postgres e RabbitMQ). Cada verificação é registrada pela infraestrutura de quem ela confere; a API só expõe as rotas.
+- Health checks: `/health/live` (processo) e `/health/ready` (Postgres e RabbitMQ) na API; no worker, Postgres, RabbitMQ e consumo, pelo arquivo de batimento (ver "Worker"). Cada verificação é registrada pela infraestrutura de quem ela confere; a API só expõe as rotas.
 
 ---
 
@@ -461,7 +492,7 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 | rabbitmq | rabbitmq com management | 5672 e 15672 (painel) | rabbitmq-diagnostics ping | |
 | migrator | build próprio (aplica as migrations do EF Core e termina) | | termina com código 0 | postgres saudável |
 | api | build próprio | interna (8080) | GET /health/ready | migrator concluído, rabbitmq saudável |
-| worker | build próprio | interna | health check próprio | migrator concluído, rabbitmq saudável |
+| worker | build próprio | nenhuma | `--healthcheck` do próprio executável, que confere o arquivo de batimento | migrator concluído, rabbitmq saudável |
 | frontend | build próprio (Nginx servindo o build e fazendo proxy de /api) | 8080 | GET / | api saudável |
 | adminer | adminer | 8081 | GET / | postgres saudável |
 | observabilidade | Aspire Dashboard, recebendo OTLP | 18888 (interface) | GET na interface | |
@@ -527,6 +558,8 @@ Testes de integração obrigatórios:
 12. Login bloqueia depois de 5 tentativas erradas.
 13. Refresh token reutilizado derruba a família inteira.
 14. O health check fica indisponível quando o RabbitMQ cai.
+
+Nos testes da mensageria nada espera o tempo de verdade. O worker roda com um `FakeTimeProvider`, que o teste adianta 5 segundos a cada consulta da condição, e as filas de retry do broker de teste esperam 100, 200 e 300 ms (`RabbitMQ:EsperasDeRetry`, que só os testes mudam). O worker de teste é montado pelo mesmo registro do `Program` (`WorkerDeTeste`), e o publicador de teste é a mesma classe da API, rodando um ciclo por chamada (`PublicadorDeTeste`). O teste que derruba o broker usa um contêiner só dele.
 
 Testes de arquitetura obrigatórios:
 

@@ -9,15 +9,15 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Seção | Revisada em | Implementação |
 |---|---|---|
 | Convenções | 15/12/2026 | JSON em snake_case, ProblemDetails com `trace_id`, validação com `errors` por campo, autenticação, paginação das listas e OpenAPI em `/openapi/v1.json` (sem a interface de leitura) |
-| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live`, `/health/ready` (com o Postgres; o RabbitMQ entra com a mensageria), `/auth`, `/customers`, `/products` e `/orders`, menos `/orders/stream` |
-| Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | `POST /orders`, `GET /orders`, `GET /orders/{id}` e `GET /orders/summary`, com todas as regras; o detalhe está em "Decidido por padrão". A mensagem `OrderCreated` nasce no outbox e é publicada com a fase de mensageria |
+| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live`, `/health/ready` (Postgres e RabbitMQ), `/auth`, `/customers`, `/products` e `/orders`, menos `/orders/stream` |
+| Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | `POST /orders`, `GET /orders`, `GET /orders/{id}` e `GET /orders/summary`, com todas as regras; o detalhe está em "Decidido por padrão". A mensagem `OrderCreated` nasce no outbox e é publicada pelo publicador do outbox |
 | Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual`, rate limit e idempotência |
 | Login seguro | 15/12/2026 | as cinco rotas e todas as regras, e o seed das duas contas com clientes, produtos e pedidos |
 | Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
-| Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio. A limpeza das chaves vencidas entra com a fase do worker |
+| Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio, e a limpeza das chaves vencidas pelo worker, de hora em hora |
 | Tempo real | 15/12/2026 | não iniciada |
 | Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
-| Mensagens na fila | 15/12/2026 | não iniciada |
+| Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` ainda não tem quem a consuma: a fila do tempo real entra com a fase de tempo real |
 
 Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API, e o acrescenta de volta no `Location` das respostas). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
 
@@ -550,7 +550,7 @@ A criação de pedidos pede a mesma trava ao usar um cadastro. As chaves estão 
 - Entrada inválida é recusada antes de a chave ser reservada.
 - O frontend gera a chave quando a página do formulário abre e reaproveita a mesma chave em qualquer reenvio.
 - Implementado como filtro de endpoint aplicado aos POSTs, escrito uma vez só.
-- A limpeza das chaves vencidas entra com a fase do worker: quem apaga as chaves de todas as contas precisa de uma política de RLS própria. Até lá, a chave vencida fica na tabela e é sobrescrita se voltar a ser usada.
+- O worker apaga as chaves vencidas de todas as contas uma vez por hora, por uma função do banco que só alcança linhas com a validade no passado (`docs/ARQUITETURA.md`, "Worker"). Entre uma limpeza e outra, a chave vencida continua na tabela e é sobrescrita se voltar a ser usada.
 
 ### Erros
 
@@ -648,9 +648,11 @@ O frontend mostra as consultas usadas num bloco recolhível "Consultas usadas", 
 
 ## Mensagens na fila
 
-A topologia, o publicador e o consumidor estão em `docs/ARQUITETURA.md`. Aqui fica o contrato das mensagens.
+A topologia, o publicador e o consumidor estão em `docs/ARQUITETURA.md` ("Mensageria"). Aqui fica o contrato das mensagens.
 
 ### Mensagem OrderCreated
+
+Publicada na exchange `pedidos` com a routing key `pedido.criado`.
 
 Propriedades AMQP:
 
@@ -660,8 +662,8 @@ Propriedades AMQP:
 | correlation_id | PedidoId |
 | type | OrderCreated |
 | content_type | application/json |
-| delivery_mode | persistente |
-| headers | traceparent, conta_id, versao = 1, tentativas |
+| delivery_mode | persistente (2) |
+| headers | `conta_id` (texto), `versao` = 1, `tentativas` = 0 e, quando houver, `traceparent` (W3C) |
 
 Corpo:
 
@@ -679,9 +681,11 @@ Corpo:
 
 O `CorrelationId` (igual ao id do pedido) e o `EventType` aparecem nas propriedades AMQP (`correlation_id` e `type`) e no corpo (`correlation_id` e `event_type`), para ficarem visíveis em qualquer ferramenta.
 
+O corpo é o JSON guardado na coluna `payload` (jsonb) do outbox, publicado como está: a ordem dos campos é a do Postgres, e o consumidor não depende dela.
+
 ### Mensagem StatusDoPedidoAlterado
 
-Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alterado`, e corpo com `pedido_id`, `conta_id`, `status_anterior`, `status_novo`, `ocorrido_em`, `cliente_nome` e `produto_nome` (para o toast).
+Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alterado`, e corpo com `pedido_id`, `conta_id`, `status_anterior`, `status_novo`, `ocorrido_em`, `cliente_nome` e `produto_nome` (para o toast). Uma mensagem por transição: Pendente para Processando e Processando para Finalizado.
 
 Decidido por padrão: o corpo leva também `event_type`, `correlation_id` e `versao`, como o da OrderCreated, e as datas das duas mensagens saem em UTC terminadas em `Z`. A alternativa era deixar esses três campos só nas propriedades AMQP.
 
@@ -699,3 +703,19 @@ Decidido por padrão: o corpo leva também `event_type`, `correlation_id` e `ver
   "produto_nome": "Curso de Excel"
 }
 ```
+
+### Retry e DLQ
+
+A mensagem que vai para uma fila de retry ou para a DLQ é a mesma: mesmas propriedades, mesmo corpo e mesmos headers, com dois headers trocados:
+
+| header | valor |
+|---|---|
+| `tentativas` | quantas vezes a mensagem já voltou pelo retry: 1, 2 ou 3. Na DLQ, o valor da última tentativa |
+| `motivo` | o código do erro de domínio (por exemplo `pedido.nao_encontrado`), `mensagem.invalida` ou o tipo da exceção. Nunca dado da mensagem |
+
+Decidido por padrão:
+
+| decisão | alternativa |
+|---|---|
+| Header `motivo` na mensagem que vai para o retry ou para a DLQ | só o log do worker |
+| `tentativas` nasce em 0 na publicação | header ausente até a primeira falha |
