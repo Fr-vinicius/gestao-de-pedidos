@@ -43,4 +43,35 @@ public sealed class SaudeEndpointsTests(ApiFactory fabrica) : IClassFixture<ApiF
         prontidao.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         vida.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    // Obrigatório 14: um broker só deste teste, derrubado com a API de pé.
+    [Fact]
+    public async Task Com_o_RabbitMQ_fora_do_ar_a_prontidao_responde_503_e_a_vida_continua_200()
+    {
+        await using var broker = BancoFixture.CriarBroker();
+        await broker.StartAsync();
+        await using var comBrokerProprio = fabrica.WithWebHostBuilder(api =>
+        {
+            foreach (var (chave, valor) in BancoFixture.ConfiguracaoDo(BancoFixture.BrokerDe(broker)))
+            {
+                api.UseSetting(chave, valor);
+            }
+        });
+        using var cliente = comBrokerProprio.CreateClient();
+
+        using (var noAr = await cliente.GetAsync("/health/ready"))
+        {
+            noAr.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        await broker.StopAsync();
+
+        await Esperar.AteAsync("a prontidão responder 503", async () =>
+        {
+            using var prontidao = await cliente.GetAsync("/health/ready");
+            return prontidao.StatusCode == HttpStatusCode.ServiceUnavailable;
+        });
+        using var vida = await cliente.GetAsync("/health/live");
+        vida.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
 }

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using Pedidos.Application.Pedidos.CriarPedido;
 using Pedidos.Application.Pedidos.ListarPedidos;
 using Pedidos.Application.Pedidos.ObterPedido;
+using Pedidos.Application.Pedidos.ProcessarPedido;
 using Pedidos.Application.Pedidos.ResumirPedidos;
 using Pedidos.Application.Tests.Catalogo.Suporte;
 using Pedidos.Application.Tests.Clientes.Suporte;
@@ -47,6 +48,8 @@ internal sealed class AmbienteDePedidos
 
     public UnidadeDeTrabalhoFalsa UnidadeDeTrabalho { get; } = new();
 
+    public MensagensProcessadasEmMemoria MensagensProcessadas { get; } = new();
+
     public CriarPedidoHandler Criar => new(Sessao, Clientes, Produtos, Pedidos, Ids, UnidadeDeTrabalho, Relogio);
 
     public ListarPedidosHandler Listar => new(Sessao, new ConsultaDePedidosEmMemoria(Pedidos));
@@ -54,6 +57,9 @@ internal sealed class AmbienteDePedidos
     public ObterPedidoHandler Obter => new(Sessao, new ConsultaDePedidosEmMemoria(Pedidos));
 
     public ResumirPedidosHandler Resumir => new(Sessao, new ConsultaDePedidosEmMemoria(Pedidos));
+
+    public ProcessarPedidoHandler Processar =>
+        new(Sessao, Pedidos, MensagensProcessadas, UnidadeDeTrabalho, EsperaDoProcessamento.Padrao, Relogio);
 
     public Cliente ComCliente(string nome = "Maria Souza", string? email = null, ContaId? conta = null)
     {

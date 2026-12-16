@@ -179,7 +179,7 @@ backend/
     Pedidos.Application/    Comum (portas), Identidade, Clientes, Catalogo, Pedidos, Analises
     Pedidos.Infrastructure/ Persistencia, Mensageria, Identidade, IA, Observabilidade
     Pedidos.Api/            Endpoints (um arquivo por grupo e uma pasta com os Request e Response dele; Validacao, Listas e Formato são de todos), Middlewares, TempoReal
-    Pedidos.Worker/         ProcessamentoDePedidos
+    Pedidos.Worker/         host do worker e healthcheck por batimento (o consumidor fica em Infrastructure/Mensageria)
     Pedidos.Migrator/       aplica as migrations, semeia as contas de demonstração (SEED_DEMO) e termina
   tests/
     Pedidos.Domain.Tests  Pedidos.Application.Tests  Pedidos.ArchitectureTests
@@ -358,8 +358,8 @@ Use as contas de demonstração do `.env`. Se o navegador não puder ser aberto,
 - Preparação: copiar `.env.example` para `.env`. Subida: `docker compose up --build`.
 - Endereços: frontend `http://localhost:8080`, Adminer `http://localhost:8081`, painel do RabbitMQ
   `http://localhost:15672`, Aspire Dashboard `http://localhost:18888`.
-- Fora do compose: API em `http://localhost:5080` (`npm run back:dev`, que lê o `.env` e usa o Postgres do
-  compose pela porta publicada), Vite em `http://localhost:5173` com proxy de `/api`. Estão em
+- Fora do compose: API em `http://localhost:5080` (`npm run back:dev`, que lê o `.env` e usa o Postgres e o
+  RabbitMQ do compose pelas portas publicadas), Vite em `http://localhost:5173` com proxy de `/api`. Estão em
   `.claude/launch.json`.
 - Você sobe e derruba só o que você mesmo subiu. Arquivo temporário é apagado antes de encerrar.
 - Testes de integração criam os próprios contêineres (Testcontainers). Nunca apontam para o banco

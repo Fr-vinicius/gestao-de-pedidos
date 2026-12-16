@@ -19,4 +19,7 @@ COPY --from=build /app ./
 
 USER $APP_UID
 
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["dotnet", "Pedidos.Worker.dll", "--healthcheck"]
+
 ENTRYPOINT ["dotnet", "Pedidos.Worker.dll"]

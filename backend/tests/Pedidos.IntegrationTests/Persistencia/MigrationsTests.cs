@@ -67,7 +67,9 @@ public sealed class MigrationsTests(BancoFixture banco)
         await contexto.Database.MigrateAsync();
 
         (await contexto.Database.GetPendingMigrationsAsync()).ShouldBeEmpty();
-        (await contexto.Database.GetAppliedMigrationsAsync()).ShouldHaveSingleItem().ShouldEndWith("_Inicial");
+        (await contexto.Database.GetAppliedMigrationsAsync()).ShouldBe(contexto.Database.GetMigrations());
+        contexto.Database.GetMigrations().Select(migration => migration[15..])
+            .ShouldBe(["Inicial", "LimpezaDeChavesVencidas"]);
     }
 
     [Fact]

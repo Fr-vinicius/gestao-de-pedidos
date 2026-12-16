@@ -114,6 +114,14 @@ services:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
+    healthcheck:
+      # O worker não abre porta: o próprio executável confere o arquivo de batimento que o worker
+      # renova a cada 5 segundos enquanto o banco, o broker e o consumo estão de pé.
+      test: ["CMD", "dotnet", "Pedidos.Worker.dll", "--healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   frontend:
     build:
