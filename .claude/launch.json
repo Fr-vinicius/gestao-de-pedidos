@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "api",
-      "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["run", "--project", "backend/src/Pedidos.Api", "--launch-profile", "http"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/api-dev.mjs"],
       "port": 5080
     },
     {
