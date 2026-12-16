@@ -4,7 +4,7 @@ namespace Pedidos.Domain.Comum;
 /// Porta de entrada de um agregado. Guarda os eventos de domínio até a gravação, quando são recolhidos
 /// e viram mensagens do outbox na mesma transação.
 /// </summary>
-public abstract class RaizDeAgregado<TId> : Entidade<TId>
+public abstract class RaizDeAgregado<TId> : Entidade<TId>, IAgregadoComEventos
     where TId : struct, IEquatable<TId>
 {
     private readonly List<EventoDeDominio> _eventos = [];
