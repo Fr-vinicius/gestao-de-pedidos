@@ -81,6 +81,11 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Copie .env.example para .env}
       Jwt__Issuer: ${JWT_ISSUER}
       Jwt__Audience: ${JWT_AUDIENCE}
+      # De onde o navegador pode renovar a sessão: o endereço em que o frontend é publicado, logo abaixo.
+      Sessao__OrigensPermitidas__0: http://localhost:8080
+      # A API só é alcançada pelo Nginx. Sem confiar no X-Forwarded-For dele, todo navegador teria o
+      # IP do proxy, e o limite de requisições por IP seria um só para todo mundo.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       IA__Modelo: ${IA_MODELO:-claude-opus-5-5}
     depends_on:
@@ -119,6 +124,9 @@ services:
     depends_on:
       api:
         condition: service_healthy
+        # O Nginx resolve o endereço da API uma vez, ao subir. Quando a API é recriada ela muda de
+        # endereço, e sem reiniciar junto o frontend responderia 502 até alguém reiniciá-lo à mão.
+        restart: true
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
       interval: 10s

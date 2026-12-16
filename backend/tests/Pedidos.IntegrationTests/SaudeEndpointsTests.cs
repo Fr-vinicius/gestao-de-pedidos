@@ -4,6 +4,7 @@ using Shouldly;
 
 namespace Pedidos.IntegrationTests;
 
+[Collection(ColecaoDeBanco.Nome)]
 public sealed class SaudeEndpointsTests(ApiFactory fabrica) : IClassFixture<ApiFactory>
 {
     [Fact]

@@ -54,6 +54,24 @@ public sealed class IsolamentoEntreContextosTests
         tiposSoltos.ShouldBeEmpty();
     }
 
+    // Contas, usuários e refresh tokens não têm Row Level Security, porque o login acha o usuário antes
+    // de saber a conta. O que os protege é só os casos de uso de Identidade chegarem a eles.
+    [Fact]
+    public void Na_aplicacao_so_identidade_usa_o_contexto_de_identidade()
+    {
+        var identidadeNaAplicacao = NamespaceDe(typeof(Application.Identidade.Sessao));
+
+        var resultado = Types.InAssembly(typeof(Application.ReferenciaDoAssembly).Assembly)
+            .That()
+            .DoNotResideInNamespace(identidadeNaAplicacao)
+            .ShouldNot()
+            .HaveDependencyOnAny(identidadeNaAplicacao, NamespaceDe(typeof(Conta)))
+            .GetResult();
+
+        (resultado.FailingTypeNames ?? []).ShouldBeEmpty(
+            "fora de Identidade, a aplicação conhece a conta e o usuário só pelo id.");
+    }
+
     private static void NaoDependeDe(string namespaceAvaliado, string[] namespacesProibidos)
     {
         var resultado = Types.InAssembly(typeof(Domain.ReferenciaDoAssembly).Assembly)

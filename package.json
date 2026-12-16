@@ -9,6 +9,7 @@
     "verify:compose": "docker compose up --build --wait",
     "changes": "node scripts/changed-files.mjs",
     "arch:check": "node scripts/dotnet-test.mjs tests/Pedidos.ArchitectureTests",
+    "back:dev": "node scripts/api-dev.mjs",
     "back:build": "cd backend && dotnet build Pedidos.sln -warnaserror --nologo",
     "back:test": "node scripts/dotnet-test.mjs tests/Pedidos.Domain.Tests tests/Pedidos.Application.Tests",
     "back:test:integration": "node scripts/dotnet-test.mjs tests/Pedidos.IntegrationTests tests/Pedidos.GoldenTests",

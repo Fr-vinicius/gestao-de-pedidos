@@ -67,8 +67,9 @@ Antes de criar qualquer coisa, procure a que já existe (guia §3.3). Ordem de c
 2. `docs/API.md`: rotas, formatos, login, idempotência, tempo real, perguntas e mensagens.
 3. `docs/ARQUITETURA.md`: decisões, DDD, modelo de dados, isolamento, mensageria, worker, testes.
 4. O módulo de referência: no backend, o contexto **Pedidos** (`backend/src/*/Pedidos/`); enquanto ele não
-   existe, o exemplo mínimo é `backend/src/Pedidos.Api/Endpoints/SaudeEndpoints.cs` e
-   `backend/tests/Pedidos.IntegrationTests`. No frontend, `frontend/src/features/pedidos/`; enquanto não
+   existe, a referência é o contexto **Identidade** (`backend/src/*/Identidade/`,
+   `backend/src/Pedidos.Api/Endpoints/IdentidadeEndpoints.cs` e os testes em
+   `backend/tests/*/Identidade/`). No frontend, `frontend/src/features/pedidos/`; enquanto não
    existe, `frontend/src/app/` e `frontend/src/shared/lib/formatadores.ts`.
 5. O compartilhado: `backend/src/Pedidos.Domain/Comum`, `backend/src/Pedidos.Application/Comum`,
    `frontend/src/shared/`.
@@ -143,6 +144,8 @@ Regras conferidas por `npm run arch:check` (`backend/tests/Pedidos.ArchitectureT
 5. Agregados se referenciam só por id. Nada altera o status do pedido fora do agregado `Pedido`.
 6. No domínio, um contexto não depende de outro: o que cruza contextos mora em `Comum`.
 7. `Pedidos.Domain` e `Pedidos.Application` não declaram classe de exceção (§9, "Falhas").
+8. Na `Api`, só o conversor de erros olha o `TipoDeErro`, e nenhum endpoint monta resposta de erro
+   (§9, "Falhas").
 
 No frontend, funcionalidades com camadas leves (`api`, `model`, `hooks`, `components`) e um
 `shared/` global, conferidas pelo `eslint-plugin-boundaries` no `npm run lint`: componente nunca
@@ -165,7 +168,7 @@ CLAUDE.md  README.md  .editorconfig
 package.json              scripts do gate (não há dependência na raiz)
 docker-compose.yml  .env.example
 docs/                     API, ARQUITETURA, RABBITMQ, CLAUDE-API (DESAFIO e GUIA-DE-ENGENHARIA: locais, fora do git)
-scripts/                  verify.mjs, changed-files.mjs
+scripts/                  verify.mjs, dotnet-test.mjs, changed-files.mjs, api-dev.mjs
 infra/postgres/init/      criação dos usuários do banco
 infra/nginx/              proxy de /api, SSE sem buffer, headers de segurança
 backend/
@@ -175,7 +178,7 @@ backend/
     Pedidos.Domain/         Comum, Identidade, Clientes, Catalogo, Pedidos
     Pedidos.Application/    Comum (portas), Identidade, Clientes, Catalogo, Pedidos, Analises
     Pedidos.Infrastructure/ Persistencia, Mensageria, Identidade, IA, Observabilidade
-    Pedidos.Api/            Endpoints (um arquivo por grupo), Middlewares, TempoReal
+    Pedidos.Api/            Endpoints (um arquivo por grupo e uma pasta com os Request e Response dele), Middlewares, TempoReal
     Pedidos.Worker/         ProcessamentoDePedidos
     Pedidos.Migrator/       aplica as migrations e termina
   tests/
@@ -354,8 +357,9 @@ Use as contas de demonstração do `.env`. Se o navegador não puder ser aberto,
 - Preparação: copiar `.env.example` para `.env`. Subida: `docker compose up --build`.
 - Endereços: frontend `http://localhost:8080`, Adminer `http://localhost:8081`, painel do RabbitMQ
   `http://localhost:15672`, Aspire Dashboard `http://localhost:18888`.
-- Fora do compose: API em `http://localhost:5080` (`dotnet run --project backend/src/Pedidos.Api`), Vite em
-  `http://localhost:5173` com proxy de `/api`. Estão em `.claude/launch.json`.
+- Fora do compose: API em `http://localhost:5080` (`npm run back:dev`, que lê o `.env` e usa o Postgres do
+  compose pela porta publicada), Vite em `http://localhost:5173` com proxy de `/api`. Estão em
+  `.claude/launch.json`.
 - Você sobe e derruba só o que você mesmo subiu. Arquivo temporário é apagado antes de encerrar.
 - Testes de integração criam os próprios contêineres (Testcontainers). Nunca apontam para o banco
   do compose.

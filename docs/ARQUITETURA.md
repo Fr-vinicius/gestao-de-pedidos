@@ -287,7 +287,7 @@ Três camadas. Qualquer uma sozinha já impede o vazamento.
 ### Aplicação
 
 - O `conta_id` sai só do token. Nunca do corpo, da rota ou da query.
-- Um serviço `ContaAtual`, preenchido por middleware, expõe o `conta_id` para o resto da aplicação.
+- Um serviço `ContaAtual` lê o `conta_id` das claims do token já validado e o expõe para o resto da aplicação.
 - Um query filter global do EF Core aplica `conta_id` em toda consulta das entidades de negócio.
 - Um interceptor de SaveChanges preenche o `conta_id` em toda inserção e recusa qualquer alteração em que o `conta_id` não seja o da conta atual.
 - Recurso de outra conta responde 404.
@@ -317,6 +317,8 @@ O worker recebe o `conta_id` dentro da mensagem e define o mesmo contexto antes 
 O canal de tempo real e as ferramentas da IA passam pelas mesmas camadas.
 
 ### Identidade
+
+Cadastro e login do mesmo e-mail, e renovação e saída da mesma sessão, rodam em fila pela mesma trava consultiva do Postgres usada no cadastro por nome dos pedidos (`pg_advisory_xact_lock`, presa à transação). A trava fica atrás das portas dos repositórios de usuário e de refresh token, e quem confirma a transação é a unidade de trabalho.
 
 contas, usuarios e refresh_tokens não têm RLS, porque o login precisa achar o usuário pelo e-mail antes de saber a conta. Essas tabelas só são acessadas pelos casos de uso de Identidade, e o teste de arquitetura garante que nenhum outro contexto as use.
 
@@ -466,6 +468,8 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 - A topologia do RabbitMQ é declarada pela própria aplicação na subida, de forma idempotente.
 - Dockerfiles em múltiplos estágios, rodando com usuário sem privilégio, com `.dockerignore`. Se a imagem final não tiver curl, o healthcheck usa um modo de verificação embutido no próprio executável.
 - Volumes nomeados para os dados do Postgres e do RabbitMQ.
+- A API não publica porta no host: só o Nginx a alcança. Por isso ela confia no `X-Forwarded-For` dele (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`), e o limite de requisições por IP conta o navegador, e não o proxy.
+- A origem permitida na renovação de sessão (`Sessao__OrigensPermitidas__0`) é o endereço publicado do frontend, fixo no compose ao lado da porta.
 
 ### Variáveis de ambiente (.env.example)
 
@@ -526,6 +530,7 @@ Testes de arquitetura obrigatórios:
 - Application não referencia Infrastructure.
 - Api e Worker não usam o DbContext direto, só casos de uso.
 - Um contexto não usa classes internas de outro, e só Identidade usa as tabelas de identidade.
+- Na API, só o conversor de erros olha o tipo do erro, e nenhum endpoint monta resposta de erro.
 - No frontend, as regras de dependência entre pastas, entre funcionalidades e do `shared/` (eslint-plugin-boundaries).
 
 Comandos: `npm run verify` na raiz roda tudo. Só o backend: `dotnet test` dentro de `backend/`. Só o frontend: `npm test` dentro de `frontend/`. Ponta a ponta: `npm run e2e`, com o compose de pé.
