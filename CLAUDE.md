@@ -66,10 +66,9 @@ Antes de criar qualquer coisa, procure a que já existe (guia §3.3). Ordem de c
 1. `docs/DESAFIO.md`: o enunciado.
 2. `docs/API.md`: rotas, formatos, login, idempotência, tempo real, perguntas e mensagens.
 3. `docs/ARQUITETURA.md`: decisões, DDD, modelo de dados, isolamento, mensageria, worker, testes.
-4. O módulo de referência: no backend, o contexto **Pedidos** (`backend/src/*/Pedidos/`); enquanto ele não
-   existe, a referência é o contexto **Clientes** (`backend/src/*/Clientes/`,
-   `backend/src/Pedidos.Api/Endpoints/ClientesEndpoints.cs` e os testes em
-   `backend/tests/*/Clientes/`). No frontend, `frontend/src/features/pedidos/`; enquanto não
+4. O módulo de referência: no backend, o contexto **Pedidos** (`backend/src/*/Pedidos/`,
+   `backend/src/Pedidos.Api/Endpoints/PedidosEndpoints.cs` e os testes em `backend/tests/*/Pedidos/`);
+   para um cadastro simples, o contexto **Clientes**. No frontend, `frontend/src/features/pedidos/`; enquanto não
    existe, `frontend/src/app/` e `frontend/src/shared/lib/formatadores.ts`.
 5. O compartilhado: `backend/src/Pedidos.Domain/Comum`, `backend/src/Pedidos.Application/Comum`,
    `frontend/src/shared/`.
@@ -181,7 +180,7 @@ backend/
     Pedidos.Infrastructure/ Persistencia, Mensageria, Identidade, IA, Observabilidade
     Pedidos.Api/            Endpoints (um arquivo por grupo e uma pasta com os Request e Response dele; Validacao, Listas e Formato são de todos), Middlewares, TempoReal
     Pedidos.Worker/         ProcessamentoDePedidos
-    Pedidos.Migrator/       aplica as migrations e termina
+    Pedidos.Migrator/       aplica as migrations, semeia as contas de demonstração (SEED_DEMO) e termina
   tests/
     Pedidos.Domain.Tests  Pedidos.Application.Tests  Pedidos.ArchitectureTests
     Pedidos.IntegrationTests  Pedidos.GoldenTests

@@ -9,17 +9,17 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Seção | Revisada em | Implementação |
 |---|---|---|
 | Convenções | 15/12/2026 | JSON em snake_case, ProblemDetails com `trace_id`, validação com `errors` por campo, autenticação, paginação das listas e OpenAPI em `/openapi/v1.json` (sem a interface de leitura) |
-| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live` e `/health/ready` (sem verificações de dependência ainda), `/auth`, `/customers` e `/products` |
-| Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | não iniciada |
+| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live`, `/health/ready` (com o Postgres; o RabbitMQ entra com a mensageria), `/auth`, `/customers`, `/products` e `/orders`, menos `/orders/stream` |
+| Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | `POST /orders`, `GET /orders`, `GET /orders/{id}` e `GET /orders/summary`, com todas as regras; o detalhe está em "Decidido por padrão". A mensagem `OrderCreated` nasce no outbox e é publicada com a fase de mensageria |
 | Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual`, rate limit e idempotência |
-| Login seguro | 15/12/2026 | as cinco rotas e todas as regras. O seed cria as duas contas com um usuário cada; clientes, produtos e pedidos de demonstração entram juntos, com a fase de pedidos |
+| Login seguro | 15/12/2026 | as cinco rotas e todas as regras, e o seed das duas contas com clientes, produtos e pedidos |
 | Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
-| Idempotência na API | 15/12/2026 | filtro aplicado a `POST /customers` e `POST /products`. `POST /orders` entra com a fase de pedidos, e a limpeza das chaves vencidas, com a do worker |
+| Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio. A limpeza das chaves vencidas entra com a fase do worker |
 | Tempo real | 15/12/2026 | não iniciada |
 | Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
 | Mensagens na fila | 15/12/2026 | não iniciada |
 
-Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
+Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API, e o acrescenta de volta no `Location` das respostas). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
 
 Os três endpoints do enunciado são `POST /orders`, `GET /orders` e `GET /orders/{id}`. O pedido tem os atributos `id`, `cliente`, `produto`, `valor`, `status` e `data_criacao`. Todo o resto deste contrato é acréscimo.
 
@@ -154,7 +154,7 @@ Regras:
 
 Decisão do dono em 16/12/2026: nome não é único; com mais de um cadastro de mesmo nome, a tela mostra a lista para escolher e a API exige o id.
 
-201 Created, com `Location: /orders/{id}`
+201 Created, com `Location: /orders/{id}` (pelo Nginx, `/api/orders/{id}`)
 
 ```json
 {
@@ -192,6 +192,67 @@ Erro de validação (400):
   "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 }
 ```
+
+### GET /orders
+
+Array com os pedidos da conta, cada um no formato da resposta do POST, paginado como toda lista ("Paginação das listas"). Sem parâmetros, os 100 mais recentes.
+
+| query | o que faz |
+|---|---|
+| `status` | `Pendente`, `Processando` ou `Finalizado`, com a grafia exata |
+| `busca` | trecho do nome do cliente ou do produto guardado no pedido, sem diferenciar maiúsculas |
+| `ordem` | `campo:direcao`, com o campo `data_criacao`, `valor`, `cliente` ou `produto` e a direção `asc` ou `desc`. Padrão: `data_criacao:desc` |
+
+- Os filtros valem juntos. Filtro em branco não filtra.
+- Em empate na ordem, o id desempata na mesma direção. `cliente` e `produto` ordenam sem diferenciar maiúsculas.
+- `X-Total-Count` conta o que os filtros encontraram.
+
+### GET /orders/summary
+
+A contagem de pedidos da conta por status, sempre com os três, zero quando não há:
+
+```json
+{ "pendente": 2, "processando": 1, "finalizado": 9 }
+```
+
+### Erros
+
+| rota | status | `codigo` | `title` |
+|---|---|---|---|
+| POST | 400 | | "Dados inválidos.", com `errors` em `cliente`, `produto` ou `valor` |
+| POST | 400, 409, 422 | `idempotencia.*` | ver "Idempotência na API" |
+| POST | 404 | `cliente.nao_encontrado` | "Cliente não encontrado." (`cliente_id` que não existe ou de outra conta) |
+| POST | 404 | `produto.nao_encontrado` | "Produto não encontrado." (`produto_id` que não existe ou de outra conta) |
+| POST | 422 | `pedido.cliente_ambiguo` | "Mais de um cliente com esse nome.", com `detail`, `campo` e `candidatos` |
+| POST | 422 | `pedido.produto_ambiguo` | "Mais de um produto com esse nome.", com `detail`, `campo` e `candidatos` |
+| GET da lista | 400 | | "Dados inválidos.", com `errors` em `status`, `ordem`, `pagina` ou `tamanho` |
+| GET com id | 404 | `pedido.nao_encontrado` | "Pedido não encontrado." (id que não existe ou de outra conta) |
+| GET com id | 404 | | "Recurso não encontrado." (id que não é UUID) |
+| todas | 401 | | "Sessão ausente ou expirada. Entrar novamente para continuar." |
+
+Mensagens de validação do POST: "Cliente informado de duas formas. Enviar só cliente ou só cliente_id.", "Cliente não informado. Enviar cliente ou cliente_id." (e as mesmas para produto), "Valor deve ser maior que zero.", "Use no máximo duas casas decimais.", "Valor acima do limite de R$ 9.999.999.999,99.", "Campo obrigatório." e "Use no máximo 120 caracteres.". Da lista: "Status inválido. Use Pendente, Processando ou Finalizado." e "Ordem inválida. Use campo:direcao, com data_criacao, valor, cliente ou produto e asc ou desc.".
+
+### Concorrência
+
+| disputa | fila por | resultado |
+|---|---|---|
+| pedidos com o mesmo nome novo | conta e nome comparado | o primeiro cadastra, os outros usam o mesmo cadastro |
+| pedido e exclusão do mesmo cadastro | cadastro | ou o pedido responde 201 e a exclusão 409, ou a exclusão responde 204 e o pedido 404 |
+
+O pedido pede as travas sempre na mesma ordem, cliente antes de produto.
+
+### Decidido por padrão
+
+| decisão | alternativa |
+|---|---|
+| Os erros de forma (as duas ou nenhuma) saem no campo de texto, `cliente` ou `produto` | erro no campo de id, ou sem campo |
+| A forma de cliente e produto é conferida junto com as regras de cada campo: um corpo vazio responde os erros de `valor`, `cliente` e `produto` de uma vez | conferir a forma só depois que os campos passam |
+| Todo nome é guardado com os espaços repetidos reduzidos a um, e comparado em minúsculas; a comparação diferencia acento | guardar como foi digitado; busca que ignora acento |
+| Os candidatos do 422 saem em ordem de cadastro | ordem por nome |
+| O produto cadastrado pelo pedido guarda o `valor` como preço; o pedido guarda o preço do produto existente na hora da venda, que pode ser diferente do `valor` | recusar `valor` diferente do preço cadastrado |
+| `ordem` aceita só `data_criacao`, `valor`, `cliente` e `produto` | ordenar também por `status` e `id` |
+| `status` com outra grafia (`pendente`) responde 400 | aceitar sem diferenciar maiúsculas |
+| O resumo é um objeto com os três status em minúsculas | array de `{ status, quantidade }` |
 
 ---
 
@@ -361,6 +422,10 @@ Um seed opcional, ligado por variável de ambiente, cria duas contas de demonstr
 
 O seed roda no Migrator a cada subida e não mexe em conta que já existe. Com `SEED_DEMO` desligado, ou sem e-mail e senha, não cria nada. E-mail ou senha fora das regras do cadastro interrompem a subida.
 
+Cada conta ganha 4 clientes, 4 produtos e 12 pedidos, com dados diferentes nas duas. Os pedidos passam pelo agregado e já nascem Finalizado, com o histórico completo, criados nos últimos seis dias. Conta que já tem pedido fica como está.
+
+Decidido por padrão: os pedidos de demonstração não geram mensagem no outbox, para o publicador e o worker não os processarem de novo. A alternativa era gravar as mensagens já marcadas como enviadas.
+
 ---
 
 ## Clientes e produtos
@@ -379,7 +444,7 @@ O seed roda no Migrator a cada subida e não mexe em conta que já existe. Com `
 
 - O cadastro pertence à conta do token. Cadastro de outra conta responde 404, como um id que não existe.
 - O nome não é único: a conta pode ter dois clientes ou dois produtos com o mesmo nome.
-- Nome de 1 a 120 caracteres, guardado sem espaços nas pontas.
+- Nome de 1 a 120 caracteres, guardado sem espaços nas pontas e com um espaço só entre as palavras.
 - O e-mail do cliente é opcional. Campo ausente ou nulo é cliente sem e-mail. Informado, segue a regra de todo e-mail e é guardado em minúsculas.
 - Preço maior que zero, com até duas casas decimais e até 9.999.999.999,99. Valor com mais de duas casas é recusado, sem arredondar. No JSON o preço sai sempre com duas casas (`10.50`).
 - O PUT troca o cadastro inteiro: cliente alterado sem `email` fica sem e-mail. Alterar não muda os pedidos já feitos.
@@ -394,7 +459,7 @@ O seed roda no Migrator a cada subida e não mexe em conta que já existe. Com `
 { "nome": "Maria Souza", "email": "maria@exemplo.com" }
 ```
 
-201 Created no POST, sem `Location`, e 200 OK no PUT e no `GET /customers/{id}`:
+201 Created no POST, com `Location: /customers/{id}`, e 200 OK no PUT e no `GET /customers/{id}`:
 
 ```json
 { "id": "0193f6a3-7c1e-7b3a-9c51-2f4e8d1a6b90", "nome": "Maria Souza", "email": "maria@exemplo.com", "criado_em": "2026-12-17T14:32:05.000Z" }
@@ -408,7 +473,7 @@ Cliente sem e-mail sai com `"email": null`.
 { "nome": "Curso de Excel", "preco": 249.90 }
 ```
 
-201 Created no POST, sem `Location`, e 200 OK no PUT e no `GET /products/{id}`:
+201 Created no POST, com `Location: /products/{id}`, e 200 OK no PUT e no `GET /products/{id}`:
 
 ```json
 { "id": "0193f6a4-7c1e-7b3a-9c51-2f4e8d1a6b90", "nome": "Curso de Excel", "preco": 249.90, "criado_em": "2026-12-17T14:32:05.000Z" }
@@ -423,7 +488,7 @@ Cliente sem e-mail sai com `"email": null`.
 | query | o que faz |
 |---|---|
 | `busca` | trecho do nome, sem diferenciar maiúsculas |
-| `nome` | o nome inteiro, sem diferenciar maiúsculas e sem contar espaços nas pontas |
+| `nome` | o nome inteiro, sem diferenciar maiúsculas e sem contar espaços nas pontas ou repetidos |
 
 - Os dois filtros valem juntos. Filtro em branco não filtra.
 - Ordem: nome, sem diferenciar maiúsculas. Em empate, id, que segue a ordem de cadastro.
@@ -461,7 +526,7 @@ A criação de pedidos pede a mesma trava ao usar um cadastro. As chaves estão 
 
 | decisão | alternativa |
 |---|---|
-| O cadastro responde 201 sem `Location`, como o cadastro de conta | `Location: /customers/{id}` |
+| O cadastro responde 201 com `Location`, como `POST /orders` | 201 sem `Location`, como o cadastro de conta |
 | `email` ausente ou nulo é cliente sem e-mail, e texto em branco é recusado com 400 | tratar o texto em branco como sem e-mail |
 | `preco` ausente responde "Campo obrigatório." | "Valor deve ser maior que zero." |
 | O PUT troca o cadastro inteiro | alteração parcial, campo a campo |
@@ -502,7 +567,7 @@ A criação de pedidos pede a mesma trava ao usar um cadastro. As chaves estão 
 |---|---|
 | A chave usada em outra rota responde 422, com o mesmo erro do conteúdo diferente | erro próprio para a rota |
 | De várias requisições simultâneas com a mesma chave, uma cria e cada uma das outras responde 409 ou repete a resposta, conforme chegue durante ou depois da primeira | segurar as outras até a primeira terminar |
-| A resposta repetida leva o status e o corpo. Outros headers da primeira resposta, como `Location`, não são guardados | coluna nova para os headers |
+| A resposta repetida leva o status, o corpo e o `Location`, guardados juntos na coluna `resposta`. Outros headers não são guardados | coluna nova para os headers |
 | A validação da entrada roda antes da idempotência: corpo inválido responde 400 de validação mesmo sem a chave | conferir a chave primeiro |
 
 ---
