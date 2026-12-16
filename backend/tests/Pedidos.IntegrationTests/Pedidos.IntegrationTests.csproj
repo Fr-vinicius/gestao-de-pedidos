@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Pedidos.Api\Pedidos.Api.csproj" />
     <ProjectReference Include="..\..\src\Pedidos.Infrastructure\Pedidos.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Pedidos.Migrator\Pedidos.Migrator.csproj" />
   </ItemGroup>
 
   <ItemGroup>
