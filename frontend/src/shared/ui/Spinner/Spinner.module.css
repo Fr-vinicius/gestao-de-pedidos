@@ -1,0 +1,33 @@
+.comRotulo {
+  display: inline-flex;
+}
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: girar 800ms linear infinite;
+}
+
+.comAtraso {
+  opacity: 0;
+  animation:
+    girar 800ms linear infinite,
+    surgir 1ms linear 300ms forwards;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes surgir {
+  to {
+    opacity: 1;
+  }
+}

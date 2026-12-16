@@ -1,0 +1,43 @@
+/* Só existe no celular: abre logo abaixo da topbar, com a largura da tela. */
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--shell) 60%, transparent);
+}
+
+.painel {
+  position: absolute;
+  top: var(--topbar);
+  right: var(--space-2);
+  left: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100dvh - var(--topbar) - var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--shell);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
+.painel:focus-visible {
+  outline: none;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.titulo {
+  font-size: var(--text-title-section);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
+}

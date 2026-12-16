@@ -1,0 +1,300 @@
+/* Celular (até 767px): topbar no alto, o painel de conteúdo no meio e a navegação na barra
+   inferior. A moldura ocupa a tela e não rola: quem rola é o painel. */
+.moldura {
+  display: grid;
+  grid-template-areas:
+    'topo'
+    'painel'
+    'menu';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--topbar) minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--shell);
+}
+
+.menu {
+  grid-area: menu;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--shell);
+  color: var(--ink);
+}
+
+/* No celular, a conta, o tema e o sair moram no painel da conta, aberto pela topbar. */
+.marca,
+.conta,
+.pe {
+  display: none;
+}
+
+.lista {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--bottom-bar);
+  padding: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-caption);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+.link[aria-current='page'] {
+  color: var(--accent-strong);
+}
+
+.icone {
+  flex: none;
+}
+
+.rotulo {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topo {
+  grid-area: topo;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  background: var(--shell);
+  color: var(--ink);
+}
+
+.caminho {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parteDoCaminho:last-child {
+  color: var(--ink);
+}
+
+.acao {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.acao:empty {
+  display: none;
+}
+
+.botaoDaConta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.botaoDaConta:hover {
+  background: var(--shell-2);
+}
+
+.painel {
+  grid-area: painel;
+  min-height: 0;
+  margin: 0 var(--space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* No tema escuro o painel e a moldura têm tons próximos: a borda marca onde o painel começa. */
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.conteudo {
+  width: 100%;
+  max-width: var(--content-max);
+  padding: var(--space-4);
+}
+
+/* Tablet e desktop: menu lateral à esquerda e topbar na mesma faixa escura; o painel fica recuado
+   dentro da moldura, que aparece como uma borda escura em volta dele. */
+@media (min-width: 768px) {
+  .moldura {
+    grid-template-areas:
+      'menu topo'
+      'menu painel';
+    grid-template-columns: var(--menu-open) minmax(0, 1fr);
+    grid-template-rows: var(--topbar) minmax(0, 1fr);
+  }
+
+  .moldura[data-recolhido] {
+    grid-template-columns: var(--menu-closed) minmax(0, 1fr);
+  }
+
+  .menu {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  .marca {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    height: var(--topbar);
+    padding: 0 var(--space-2) 0 var(--space-4);
+  }
+
+  .nomeDaMarca {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ink);
+    font-weight: var(--weight-strong);
+    white-space: nowrap;
+  }
+
+  .iconeDaMarca {
+    flex: none;
+    color: var(--accent);
+  }
+
+  .conta {
+    display: block;
+    flex: none;
+    padding: 0 var(--space-3) var(--space-2);
+  }
+
+  .navegacao {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .lista {
+    grid-auto-flow: row;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .link {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    min-height: var(--control-md);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  .link:hover {
+    background: var(--shell-2);
+  }
+
+  .link[aria-current='page'] {
+    background: var(--accent-soft);
+  }
+
+  .pe {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-top: 1px solid var(--line);
+  }
+
+  .topo {
+    padding: 0 var(--space-2);
+  }
+
+  .botaoDaConta {
+    display: none;
+  }
+
+  .painel {
+    margin: 0 var(--space-2) var(--space-2) 0;
+  }
+
+  .conteudo {
+    padding: var(--space-6);
+  }
+
+  /* Menu recolhido: só os ícones. Os nomes continuam para o leitor de tela e aparecem no title. */
+  .moldura[data-recolhido] .marca {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .moldura[data-recolhido] .nomeDaMarca {
+    display: none;
+  }
+
+  .moldura[data-recolhido] .conta {
+    padding: 0 var(--space-2) var(--space-2);
+  }
+
+  .moldura[data-recolhido] .lista {
+    padding: var(--space-2);
+  }
+
+  .moldura[data-recolhido] .link {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .moldura[data-recolhido] .rotulo {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .moldura[data-recolhido] .pe {
+    align-items: center;
+    padding: var(--space-3) var(--space-2);
+  }
+}
+
+@media (min-width: 1200px) {
+  .conteudo {
+    padding: var(--space-8);
+  }
+}

@@ -1,0 +1,26 @@
+.esqueleto {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  opacity: 0;
+  animation: surgir 1ms linear 300ms forwards;
+}
+
+.texto {
+  height: var(--leading-body);
+}
+
+.legenda {
+  height: var(--leading-caption);
+}
+
+.titulo {
+  height: var(--leading-title-page);
+}
+
+@keyframes surgir {
+  to {
+    opacity: 1;
+  }
+}

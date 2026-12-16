@@ -1,0 +1,17 @@
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-6);
+}
+
+.titulo {
+  color: var(--ink);
+  font-size: var(--text-title-page);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-page);
+}
+
+.descricao {
+  color: var(--muted);
+}

@@ -1,0 +1,90 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.rotulo {
+  color: var(--ink);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+}
+
+.obrigatorio {
+  color: var(--danger);
+}
+
+.caixa {
+  position: relative;
+}
+
+/* No celular, 44px de altura e texto de 16px: abaixo disso o iPhone dá zoom no campo. */
+.entrada {
+  display: block;
+  width: 100%;
+  height: var(--control-lg);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-input-mobile);
+  line-height: var(--leading-body);
+}
+
+.entrada::placeholder {
+  color: var(--muted);
+}
+
+.entrada:hover {
+  border-color: var(--muted);
+}
+
+.entrada:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.entrada[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.comBotao {
+  padding-right: var(--control-lg);
+}
+
+/* A borda transparente do botão deixa à mostra a borda do campo, inclusive no hover. */
+.botaoDaSenha {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background-clip: padding-box;
+}
+
+.ajuda,
+.erro {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.ajuda {
+  color: var(--muted);
+}
+
+.erro {
+  color: var(--danger);
+}
+
+@media (min-width: 768px) {
+  .entrada {
+    height: var(--control-sm);
+    font-size: var(--text-body);
+  }
+
+  .comBotao {
+    padding-right: var(--control-sm);
+  }
+}

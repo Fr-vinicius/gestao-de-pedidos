@@ -1,0 +1,75 @@
+/* Mobile-first: no celular todo botão tem o alvo de toque de 44px. */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-lg);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .botao {
+    min-height: var(--control-md);
+  }
+}
+
+.icone {
+  flex: none;
+}
+
+.larguraTotal {
+  width: 100%;
+}
+
+.primary {
+  background: var(--accent-solid);
+  color: var(--on-accent);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.outline {
+  background: var(--card);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--ink);
+}
+
+.outline:hover:not(:disabled),
+.ghost:hover:not(:disabled) {
+  background: var(--sunken);
+}
+
+.botao:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.botao:disabled {
+  cursor: not-allowed;
+}
+
+/* Desativado de verdade fica cinza; enviando mantém a cor e mostra o spinner. */
+.botao:disabled:not([data-carregando]) {
+  background: var(--sunken);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.botao[data-carregando] {
+  cursor: progress;
+}
