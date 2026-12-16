@@ -11,6 +11,8 @@ const daMesmaFuncionalidade = (camadas) => ({
 });
 
 const shared = { element: { type: 'shared' } };
+// O cliente HTTP e os tipos gerados do OpenAPI só aparecem nas pastas api/.
+const sharedSemApi = { element: { type: 'shared', captured: { pasta: '!(api)' } } };
 const sharedModel = { element: { type: 'shared', captured: { pasta: 'model' } } };
 const indexDaFuncionalidade = { element: { type: 'feature', fileInternalPath: 'index.ts' } };
 
@@ -45,6 +47,31 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // Roda no navegador antes do bundle (index.html).
+    files: ['public/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    // Só o cliente HTTP do shared/api fala com a rede: as telas passam por hook e api/.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/shared/api/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Use o cliente de shared/api/http.ts, pela camada api/.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'fetch', message: 'Use o cliente de shared/api/http.ts.' },
+        {
+          object: 'globalThis',
+          property: 'fetch',
+          message: 'Use o cliente de shared/api/http.ts.',
+        },
+      ],
+    },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -104,7 +131,7 @@ export default defineConfig([
             { allow: { to: { module: { origin: ['external', 'core'] } } } },
             {
               from: { element: { type: 'app' } },
-              allow: [{ to: shared }, { to: indexDaFuncionalidade }],
+              allow: [{ to: sharedSemApi }, { to: indexDaFuncionalidade }],
             },
             {
               from: { element: { type: 'shared', captured: { pasta: '!(model)' } } },
@@ -126,7 +153,7 @@ export default defineConfig([
               from: { element: { type: 'hooks' } },
               allow: [
                 { to: daMesmaFuncionalidade(['api', 'model']) },
-                { to: shared },
+                { to: sharedSemApi },
                 { to: indexDeOutraFuncionalidade },
               ],
             },
@@ -134,7 +161,7 @@ export default defineConfig([
               from: { element: { type: 'components' } },
               allow: [
                 { to: daMesmaFuncionalidade(['hooks', 'model']) },
-                { to: shared },
+                { to: sharedSemApi },
                 { to: indexDeOutraFuncionalidade },
               ],
             },

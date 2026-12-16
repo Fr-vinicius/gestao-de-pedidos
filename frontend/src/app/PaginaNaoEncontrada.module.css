@@ -1,0 +1,26 @@
+.pagina {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: var(--form-max);
+}
+
+.titulo {
+  font-size: var(--text-title-page);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-page);
+}
+
+.descricao {
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+}

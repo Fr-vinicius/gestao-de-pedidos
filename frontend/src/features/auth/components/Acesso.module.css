@@ -1,0 +1,79 @@
+/* Login, cadastro e a espera da sessão: uma coluna de até 400px no centro da tela. */
+.pagina {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--form-max);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.marcaIcone {
+  color: var(--accent);
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.titulo {
+  font-size: var(--text-title-page);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-page);
+}
+
+.descricao {
+  color: var(--muted);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.envio {
+  margin-top: var(--space-2);
+}
+
+.alternativa {
+  color: var(--muted);
+  text-align: center;
+}
+
+.alternativa a {
+  font-weight: var(--weight-medium);
+}
+
+@media (min-width: 768px) {
+  .cartao {
+    padding: var(--space-8);
+  }
+}

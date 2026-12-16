@@ -57,7 +57,7 @@ src/shared/
     Toast/                    componente, fila e useToast
     Alert/, EmptyState/, ErrorState/, Skeleton/, Spinner/
     PageHeader/, KpiCard/
-    AppShell/                 menu lateral, topbar, barra inferior no celular
+    AppShell/                 menu lateral recolhível, topbar com caminho e AcaoDaPagina, painel de conteúdo; no celular, barra inferior e painel da conta
   model/
     dinheiro.ts
     validacoes.ts             regras atômicas: obrigatorio, email, dinheiroPositivo, uuid, tamanhoMaximo
@@ -75,10 +75,10 @@ Validações: as regras atômicas ficam em `shared/model/validacoes.ts`, e cada 
 
 ```ts
 // shared/model/validacoes.ts
-export const obrigatorio = z.string().min(1, 'Campo obrigatório.');
-export const email = z.string().email('E-mail inválido. Use o formato nome@dominio.com.');
+export const obrigatorio = z.string().trim().min(1, MENSAGENS.obrigatorio);
+export const email = obrigatorio.refine(temFormatoDeEmail, MENSAGENS.emailInvalido);
 export const dinheiroPositivo = z
-  .number({ invalid_type_error: 'Campo obrigatório.' })
+  .number({ error: 'Campo obrigatório.' })
   .positive('Valor deve ser maior que zero.')
   .refine((v) => Math.round(v * 100) === v * 100, 'Use no máximo duas casas decimais.');
 
@@ -113,11 +113,12 @@ Regras do global:
 // features/pedidos/api/pedidosApi.ts
 export const pedidosApi = {
   async criar(dados: NovoPedido, chave: string): Promise<Pedido> {
-    const dto = await http.post<PedidoDto>('/orders', paraDto(dados), { idempotencyKey: chave });
-    return deDto(dto);
+    // O cliente devolve `unknown`: o formato é conferido aqui, na camada api, antes de virar modelo.
+    const corpo = await http.post('/orders', paraDto(dados), { idempotencyKey: chave });
+    return deDto(esquemaDoPedido.parse(corpo));
   },
-  listar: async (filtro: FiltroDePedidos) => deDtoPagina(await http.get<PaginaDto>('/orders', filtro)),
-  obter: async (id: string) => deDto(await http.get<PedidoDto>(`/orders/${id}`)),
+  listar: async (filtro: FiltroDePedidos) => deDtoPagina(await http.get(caminhoDaLista(filtro))),
+  obter: async (id: string) => deDto(esquemaDoPedido.parse(await http.get(`/orders/${id}`))),
 };
 
 // features/pedidos/hooks/useCriarPedido.ts

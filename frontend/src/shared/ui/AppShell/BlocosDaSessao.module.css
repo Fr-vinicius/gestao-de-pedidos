@@ -1,0 +1,97 @@
+.conta,
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.conta {
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.usuario {
+  padding: var(--space-1) var(--space-2);
+}
+
+.recolhido {
+  justify-content: center;
+  padding: 0;
+  border-color: transparent;
+}
+
+.iniciais,
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--avatar);
+  height: var(--avatar);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-caption);
+}
+
+.iniciais {
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.vazio {
+  background: var(--sunken);
+}
+
+.avatar {
+  border-radius: 50%;
+  background: var(--accent-solid);
+  color: var(--on-accent);
+}
+
+.textos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.conta[aria-busy] .textos {
+  gap: var(--space-1);
+}
+
+.nome,
+.detalhe {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nome {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.detalhe,
+.indisponivel {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+/* Discreto: o cinza do texto secundário, alinhado com o cartão do usuário. A classe repetida vence
+   a cor da variante ghost do Button sem depender da ordem dos arquivos de estilo. */
+.sair.sair {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 var(--space-2);
+  color: var(--muted);
+  font-weight: var(--weight-medium);
+}
+
+.sair.sair:hover:not(:disabled) {
+  background: var(--shell-2);
+  color: var(--ink);
+}

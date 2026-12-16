@@ -32,6 +32,11 @@
 
   --control-sm: 32px; --control-md: 36px; --control-lg: 44px;
 
+  --icon-sm: 16px;
+  --menu-closed: 64px; --menu-open: 248px; --bottom-bar: 56px; --topbar: 56px;
+  --avatar: 32px;
+  --content-max: 1280px; --form-max: 400px;
+
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --text-num-lg: 28px; --leading-num-lg: 36px;
   --text-title-page: 20px; --leading-title-page: 28px;
@@ -39,6 +44,7 @@
   --text-body: 14px; --leading-body: 20px;
   --text-label: 13px; --leading-label: 18px;
   --text-caption: 12px; --leading-caption: 16px;
+  --text-input-mobile: 16px;
   --weight-regular: 400; --weight-medium: 500; --weight-strong: 600;
 }
 
