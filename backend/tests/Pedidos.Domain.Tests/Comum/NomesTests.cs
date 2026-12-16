@@ -12,6 +12,23 @@ public sealed class NomesTests
         NomeDoProduto.Criar("  Curso de Excel ").Valor.Valor.ShouldBe("Curso de Excel");
     }
 
+    // O que se guarda segue a regra do que se compara: dois cadastros não diferem só por espaços.
+    [Fact]
+    public void Nome_e_guardado_com_um_espaco_so_entre_as_palavras()
+    {
+        NomeDoCliente.Criar("Maria   Souza").Valor.Valor.ShouldBe("Maria Souza");
+        NomeDoProduto.Criar(" Curso\tde \n Excel ").Valor.Valor.ShouldBe("Curso de Excel");
+        TextoDeNome.Validar("Ana  Paula").Valor.ShouldBe("Ana Paula");
+    }
+
+    [Fact]
+    public void Tamanho_maximo_vale_para_o_nome_ja_sem_os_espacos_repetidos()
+    {
+        var comEspacos = new string('a', 60) + "      " + new string('b', 59);
+
+        TextoDeNome.Validar(comEspacos).Valor.Length.ShouldBe(TextoDeNome.TamanhoMaximo);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -52,5 +69,24 @@ public sealed class NomesTests
     public void Nomes_com_o_mesmo_texto_sao_iguais()
     {
         NomeDoCliente.Criar("Maria Souza").Valor.ShouldBe(NomeDoCliente.Criar(" Maria Souza ").Valor);
+    }
+
+    // É como o pedido em texto procura o cadastro: o nome digitado de qualquer jeito encontra o mesmo.
+    [Theory]
+    [InlineData("Maria Souza")]
+    [InlineData("  maria souza ")]
+    [InlineData("MARIA   SOUZA")]
+    [InlineData("Maria\tSouza")]
+    public void Nomes_que_so_diferem_em_maiusculas_e_espacos_sao_comparados_como_o_mesmo(string nome)
+    {
+        TextoDeNome.ParaComparar(nome).ShouldBe("maria souza");
+    }
+
+    [Fact]
+    public void Nomes_com_outras_letras_nao_sao_o_mesmo()
+    {
+        TextoDeNome.ParaComparar("Maria Sousa").ShouldNotBe(TextoDeNome.ParaComparar("Maria Souza"));
+        TextoDeNome.ParaComparar("MariaSouza").ShouldNotBe(TextoDeNome.ParaComparar("Maria Souza"));
+        TextoDeNome.ParaComparar("João").ShouldNotBe(TextoDeNome.ParaComparar("Joao"));
     }
 }

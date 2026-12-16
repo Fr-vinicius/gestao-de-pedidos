@@ -6,6 +6,17 @@ namespace Pedidos.Domain.Comum;
 /// </summary>
 public sealed record ErroDeDominio(TipoDeErro Tipo, string Codigo, string Mensagem)
 {
+    private static readonly IReadOnlyDictionary<string, object?> SemDados = new Dictionary<string, object?>();
+
+    /// <summary>O que fazer para corrigir, quando a mensagem sozinha não basta.</summary>
+    public string? Detalhe { get; init; }
+
+    /// <summary>
+    /// O que quem recebe o erro precisa para corrigir a requisição (o campo, os cadastros entre os quais
+    /// escolher), pelo nome com que sai na resposta. Quase todo erro não tem nenhum.
+    /// </summary>
+    public IReadOnlyDictionary<string, object?> Dados { get; init; } = SemDados;
+
     public static ErroDeDominio Validacao(string codigo, string mensagem) =>
         new(TipoDeErro.Validacao, codigo, mensagem);
 
