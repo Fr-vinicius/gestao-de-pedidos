@@ -98,7 +98,7 @@ monta erro à mão nem devolve stack trace.
 ## Mensagem
 
 - Evento de domínio é interno. Evento de integração é contrato público, com `versao`.
-- O interceptor de `SaveChanges` recolhe os eventos do agregado, converte e grava em
+- O interceptor de `SaveChanges` recolhe os eventos de qualquer agregado (`IAgregadoComEventos`), converte e grava em
   `outbox_mensagens`, na mesma transação.
 - O publicador (BackgroundService na API, usuário `pedidos_outbox`) lê com
   `FOR UPDATE SKIP LOCKED`, publica com confirm e só então marca `enviada_em`.

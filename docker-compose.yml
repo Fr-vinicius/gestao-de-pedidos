@@ -3,8 +3,10 @@
 
 name: gestao-de-pedidos
 
+# GSS Encryption Mode=Disable nas três conexões: as imagens não têm as bibliotecas de Kerberos, e sem
+# isto o Npgsql tenta carregá-las a cada conexão e escreve um erro no log.
 x-banco-app: &banco-app
-  ConnectionStrings__App: "Host=postgres;Port=5432;Database=${POSTGRES_DB:?Copie .env.example para .env};Username=${POSTGRES_APP_USER};Password=${POSTGRES_APP_PASSWORD}"
+  ConnectionStrings__App: "Host=postgres;Port=5432;Database=${POSTGRES_DB:?Copie .env.example para .env};Username=pedidos_app;Password=${POSTGRES_APP_PASSWORD};GSS Encryption Mode=Disable"
 
 x-broker: &broker
   RabbitMQ__Host: rabbitmq
@@ -23,11 +25,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Copie .env.example para .env}
-      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER}
       POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD}
-      POSTGRES_APP_USER: ${POSTGRES_APP_USER}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
-      POSTGRES_OUTBOX_USER: ${POSTGRES_OUTBOX_USER}
       POSTGRES_OUTBOX_PASSWORD: ${POSTGRES_OUTBOX_PASSWORD}
     volumes:
       - postgres-dados:/var/lib/postgresql/data
@@ -61,7 +60,7 @@ services:
       context: .
       dockerfile: src/Pedidos.Migrator/Dockerfile
     environment:
-      ConnectionStrings__Owner: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_OWNER_USER};Password=${POSTGRES_OWNER_PASSWORD}"
+      ConnectionStrings__Owner: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=pedidos_owner;Password=${POSTGRES_OWNER_PASSWORD};GSS Encryption Mode=Disable"
       Seed__Demo: ${SEED_DEMO:-false}
       Seed__Email1: ${DEMO_EMAIL_1:-}
       Seed__Senha1: ${DEMO_SENHA_1:-}
@@ -77,7 +76,7 @@ services:
       dockerfile: src/Pedidos.Api/Dockerfile
     environment:
       <<: [*banco-app, *broker, *telemetria]
-      ConnectionStrings__Outbox: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_OUTBOX_USER};Password=${POSTGRES_OUTBOX_PASSWORD}"
+      ConnectionStrings__Outbox: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=pedidos_outbox;Password=${POSTGRES_OUTBOX_PASSWORD};GSS Encryption Mode=Disable"
       OTEL_SERVICE_NAME: pedidos-api
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Copie .env.example para .env}
       Jwt__Issuer: ${JWT_ISSUER}

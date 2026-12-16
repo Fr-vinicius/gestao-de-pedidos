@@ -1,5 +1,6 @@
 using System.Reflection;
 using NetArchTest.Rules;
+using Pedidos.Infrastructure.Persistencia;
 using Shouldly;
 
 namespace Pedidos.ArchitectureTests;
@@ -8,11 +9,15 @@ public sealed class RegrasDeDependenciaTests
 {
     private static readonly Assembly Dominio = typeof(Domain.ReferenciaDoAssembly).Assembly;
     private static readonly Assembly Aplicacao = typeof(Application.ReferenciaDoAssembly).Assembly;
+    private static readonly Assembly Api = typeof(Api.ReferenciaDoAssembly).Assembly;
+    private static readonly Assembly Worker = typeof(Worker.ReferenciaDoAssembly).Assembly;
 
     private static readonly string NamespaceDaAplicacao = NamespaceDe(typeof(Application.ReferenciaDoAssembly));
     private static readonly string NamespaceDaInfraestrutura = NamespaceDe(typeof(Infrastructure.ReferenciaDoAssembly));
     private static readonly string NamespaceDaApi = NamespaceDe(typeof(Api.ReferenciaDoAssembly));
     private static readonly string NamespaceDoWorker = NamespaceDe(typeof(Worker.ReferenciaDoAssembly));
+    private static readonly string NomeDoContextoDoBanco = typeof(PedidosDbContext).FullName
+        ?? throw new InvalidOperationException("O contexto do banco está sem nome.");
 
     [Fact]
     public void Dominio_nao_depende_de_aplicacao() =>
@@ -41,6 +46,15 @@ public sealed class RegrasDeDependenciaTests
     [Fact]
     public void Aplicacao_nao_depende_de_bibliotecas_de_infraestrutura() =>
         NaoDependeDe(Aplicacao, "Microsoft.EntityFrameworkCore", "RabbitMQ", "Npgsql");
+
+    // A API e o worker falam com o banco só pelos casos de uso. O contexto e o EF Core ficam atrás deles.
+    [Fact]
+    public void Api_nao_usa_o_contexto_do_banco_nem_o_entity_framework() =>
+        NaoDependeDe(Api, NomeDoContextoDoBanco, "Microsoft.EntityFrameworkCore");
+
+    [Fact]
+    public void Worker_nao_usa_o_contexto_do_banco_nem_o_entity_framework() =>
+        NaoDependeDe(Worker, NomeDoContextoDoBanco, "Microsoft.EntityFrameworkCore");
 
     private static void NaoDependeDe(Assembly assembly, params string[] namespacesProibidos)
     {

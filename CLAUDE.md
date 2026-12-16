@@ -137,7 +137,7 @@ Regras conferidas por `npm run arch:check` (`tests/Pedidos.ArchitectureTests`):
    RabbitMQ, Npgsql).
 2. `Pedidos.Application` não referencia `Infrastructure`, `Api` nem `Worker`, nem EF Core, RabbitMQ
    ou Npgsql. Portas (fila, IA, `ContaAtual`, repositórios) são interfaces aqui.
-3. `Api` e `Worker` não usam o `DbContext` direto. Só casos de uso.
+3. `Api` e `Worker` não usam o `DbContext` nem o EF Core direto. Só casos de uso.
 4. Um contexto não usa classes internas de outro. Só Identidade usa as tabelas de identidade.
 5. Agregados se referenciam só por id. Nada altera o status do pedido fora do agregado `Pedido`.
 6. No domínio, um contexto não depende de outro: o que cruza contextos mora em `Comum`.
@@ -162,6 +162,7 @@ responde **404**, nunca 403.
 ```
 CLAUDE.md  README.md  package.json            scripts do gate (não há dependência na raiz)
 Pedidos.sln  Directory.Build.props  global.json  .editorconfig
+.config/dotnet-tools.json                     ferramenta local dotnet-ef (rodar `dotnet tool restore` uma vez)
 docker-compose.yml  .env.example
 docs/                     API, ARQUITETURA, RABBITMQ, CLAUDE-API (DESAFIO e GUIA-DE-ENGENHARIA: locais, fora do git)
 scripts/                  verify.mjs, changed-files.mjs
@@ -215,6 +216,8 @@ As regras de confiabilidade estão em `docs/ARQUITETURA.md` ("Mensageria", "Idem
 e a referência do broker em `docs/RABBITMQ.md`. O que nunca muda:
 
 - A mensagem nasce no outbox, na **mesma transação** do pedido. Nunca se publica direto.
+- O interceptor de eventos recolhe de qualquer agregado (`IAgregadoComEventos`) e não cita nenhum pelo
+  nome. Evento de domínio novo ganha a mensagem de integração no mesmo trabalho; sem ela, a gravação falha.
 - `correlation_id` = id do pedido e `type`/`event_type` = `OrderCreated`, nas propriedades AMQP e no
   corpo.
 - Consumidor idempotente pelas três travas: `mensagens_processadas`, transição repetida reconhecida
@@ -247,11 +250,13 @@ de migrations do EF Core:
 Schemas definidos em 16/12/2026. Não se cria schema novo sem combinar com o dono. As migrations
 criam os schemas e dão `USAGE` a `pedidos_app` (nos cinco) e a `pedidos_outbox` (só `plataforma`).
 
-Três usuários de banco: `pedidos_owner` (dono das tabelas, só o Migrator usa), `pedidos_app` (API e
-worker, sem `BYPASSRLS`) e `pedidos_outbox` (publicador, só `outbox_mensagens`).
+Três usuários de banco, com nomes fixos: `pedidos_owner` (dono das tabelas, só o Migrator usa),
+`pedidos_app` (API e worker, sem `BYPASSRLS`) e `pedidos_outbox` (publicador, só `outbox_mensagens`).
+Só as senhas vêm do `.env`.
 
 Migration: gerada com `dotnet ef migrations add <Nome> --project src/Pedidos.Infrastructure
---startup-project src/Pedidos.Migrator`, revisada à mão, forward-only. Políticas de RLS e GRANTs
+--startup-project src/Pedidos.Migrator` (antes, `dotnet tool restore`), revisada à mão, forward-only. O SQL
+escrito à mão fica num arquivo parcial `<Nome>.Manual.cs`, separado do que a ferramenta gera. Políticas de RLS e GRANTs
 entram na própria migration, em SQL. Migration que já está em commit não se edita: cria-se outra.
 Quem aplica é o serviço `migrator` do compose.
 
@@ -281,7 +286,8 @@ Quem aplica é o serviço `migrator` do compose.
 - C#: `Nullable` ligado, warnings como erro, records imutáveis para Request, Response e objetos de
   valor, ids tipados. TypeScript: `strict`, sem `any`, dado externo entra como `unknown`.
 - Faça o que foi pedido. Sem código morto, sem TODO, sem abstração para um uso só.
-- Teto de 400 linhas por arquivo de código (testes de fora).
+- Teto de 400 linhas por arquivo de código. Ficam de fora os testes e o que a ferramenta de migration
+  gera (`*.Designer.cs` e o snapshot do modelo).
 
 ---
 
@@ -358,7 +364,8 @@ O trabalho anda em fases, uma branch por fase, na ordem abaixo (cada uma tem um 
 Boards). A fase seguinte começa depois do commit e do pull request da anterior. Você cria a branch
 a partir da `main` atualizada.
 
-`chore/base-do-projeto` → `feat/dominio` → `feat/persistencia` → `feat/identidade` →
+`chore/base-do-projeto` → `feat/dominio` → `feat/persistencia` → `chore/estrutura-backend-frontend`
+(solução, `src/` e `tests/` vão para `backend/`; decisão do dono em 16/12/2026) → `feat/identidade` →
 `feat/clientes-produtos` → `feat/pedidos-api` → `feat/mensageria-worker` → `feat/tempo-real` →
 `feat/frontend-base` → `feat/frontend-pedidos` → `feat/frontend-cadastros` →
 `feat/observabilidade` → `test/golden-integracao` → `feat/ia-perguntas` → `test/e2e-playwright` →

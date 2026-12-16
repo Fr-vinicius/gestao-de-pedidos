@@ -330,3 +330,20 @@ O `CorrelationId` (igual ao id do pedido) e o `EventType` aparecem nas proprieda
 ### Mensagem StatusDoPedidoAlterado
 
 Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alterado`, e corpo com `pedido_id`, `conta_id`, `status_anterior`, `status_novo`, `ocorrido_em`, `cliente_nome` e `produto_nome` (para o toast).
+
+Decidido por padrão: o corpo leva também `event_type`, `correlation_id` e `versao`, como o da OrderCreated, e as datas das duas mensagens saem em UTC terminadas em `Z`. A alternativa era deixar esses três campos só nas propriedades AMQP.
+
+```json
+{
+  "event_type": "OrderStatusChanged",
+  "correlation_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
+  "versao": 1,
+  "pedido_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
+  "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
+  "status_anterior": "Pendente",
+  "status_novo": "Processando",
+  "ocorrido_em": "2026-12-17T14:32:06Z",
+  "cliente_nome": "Maria Souza",
+  "produto_nome": "Curso de Excel"
+}
+```

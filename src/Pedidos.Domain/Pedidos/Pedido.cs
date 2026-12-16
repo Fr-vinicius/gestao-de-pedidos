@@ -29,6 +29,14 @@ public sealed class Pedido : RaizDeAgregado<PedidoId>
         AtualizadoEm = dataCriacao;
     }
 
+    // Só a leitura do banco passa por aqui: o mapeamento não liga Cliente e Produto a parâmetro de construtor e preenche os campos depois.
+#pragma warning disable CS8618
+    private Pedido()
+        : base(default)
+    {
+    }
+#pragma warning restore CS8618
+
     public ContaId ContaId { get; }
 
     public ClienteDoPedido Cliente { get; }
@@ -43,7 +51,11 @@ public sealed class Pedido : RaizDeAgregado<PedidoId>
 
     public DateTimeOffset AtualizadoEm { get; private set; }
 
-    public IReadOnlyList<AlteracaoDeStatus> Historico => _historico;
+    /// <summary>
+    /// As linhas do histórico, sempre na ordem dos status. A ordem sai daqui, e não de quem carrega
+    /// o pedido: o banco devolve as linhas em qualquer ordem.
+    /// </summary>
+    public IReadOnlyList<AlteracaoDeStatus> Historico => [.. _historico.OrderBy(linha => linha.StatusNovo)];
 
     public static Pedido Criar(
         PedidoId id,

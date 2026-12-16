@@ -214,6 +214,7 @@ Decidido por padrão na implementação do domínio:
 - O agregado registra os eventos de domínio numa lista interna.
 - No SaveChanges, um interceptor recolhe esses eventos, converte cada um no evento de integração (a mensagem pública) e grava a conversão em `outbox_mensagens`, na mesma transação do pedido.
 - Evento de domínio é interno e pode mudar à vontade. Evento de integração é contrato público e tem versão.
+- O interceptor recolhe os eventos de qualquer agregado, pela interface `IAgregadoComEventos`, sem conhecer nenhum pelo nome. Evento de domínio sem mensagem definida faz a gravação falhar: nenhum evento some em silêncio.
 
 ### Repositórios e casos de uso
 
@@ -244,7 +245,7 @@ Nada mora no schema `public`. Cada contexto tem o próprio schema, criado pelas 
 |---|---|---|---|
 | identidade.contas | id, nome, criada_em | PK id | não (ver "Identidade") |
 | identidade.usuarios | id, conta_id, nome, email, senha_hash, tentativas_falhas, bloqueado_ate, criado_em | PK id, UNIQUE email, FK conta_id | não (ver "Identidade") |
-| identidade.refresh_tokens | id, usuario_id, familia_id, token_hash, expira_em, usado_em, revogado_em, criado_em | PK id, UNIQUE token_hash, índice familia_id | não (ver "Identidade") |
+| identidade.refresh_tokens | id, usuario_id, familia_id, token_hash, expira_em, usado_em, revogado_em, criado_em | PK id, UNIQUE token_hash, FK usuario_id, índice familia_id | não (ver "Identidade") |
 | clientes.clientes | conta_id, id, nome, email (opcional), criado_em | PK id, UNIQUE (conta_id, id), índice (conta_id, lower(nome)) | sim |
 | catalogo.produtos | conta_id, id, nome, preco, criado_em | PK id, UNIQUE (conta_id, id), índice (conta_id, lower(nome)) | sim |
 | pedidos.pedidos | conta_id, id, cliente_id, produto_id, cliente_nome, produto_nome, produto_preco, valor, status, data_criacao, atualizado_em | PK id, UNIQUE (conta_id, id), FK (conta_id, cliente_id) → clientes (conta_id, id), FK (conta_id, produto_id) → produtos (conta_id, id), CHECK status, CHECK valor > 0, índices (conta_id, data_criacao desc) e (conta_id, status) | sim |
@@ -263,6 +264,19 @@ Pontos de destaque:
 - `pedidos` usa token de concorrência (`xmin` do Postgres no EF Core). Duas escritas simultâneas no mesmo pedido geram conflito em vez de uma sobrescrever a outra.
 
 Migrations: EF Core, aplicadas automaticamente na subida por um serviço `migrator` no compose, que roda com o usuário dono das tabelas e termina. A API e o worker só sobem depois que ele termina com sucesso. As políticas de RLS e os GRANTs entram na própria migration, em SQL.
+
+Decidido por padrão na implementação da persistência:
+
+| decisão | alternativa |
+|---|---|
+| As chaves estrangeiras do pedido para cliente e produto são conferidas no commit (`DEFERRABLE INITIALLY DEFERRED`). O EF Core não conhece essas chaves, porque cliente e produto são propriedades complexas do pedido, e pode enviar o INSERT do pedido antes do INSERT do cadastro criado na mesma transação. A recusa de exclusão (`RESTRICT`) continua imediata | chaves imediatas, com o caso de uso gravando o cadastro e o pedido em duas etapas |
+| `historico_status_pedido` tem duas chaves para o pedido: a simples, por `pedido_id`, que o EF Core cria para a coleção do agregado, e a composta com `conta_id`, em SQL | editar a migration para trocar a chave gerada pela composta, deixando o modelo do EF Core diferente do banco |
+| O histórico volta do banco sem ordem garantida, porque o EF Core não ordena coleção do agregado. `Pedido.Historico` devolve as linhas na ordem dos status, e ninguém precisa pedir ordem ao carregar | ordenar em cada consulta com `Include(...OrderBy(...))` |
+| De duas sessões que fazem a mesma transição ao mesmo tempo, a segunda é barrada pelo `UNIQUE (pedido_id, status_novo)`, e não pelo `xmin`: o EF Core envia o INSERT do histórico antes do UPDATE do pedido. O `xmin` barra qualquer outra regravação da linha | `UNIQUE` adiado para o commit, para o conflito aparecer sempre como concorrência |
+| `pedidos_app` não tem `DELETE` em pedidos e, no histórico, só tem `SELECT` e `INSERT`: o histórico só cresce | `UPDATE` também no histórico |
+| `usuarios.conta_id` e `refresh_tokens.usuario_id` têm chave estrangeira com `RESTRICT` | `refresh_tokens` sem chave para o usuário |
+| `chaves_idempotencia.resposta` é `text`, para o reenvio devolver o corpo como foi gerado. Em `jsonb`, o Postgres reordenaria os campos | `jsonb` |
+| O interceptor de conta confere toda entidade que tem `conta_id`, menos o usuário, que é gravado no cadastro e no login, antes de existir sessão | lista fixa das entidades conferidas |
 
 ---
 
@@ -293,7 +307,7 @@ Usuários do banco:
 | usuário | uso | permissões |
 |---|---|---|
 | pedidos_owner | migrations | dono dos schemas e das tabelas |
-| pedidos_app | API e worker | USAGE nos cinco schemas, CRUD nas tabelas de negócio, INSERT em outbox_mensagens e mensagens_processadas, sem BYPASSRLS, não é dono de nada, sem acesso ao `public` |
+| pedidos_app | API e worker | USAGE nos cinco schemas, CRUD em clientes, produtos, chaves de idempotência e identidade, pedido sem DELETE, histórico só com SELECT e INSERT, INSERT em outbox_mensagens, SELECT e INSERT em mensagens_processadas, sem BYPASSRLS, não é dono de nada, sem acesso ao `public` |
 | pedidos_outbox | publicador do outbox | USAGE só em `plataforma`, SELECT e UPDATE só em outbox_mensagens |
 
 As tabelas de outbox e de mensagens processadas não têm RLS porque são infraestrutura interna. Nenhuma rota da API lê essas tabelas, e o publicador lê todas as contas por definição.
@@ -378,7 +392,7 @@ O `CorrelationId` (igual ao id do pedido) e o `EventType` aparecem nas proprieda
 
 ### Mensagem StatusDoPedidoAlterado
 
-Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alterado`, e corpo com `pedido_id`, `conta_id`, `status_anterior`, `status_novo`, `ocorrido_em`, `cliente_nome` e `produto_nome` (para o toast).
+Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alterado`, e corpo com `event_type`, `correlation_id`, `versao`, `pedido_id`, `conta_id`, `status_anterior`, `status_novo`, `ocorrido_em`, `cliente_nome` e `produto_nome` (para o toast).
 
 ### Publicador do outbox
 
@@ -439,7 +453,7 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 |---|---|---|---|---|
 | postgres | postgres (versão estável atual) | 5432 | pg_isready | |
 | rabbitmq | rabbitmq com management | 5672 e 15672 (painel) | rabbitmq-diagnostics ping | |
-| migrator | build próprio (bundle de migrations do EF Core) | | termina com código 0 | postgres saudável |
+| migrator | build próprio (aplica as migrations do EF Core e termina) | | termina com código 0 | postgres saudável |
 | api | build próprio | interna (8080) | GET /health/ready | migrator concluído, rabbitmq saudável |
 | worker | build próprio | interna | health check próprio | migrator concluído, rabbitmq saudável |
 | frontend | build próprio (Nginx servindo o build e fazendo proxy de /api) | 8080 | GET / | api saudável |
@@ -448,7 +462,7 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 
 - Um comando sobe tudo: `docker compose up --build`. Com `--wait`, o comando só devolve quando tudo estiver saudável. O `.env` fica fora do repositório, e copiar o `.env.example` para `.env` é preparação, não comando de subida. O `.env.example` traz valores que funcionam localmente como estão, marcados como de desenvolvimento.
 - Todos os `depends_on` usam `condition: service_healthy` ou `service_completed_successfully`.
-- Um script de inicialização do Postgres cria os usuários `pedidos_owner`, `pedidos_app` e `pedidos_outbox` com as senhas vindas do `.env`.
+- Um script de inicialização do Postgres cria os usuários `pedidos_owner`, `pedidos_app` e `pedidos_outbox` com as senhas vindas do `.env`. Os nomes são fixos, porque os GRANTs ficam nas migrations.
 - A topologia do RabbitMQ é declarada pela própria aplicação na subida, de forma idempotente.
 - Dockerfiles em múltiplos estágios, rodando com usuário sem privilégio, com `.dockerignore`. Se a imagem final não tiver curl, o healthcheck usa um modo de verificação embutido no próprio executável.
 - Volumes nomeados para os dados do Postgres e do RabbitMQ.
@@ -459,9 +473,9 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 |---|---|---|
 | POSTGRES_DB | pedidos | banco |
 | POSTGRES_SUPERUSER_PASSWORD | trocar | superusuário do contêiner; só o script de inicialização usa |
-| POSTGRES_OWNER_USER / POSTGRES_OWNER_PASSWORD | pedidos_owner / trocar | migrations |
-| POSTGRES_APP_USER / POSTGRES_APP_PASSWORD | pedidos_app / trocar | API e worker |
-| POSTGRES_OUTBOX_USER / POSTGRES_OUTBOX_PASSWORD | pedidos_outbox / trocar | publicador do outbox |
+| POSTGRES_OWNER_PASSWORD | trocar | senha do usuário `pedidos_owner` (migrations) |
+| POSTGRES_APP_PASSWORD | trocar | senha do usuário `pedidos_app` (API e worker) |
+| POSTGRES_OUTBOX_PASSWORD | trocar | senha do usuário `pedidos_outbox` (publicador do outbox) |
 | RABBITMQ_USER / RABBITMQ_PASSWORD | pedidos / trocar | broker |
 | JWT_SIGNING_KEY | valor de desenvolvimento no exemplo, trocar fora do ambiente local | assinatura do access token |
 | JWT_ISSUER / JWT_AUDIENCE | pedidos-api / pedidos-web | validação do token |
