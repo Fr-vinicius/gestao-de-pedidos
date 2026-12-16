@@ -46,4 +46,16 @@ internal static partial class LogDaMensageria
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Resposta ao broker não enviada. Sem confirmação, a mensagem volta para a fila.")]
     public static partial void RespostaAoBrokerFalhou(this ILogger logger, Exception erro);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Consumo dos avisos de status não iniciado. Nova tentativa em {Espera}.")]
+    public static partial void ConsumoDeStatusNaoIniciado(this ILogger logger, TimeSpan espera, Exception erro);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Consumo dos avisos de status iniciado na fila {Fila}.")]
+    public static partial void ConsumoDeStatusIniciado(this ILogger logger, string fila);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Aviso {MessageId} sem os dados de uma OrderStatusChanged ou sem a mesma conta no header e no corpo. Descartado.")]
+    public static partial void AvisoDeStatusDescartado(this ILogger logger, string? messageId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Confirmação de aviso de status não enviada ao broker.")]
+    public static partial void ConfirmacaoDeAvisoFalhou(this ILogger logger, Exception erro);
 }

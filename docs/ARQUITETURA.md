@@ -63,7 +63,7 @@ flowchart LR
 - O frontend é servido pelo Nginx, que também faz o proxy de `/api` para a API. Assim navegador, frontend e API ficam na mesma origem, o cookie de refresh é primário e não é preciso liberar CORS.
 - O publicador do outbox roda dentro da API como BackgroundService.
 - O worker é um processo separado (Worker Service do .NET).
-- O worker grava a mudança de status no outbox, na mesma transação da transição. O publicador do outbox envia para a exchange de eventos. A API assina essa fila e repassa para os navegadores daquela conta por SSE.
+- O worker grava a mudança de status no outbox, na mesma transação da transição. O publicador do outbox envia para a exchange de eventos. Cada instância da API tem uma fila própria ligada a esses eventos e repassa cada um, por SSE, só aos navegadores da conta dona do pedido (ver "Tempo real").
 
 ---
 
@@ -104,7 +104,7 @@ sequenceDiagram
 | Publicador cai depois de publicar e antes de marcar | A mensagem sai de novo. O consumidor reconhece pela tabela de mensagens processadas e pelo agregado. |
 | Worker cai durante a espera de 5 segundos | Sem ack, o RabbitMQ entrega de novo. O pedido está em Processando, a transição repetida é reconhecida e o worker segue para Finalizado. |
 | Erro inesperado no worker | Retry com espera crescente (5 s, 15 s e 45 s). Depois de 3 tentativas, a mensagem vai para a dead-letter queue, sem se perder. |
-| Conexão SSE cai | O frontend passa a consultar a cada 3 segundos e tenta reconectar. |
+| Conexão SSE cai ou o token vence | O frontend passa a consultar a cada 3 segundos, renova o token se precisar e tenta reconectar. |
 
 ---
 
@@ -365,9 +365,9 @@ Detalhe que importa: a mensagem só é registrada como processada **na mesma tra
 | pedidos.processamento.retry.5s, .15s e .45s | filas duráveis com TTL de 5, 15 e 45 s | cada uma devolve a mensagem para a fila principal depois do tempo (dead-letter pela exchange padrão, com a chave `pedidos.processamento`). A espera cresce a cada tentativa |
 | pedidos.dlx | exchange fanout, durável | dead-letter |
 | pedidos.processamento.dlq | fila durável | ligada a `pedidos.dlx`. Mensagens que passaram do limite de tentativas ou que não têm como ser processadas |
-| fila por instância da API | exclusiva e temporária | ligada a `pedido.status_alterado`, alimenta o SSE (fase de tempo real) |
+| fila por instância da API | exclusiva, apagada quando a conexão cai, com o nome dado pelo broker (`amq.gen-...`) | ligada a `pedido.status_alterado`, consumida pela própria instância (`ConsumidorDeStatus`) e repassada ao SSE. Sem dead-letter |
 
-A classe `Topologia` (`Pedidos.Infrastructure/Mensageria`) declara tudo isso ao abrir um canal, no publicador e no worker. Declarar de novo com os mesmos argumentos não muda nada, e a recuperação automática do cliente redeclara a topologia quando o broker volta. O TTL fica gravado na fila: mudar uma espera exige apagar a fila de retry antes.
+A classe `Topologia` (`Pedidos.Infrastructure/Mensageria`) declara tudo isso ao abrir um canal, no publicador, no worker e no consumidor de avisos da API. Declarar de novo com os mesmos argumentos não muda nada, e a recuperação automática do cliente redeclara a topologia quando o broker volta, inclusive a fila da instância, com um nome novo, ligada de novo e com o consumidor religado nela. O TTL fica gravado na fila: mudar uma espera exige apagar a fila de retry antes.
 
 ### Mensagem OrderCreated
 
@@ -408,7 +408,7 @@ Mesmas propriedades, `type = OrderStatusChanged`, routing key `pedido.status_alt
 - A cada segundo, lê até 50 linhas pendentes, as mais antigas primeiro, com `FOR UPDATE SKIP LOCKED`, numa transação que fica aberta até o fim do ciclo. Mais de uma instância não publica a mesma linha.
 - Publica cada linha com publisher confirm (`CreateChannelOptions` com confirmação e acompanhamento) e só marca `enviada_em` depois da confirmação do broker.
 - Em falha, soma `tentativas`, grava `ultimo_erro` (tipo e mensagem da exceção, até 500 caracteres, sem corpo nem credencial) e tenta de novo no próximo ciclo. Com o broker fora do ar, todas as linhas do lote ficam pendentes. A recuperação automática do cliente refaz a conexão quando o broker volta.
-- A `OrderCreated` é publicada com `mandatory`: se não chegar a nenhuma fila, o broker a devolve, e a linha continua pendente. A `OrderStatusChanged` não: é aviso, e sem a fila do tempo real não há quem a receba.
+- A `OrderCreated` é publicada com `mandatory`: se não chegar a nenhuma fila, o broker a devolve, e a linha continua pendente. A `OrderStatusChanged` não: é aviso, e sem nenhuma API de pé não há fila que a receba, o que não pode prender o outbox.
 - Os eventos de status gerados pelo worker também passam pelo outbox, pelo mesmo interceptor.
 
 ### Consumidor
@@ -430,7 +430,7 @@ Decidido por padrão na implementação da mensageria:
 | O retry conta 3 republicações: a mensagem é processada até 4 vezes antes da DLQ | 3 processamentos ao todo, sem usar a fila de 45 s |
 | `pedidos.dlx` é fanout, e a DLQ recebe tudo o que chega nela | exchange direct com chave por fila de origem |
 | As filas de retry e a DLQ são clássicas, só a principal é quorum | todas quorum |
-| `OrderStatusChanged` é publicada sem `mandatory` | `mandatory` em todas, com a fila do tempo real obrigatória |
+| `OrderStatusChanged` é publicada sem `mandatory` | `mandatory` em todas, com uma API de pé obrigatória para o outbox andar |
 | O publicador fala com o banco por Npgsql direto | um segundo `DbContext` só para o outbox |
 | A retomada de um pedido em Processando espera os 5 segundos inteiros de novo | descontar o tempo já passado desde o Processando |
 | Desligamento: o consumidor para de receber e as mensagens em andamento são interrompidas e voltam para a fila sem ack | esperar a espera de 5 segundos terminar |
@@ -463,11 +463,28 @@ Decisão do dono em 16/12/2026: a limpeza das chaves vencidas de todas as contas
 
 ## Tempo real
 
-- `GET /orders/stream` em SSE, autenticado pelo access token no header `Authorization`. O `EventSource` nativo do navegador não envia headers, então o frontend usa uma leitura de SSE via `fetch` com stream (por exemplo, a biblioteca @microsoft/fetch-event-source).
-- A API mantém as conexões abertas agrupadas por conta e só entrega eventos daquela conta.
-- Evento `status` com o mesmo corpo da mensagem StatusDoPedidoAlterado. Um comentário de keep-alive a cada 15 segundos.
-- O access token dura 15 minutos. Quando ele expira, o servidor encerra o stream, e o frontend renova o token e reconecta.
-- Fallback: se a conexão cair, o frontend consulta `GET /orders/summary` e a página atual da lista a cada 3 segundos, mostra o aviso "Atualização em tempo real pausada. Consultando a cada 3 segundos." e tenta reconectar com espera crescente. Ao reconectar, faz uma consulta completa para não perder eventos do intervalo.
+O contrato está em `docs/API.md` ("Tempo real"). Aqui fica como ele é cumprido.
+
+```mermaid
+flowchart LR
+  P[Publicador do outbox] -- OrderStatusChanged<br/>pedido.status_alterado --> X[(exchange pedidos)]
+  X --> F1[fila exclusiva<br/>da instância 1]
+  X --> F2[fila exclusiva<br/>da instância 2]
+  F1 --> C[ConsumidorDeStatus<br/>Infrastructure]
+  C -- IDistribuidorDeStatus --> D[DistribuidorDeStatus<br/>Api/TempoReal]
+  D -- só a conta do aviso --> S[StreamDeStatus<br/>GET /orders/stream]
+  S -- SSE --> N[Navegador]
+```
+
+- Consumo: `ConsumidorDeStatus` (`Pedidos.Infrastructure/Mensageria`), BackgroundService na API, registrado por `AddInfraestrutura`, sobre a mesma conexão do publicador. Declara a fila exclusiva da instância (`Topologia.DeclararFilaDaInstanciaAsync`), com ack manual, prefetch de 50 e uma entrega de cada vez, o que mantém a ordem dos avisos de um pedido.
+- Cada mensagem: confere o `type`, lê a conta do header `conta_id`, lê o corpo e confere que a conta do corpo é a mesma. Com tudo certo, entrega a `OrderStatusChanged` à porta `IDistribuidorDeStatus` (`Pedidos.Application/Pedidos/TempoReal`) e confirma. Sem isso, registra no log só o `message_id`, confirma e descarta: é aviso de tela, sem retry nem DLQ.
+- Distribuição: `DistribuidorDeStatus` (`Pedidos.Api/TempoReal`), singleton, guarda as conexões abertas por conta. Cada aviso entra na fila (`Channel` limitado a 100) de cada conexão da conta do aviso, sem esperar ninguém. Fila cheia encerra aquela conexão e a tira da lista. Conta sem conexão sai do dicionário.
+- Stream: `StreamDeStatus` registra a conexão com a conta do token, manda os headers na hora e escreve cada aviso como evento `status`, no formato JSON da API, com flush por evento. Sem evento por 15 segundos, escreve o comentário de keep-alive. Termina quando o cliente sai, quando a API para (`ApplicationStopping`), quando o token vence (`exp`) e quando o distribuidor encerra a conexão; em todos os casos tira a conexão do distribuidor. O keep-alive e o vencimento usam o `TimeProvider`.
+- O stream é escrito à mão porque o resultado nativo do .NET 10 (`TypedResults.ServerSentEvents`) não escreve comentário.
+- Limite de streams: política de concorrência do limitador de requisições, 5 por usuário, sem fila de espera. A vaga fica presa enquanto o stream dura.
+- Isolamento: o stream não lê o banco, então o query filter e o RLS não entram aqui. As duas pontas da conta são as mesmas de sempre: a conexão leva a conta do token, e o aviso leva a conta da mensagem, conferida no header e no corpo. Um teste com duas contas prova que o aviso de uma não chega à outra.
+- Broker fora do ar: o stream continua aberto, com keep-alive. Quando o broker volta, a recuperação automática do cliente declara uma fila nova para a instância, liga de novo e religa o consumidor; as mudanças de status que esperavam no outbox saem depois disso. Um aviso publicado antes de a fila nova ficar ligada se perde, e a tela vê o status certo na consulta seguinte.
+- O Nginx não segura os eventos: `proxy_buffering off` e `proxy_read_timeout 1h` no bloco de `/api/`, e o header `X-Accel-Buffering: no` na resposta.
 
 ---
 

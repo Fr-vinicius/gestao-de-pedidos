@@ -88,4 +88,24 @@ public sealed class Topologia(IOptions<OpcoesDoRabbitMq> opcoes)
             cancellationToken: cancellationToken);
         await canal.QueueBindAsync(FilaDeDeadLetter, ExchangeDeDeadLetter, string.Empty, cancellationToken: cancellationToken);
     }
+
+    /// <summary>
+    /// A fila dos avisos de status de uma instância da API, ligada a pedido.status_alterado. Cada instância
+    /// tem a sua e recebe todos os avisos, para entregar às telas que ela mesma segura. O nome é dado pelo
+    /// broker, e a fila some com a conexão: quando o broker volta, a recuperação automática do cliente
+    /// declara outra, liga de novo e religa o consumidor nela.
+    /// </summary>
+    public static async Task<string> DeclararFilaDaInstanciaAsync(IChannel canal, CancellationToken cancellationToken)
+    {
+        var fila = await canal.QueueDeclareAsync(
+            string.Empty,
+            durable: false,
+            exclusive: true,
+            autoDelete: true,
+            arguments: null,
+            cancellationToken: cancellationToken);
+        await canal.QueueBindAsync(fila.QueueName, ExchangeDePedidos, StatusAlterado, cancellationToken: cancellationToken);
+
+        return fila.QueueName;
+    }
 }

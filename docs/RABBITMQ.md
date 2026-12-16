@@ -1,7 +1,7 @@
 # RabbitMQ: referência de integração para Gestão de Pedidos
 
-Estrutura criada em 15/12/2026, a partir das decisões do projeto, e completada em 16/12/2026 com a
-fase `feat/mensageria-worker`, contra o broker `rabbitmq:4-management-alpine` (4.4.2) e o cliente
+Estrutura criada em 15/12/2026, a partir das decisões do projeto, e completada em 16/12/2026 com as
+fases `feat/mensageria-worker` e `feat/tempo-real`, contra o broker `rabbitmq:4-management-alpine` (4.4.2) e o cliente
 `RabbitMQ.Client` 7.3.1.
 
 - O que está marcado como **documentação** vem das páginas oficiais ou da documentação XML do pacote.
@@ -33,7 +33,8 @@ e <https://www.rabbitmq.com/docs/quorum-queues>.
 - Imagem do compose: `rabbitmq:4-management-alpine`. Painel em `http://localhost:15672`.
 - Usuário e senha por `RABBITMQ_USER` e `RABBITMQ_PASSWORD`. Na aplicação, `RabbitMQ__Host`,
   `RabbitMQ__Port`, `RabbitMQ__Usuario` e `RabbitMQ__Senha`.
-- Uma conexão por processo (`ConexaoDoRabbitMq`), aberta na primeira vez que alguém precisa dela.
+- Uma conexão por processo (`ConexaoDoRabbitMq`), aberta na primeira vez que alguém precisa dela. Na API,
+  o publicador do outbox e o consumidor dos avisos de status dividem a mesma.
 - Canal não é dividido entre threads que publicam; confirmações de um consumidor com concorrência
   precisam de exclusão mútua (**documentação**). O worker usa um canal para consumir e confirmar e
   outro, com confirmação, para republicar, cada um atrás de um `SemaphoreSlim`.
@@ -51,14 +52,19 @@ e <https://www.rabbitmq.com/docs/quorum-queues>.
 - Recuperação automática (`AutomaticRecoveryEnabled`, padrão ligado) e de topologia
   (`TopologyRecoveryEnabled`): refaz a conexão a cada 5 segundos, reabre os canais, redeclara
   exchanges e filas e religa os consumidores. Não vale para a primeira conexão, e canal fechado por
-  erro de canal não é refeito (**documentação**). Por isso o worker tenta a primeira conexão de novo
-  a cada 5 segundos, e o publicador recria o canal se a conexão está aberta e o canal não.
+  erro de canal não é refeito (**documentação**). Por isso o worker e o consumidor de avisos da API
+  tentam a primeira conexão de novo a cada 5 segundos, e o publicador recria o canal se a conexão está
+  aberta e o canal não.
+- Fila com nome dado pelo broker (declarada com nome vazio) é recuperada com um nome novo, e a
+  recuperação leva as ligações e os consumidores para o nome novo (**documentação**; **visto na prática
+  em 16/12/2026**, teste `Com_o_RabbitMQ_parado_e_iniciado_de_novo_o_consumo_volta_sozinho` e no compose).
 - Broker parado e iniciado de novo com o compose de pé: a API volta a publicar e o worker volta a
   consumir sozinhos, em até 10 segundos (**visto na prática em 16/12/2026**).
 
 ## 3. Operações deste projeto
 
-Topologia declarada pela própria aplicação (`Topologia`) ao abrir um canal, no publicador e no worker:
+Topologia declarada pela própria aplicação (`Topologia`) ao abrir um canal, no publicador, no worker e
+no consumidor de avisos da API:
 
 | peça | tipo | detalhe |
 |---|---|---|
@@ -67,18 +73,22 @@ Topologia declarada pela própria aplicação (`Topologia`) ao abrir um canal, n
 | `pedidos.processamento.retry.5s`, `.15s`, `.45s` | filas clássicas duráveis com TTL de 5, 15 e 45 s | dead-letter pela exchange padrão (`""`) com a chave `pedidos.processamento`: devolvem a mensagem para a fila principal |
 | `pedidos.dlx` | exchange fanout, durável | dead-letter |
 | `pedidos.processamento.dlq` | fila clássica durável | ligada a `pedidos.dlx` |
-| fila por instância da API | exclusiva e temporária | ligada a `pedido.status_alterado`, alimenta o SSE (fase de tempo real) |
+| fila por instância da API | exclusiva e auto-delete, nome dado pelo broker (`amq.gen-...`) | ligada a `pedido.status_alterado`, consumida pela própria instância e repassada ao SSE; some quando a conexão cai, sem dead-letter |
 
 - Publicação: mensagem persistente, com publisher confirm. A linha do outbox só é marcada como
   enviada depois da confirmação. A `OrderCreated` vai com `mandatory`; a `OrderStatusChanged`, não.
-- Consumo: ack manual, prefetch de 10 e concorrência de 10.
+- Consumo no worker: ack manual, prefetch de 10 e concorrência de 10.
+- Consumo na API (avisos de status): ack manual, prefetch de 50 e uma entrega de cada vez, para os
+  avisos de um pedido chegarem à tela na ordem. Aviso sem a conta certa ou ilegível é confirmado e
+  descartado com log: não há retry nem DLQ para aviso de tela.
 - O contrato das mensagens está em `docs/API.md` ("Mensagens na fila").
 
 ### Ver as filas, o retry e a DLQ no painel
 
 1. Abrir `http://localhost:15672` e entrar com `RABBITMQ_USER` e `RABBITMQ_PASSWORD` do `.env`.
 2. Aba **Queues and Streams**: `pedidos.processamento` (quorum) com 1 consumidor, as três filas de
-   retry e a DLQ. Em funcionamento normal, todas ficam vazias: o pedido passa pela principal em
+   retry, a DLQ e uma fila `amq.gen-...` por instância da API, exclusiva (`Exclusive`), com 1
+   consumidor e ligada a `pedido.status_alterado` (aba **Bindings** da fila). Em funcionamento normal, todas ficam vazias: o pedido passa pela principal em
    cerca de 5 segundos.
 3. Clicar numa fila mostra os argumentos (tipo, TTL, dead-letter). Em **Get messages**, com
    **Ack mode: Nack message requeue true**, dá para ler uma mensagem da DLQ sem tirá-la de lá: as
@@ -104,6 +114,10 @@ Mensagem na DLQ não é reprocessada sozinha. Para reprocessar, publicá-la de n
   TTLs encurtados; no compose, com o Postgres parado na espera, a mensagem passou por `retry.5s`, `retry.15s`
   e `retry.45s` e o pedido terminou em Finalizado depois que o banco voltou).
 - Erro de domínio e mensagem sem os dados de uma OrderCreated vão direto para a DLQ.
+- Broker parado com a API de pé: a fila da instância some com a conexão. Na volta, a recuperação
+  declara outra, liga e religa o consumidor; o stream SSE aberto continua o mesmo. Aviso publicado
+  antes de a fila nova ficar ligada não tem para onde ir e se perde, o que só afeta a tela até a
+  consulta seguinte.
 - `x-delivery-limit` e o retry por republicação convivem: a republicação é uma mensagem nova, com a
   contagem de entregas zerada, e o limite de 20 só pega a mensagem que volta para a fila sem ack
   muitas vezes seguidas (worker caindo em toda entrega). Nesse caso ela vai para a DLQ pelo
@@ -121,7 +135,8 @@ Mensagem na DLQ não é reprocessada sozinha. Para reprocessar, publicá-la de n
 | Três filas de retry (5 s, 15 s, 45 s) | TTL por fila evita o bloqueio de cabeça de fila que o TTL por mensagem causa |
 | Eventos de status também saem pelo outbox | a transição e o evento ficam na mesma transação |
 | Fila principal com dead-letter para `pedidos.dlx` | o limite de entregas da fila quorum não descarta a mensagem |
-| `OrderCreated` com `mandatory`, `OrderStatusChanged` sem | pedido criado precisa chegar ao worker; aviso de status sem ouvinte não é erro |
+| `OrderCreated` com `mandatory`, `OrderStatusChanged` sem | pedido criado precisa chegar ao worker; aviso de status sem nenhuma API de pé não é erro e não pode prender o outbox |
+| Uma fila exclusiva por instância da API, e não uma fila compartilhada | cada instância precisa de todos os avisos, porque só ela conhece as telas que segura |
 
 ## 6. O que validar na prática
 
@@ -130,4 +145,4 @@ Mensagem na DLQ não é reprocessada sozinha. Para reprocessar, publicá-la de n
 - [x] Reentrega depois de derrubar o worker durante a espera de 5 segundos.
 - [x] Caminho completo de retry até a DLQ, com os três tempos (encurtados no teste).
 - [x] Health check da API e do worker quando o broker cai e quando volta.
-- [ ] Fila exclusiva da API some quando a instância cai e é recriada na volta (fase de tempo real).
+- [x] Fila exclusiva da API some quando a conexão cai e é recriada na volta, com o consumidor religado.

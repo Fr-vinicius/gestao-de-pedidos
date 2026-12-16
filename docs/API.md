@@ -9,15 +9,15 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Seção | Revisada em | Implementação |
 |---|---|---|
 | Convenções | 15/12/2026 | JSON em snake_case, ProblemDetails com `trace_id`, validação com `errors` por campo, autenticação, paginação das listas e OpenAPI em `/openapi/v1.json` (sem a interface de leitura) |
-| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live`, `/health/ready` (Postgres e RabbitMQ), `/auth`, `/customers`, `/products` e `/orders`, menos `/orders/stream` |
+| Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live`, `/health/ready` (Postgres e RabbitMQ), `/auth`, `/customers`, `/products` e `/orders`, com `/orders/stream` |
 | Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | `POST /orders`, `GET /orders`, `GET /orders/{id}` e `GET /orders/summary`, com todas as regras; o detalhe está em "Decidido por padrão". A mensagem `OrderCreated` nasce no outbox e é publicada pelo publicador do outbox |
 | Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual`, rate limit e idempotência |
 | Login seguro | 15/12/2026 | as cinco rotas e todas as regras, e o seed das duas contas com clientes, produtos e pedidos |
 | Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
 | Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio, e a limpeza das chaves vencidas pelo worker, de hora em hora |
-| Tempo real | 15/12/2026 | não iniciada |
+| Tempo real | 15/12/2026; o detalhe está em "Decidido por padrão" | lado do servidor: `GET /orders/stream` com o evento `status`, keep-alive, fim pelo token vencido, limite de conexões e fila limitada por conexão. A leitura no navegador, o aviso e o polling entram com `feat/frontend-pedidos` |
 | Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
-| Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` ainda não tem quem a consuma: a fila do tempo real entra com a fase de tempo real |
+| Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` é consumida pela API, numa fila exclusiva de cada instância, e repassada por SSE |
 
 Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API, e o acrescenta de volta no `Location` das respostas). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
 
@@ -71,7 +71,7 @@ Decidido por padrão:
 | GET | /orders | lista os pedidos em array, com os filtros opcionais `pagina`, `tamanho`, `status`, `busca` e `ordem` (ex.: `data_criacao:desc`) | 200 |
 | GET | /orders/{id} | detalhe com o histórico | 200, 404 |
 | GET | /orders/summary | contagem por status para os cards | 200 |
-| GET | /orders/stream | SSE com as mudanças de status da conta | 200 (text/event-stream) |
+| GET | /orders/stream | SSE com as mudanças de status da conta | 200 (text/event-stream), 401, 429 |
 | GET | /customers | lista, com `busca` por nome e `nome` para o nome exato | 200, 400 |
 | POST | /customers | cria (Idempotency-Key) | 201, 400, 409, 422 |
 | GET | /customers/{id} | detalhe | 200, 404 |
@@ -387,8 +387,9 @@ Mensagens de validação: "Campo obrigatório.", "Use no máximo 120 caracteres.
 | login | 10 por minuto | IP | `LimitesDeRequisicao:LoginPorMinuto` |
 | cadastro | 3 por minuto | IP | `LimitesDeRequisicao:CadastroPorMinuto` |
 | geral | 120 por minuto | usuário; sem sessão, IP | `LimitesDeRequisicao:GeralPorMinuto` |
+| streams de tempo real | 5 abertos ao mesmo tempo | usuário | `LimitesDeRequisicao:ConexoesDeTempoRealPorUsuario` |
 
-O limite geral vale para todas as rotas, somado aos outros dois, menos `/health/*`. No compose, a API lê o IP do navegador no `X-Forwarded-For` que o Nginx envia.
+O limite geral vale para todas as rotas, somado aos outros, menos `/health/*`. O dos streams conta conexões abertas, e não requisições: a vaga volta quando um stream termina, e o 429 dele sai sem `Retry-After`. No compose, a API lê o IP do navegador no `X-Forwarded-For` que o Nginx envia.
 
 ### Concorrência
 
@@ -574,11 +575,63 @@ A criação de pedidos pede a mesma trava ao usar um cadastro. As chaves estão 
 
 ## Tempo real
 
-- `GET /orders/stream` em SSE, autenticado pelo access token no header `Authorization`. O `EventSource` nativo do navegador não envia headers, então o frontend usa uma leitura de SSE via `fetch` com stream (por exemplo, a biblioteca @microsoft/fetch-event-source).
-- A API mantém as conexões abertas agrupadas por conta e só entrega eventos daquela conta.
-- Evento `status` com o mesmo corpo da mensagem StatusDoPedidoAlterado. Um comentário de keep-alive a cada 15 segundos.
-- O access token dura 15 minutos. Quando ele expira, o servidor encerra o stream, e o frontend renova o token e reconecta.
-- Fallback: se a conexão cair, o frontend consulta `GET /orders/summary` e a página atual da lista a cada 3 segundos, mostra o aviso "Atualização em tempo real pausada. Consultando a cada 3 segundos." e tenta reconectar com espera crescente. Ao reconectar, faz uma consulta completa para não perder eventos do intervalo.
+### Rota
+
+`GET /orders/stream`, com o access token no header `Authorization`, como toda rota autenticada. O `EventSource` nativo do navegador não envia headers, então o frontend lê o SSE via `fetch` com stream (por exemplo, a biblioteca @microsoft/fetch-event-source).
+
+| resposta | quando |
+|---|---|
+| 200, `text/event-stream` | stream aberto. Headers: `Cache-Control: no-cache, no-store` e `X-Accel-Buffering: no` |
+| 401 | sem token, ou token inválido ou vencido, em ProblemDetails, como toda rota |
+| 429 | o usuário já tem 5 streams abertos ("Limites de requisição"), em ProblemDetails, sem `Retry-After` |
+
+### Formato
+
+Um evento `status` por mudança de status de um pedido da conta, com o JSON em uma linha `data`:
+
+```
+event: status
+data: {"event_type":"OrderStatusChanged","correlation_id":"0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90","versao":1,"pedido_id":"0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90","conta_id":"0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01","status_anterior":"Pendente","status_novo":"Processando","ocorrido_em":"2026-12-17T14:32:06.000Z","cliente_nome":"Maria Souza","produto_nome":"Curso de Excel"}
+
+```
+
+Os campos são os da mensagem StatusDoPedidoAlterado ("Mensagens na fila"), na mesma ordem. `ocorrido_em` sai no formato da API, em UTC com milissegundos, igual ao do histórico em `GET /orders/{id}`.
+
+Depois de 15 segundos sem evento, um comentário de keep-alive, que o leitor de SSE ignora:
+
+```
+: keep-alive
+
+```
+
+### Regras
+
+- A conta sai só do token. O stream recebe os avisos dos pedidos dessa conta e de nenhuma outra.
+- A conta de destino sai da mensagem, que a leva no header `conta_id` e no corpo. Aviso sem conta, com contas diferentes nos dois, ou ilegível é descartado com log e não chega a ninguém.
+- Cada instância da API tem a própria fila no RabbitMQ e recebe todos os avisos, e entrega cada um só aos streams que ela segura. Com várias instâncias, cada tela recebe o aviso pela instância em que está conectada.
+- Os avisos de um pedido chegam na ordem em que foram publicados: Processando antes de Finalizado.
+- O servidor encerra o stream quando o access token vence (claim `exp`), quando a API para e quando a fila da conexão enche. Token já vencido, aceito pela tolerância de 30 segundos, abre o stream e o encerra na hora.
+- Cada stream tem uma fila de até 100 avisos à espera de serem escritos. Cliente que não lê e deixa a fila encher tem o stream encerrado depois de receber o que já estava nela; os outros streams da conta continuam.
+- Stream encerrado, por qualquer lado e por qualquer motivo, sai da memória da API.
+- Aviso é aviso, não dado: sem stream aberto ele não é guardado, e o estado atual está sempre nas consultas.
+
+### O que o frontend faz (especificação para `feat/frontend-pedidos`)
+
+- Abre o stream depois do login, com o access token em memória.
+- Ao receber `status`, atualiza a linha do pedido e o resumo e mostra o toast. Ignora comentários e tipos de evento que não conhece.
+- Quando o stream termina ou cai (token vencido, rede, 429, API parando), renova o token se ele venceu e reconecta com espera crescente.
+- Fallback: enquanto não reconecta, consulta `GET /orders/summary` e a página atual da lista a cada 3 segundos e mostra o aviso "Atualização em tempo real pausada. Consultando a cada 3 segundos.". Ao reconectar, faz uma consulta completa para não perder eventos do intervalo.
+
+### Decidido por padrão
+
+| decisão | alternativa |
+|---|---|
+| O evento leva o corpo da mensagem lido e escrito de novo no formato da API, com a data em milissegundos | repassar os bytes da mensagem, com a data na precisão do relógio do worker |
+| Keep-alive depois de 15 segundos sem evento | comentário a cada 15 segundos fixos, haja evento ou não |
+| Até 5 streams abertos por usuário, contados pelo limitador de requisições, com 429 sem `Retry-After` | limite por conta; fila de espera pela vaga |
+| Fila de 100 avisos por stream; cheia, o servidor encerra aquele stream | descartar o aviso mais antigo e manter o stream |
+| Aviso ilegível ou sem a conta certa é confirmado e descartado, sem retry nem DLQ | DLQ também para os avisos |
+| Eventos sem `id` e sem retomada por `Last-Event-ID`: a tela refaz a consulta completa ao reconectar | guardar os últimos avisos para retomar do ponto |
 
 ---
 

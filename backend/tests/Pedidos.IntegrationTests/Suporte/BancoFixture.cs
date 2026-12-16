@@ -78,12 +78,20 @@ public sealed class BancoFixture : IAsyncLifetime
         await _rabbitMq.DisposeAsync();
     }
 
-    /// <summary>Um broker descartável, igual ao da coleção, para o teste que precisa derrubá-lo.</summary>
-    public static RabbitMqContainer CriarBroker() =>
-        new RabbitMqBuilder(ImagemDoBroker)
+    /// <summary>
+    /// Um broker descartável, igual ao da coleção, para o teste que precisa derrubá-lo. Com a porta fixa
+    /// no host, ele pode ser parado e iniciado de novo no mesmo endereço, como o broker do compose.
+    /// </summary>
+    public static RabbitMqContainer CriarBroker(int? portaNoHost = null)
+    {
+        var construtor = new RabbitMqBuilder(ImagemDoBroker)
             .WithUsername(UsuarioDoBroker)
-            .WithPassword(SenhaDoBroker)
-            .Build();
+            .WithPassword(SenhaDoBroker);
+
+        return portaNoHost is { } porta
+            ? construtor.WithPortBinding(porta, RabbitMqBuilder.RabbitMqPort).Build()
+            : construtor.Build();
+    }
 
     public static OpcoesDoRabbitMq BrokerDe(RabbitMqContainer broker) => new()
     {

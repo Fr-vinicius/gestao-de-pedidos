@@ -53,6 +53,15 @@ internal static class MensageriaServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Na API: o consumidor da fila da instância. O distribuidor dos avisos é registrado por quem segura as conexões.</summary>
+    public static IServiceCollection AddConsumidorDeStatus(this IServiceCollection services)
+    {
+        services.AddSingleton<ConsumidorDeStatus>();
+        services.AddHostedService(provedor => provedor.GetRequiredService<ConsumidorDeStatus>());
+
+        return services;
+    }
+
     public static IServiceCollection AddConsumidorDePedidos(this IServiceCollection services)
     {
         services.AddScoped<ContaDaMensagem>();
