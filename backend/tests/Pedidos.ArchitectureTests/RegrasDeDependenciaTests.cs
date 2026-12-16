@@ -56,6 +56,15 @@ public sealed class RegrasDeDependenciaTests
     public void Worker_nao_usa_o_contexto_do_banco_nem_o_entity_framework() =>
         NaoDependeDe(Worker, NomeDoContextoDoBanco, "Microsoft.EntityFrameworkCore");
 
+    // O broker fica atrás da infraestrutura: a API e o worker só registram a mensageria pela extensão dela.
+    [Fact]
+    public void Api_nao_usa_o_cliente_do_rabbitmq() =>
+        NaoDependeDe(Api, "RabbitMQ");
+
+    [Fact]
+    public void Worker_nao_usa_o_cliente_do_rabbitmq() =>
+        NaoDependeDe(Worker, "RabbitMQ");
+
     private static void NaoDependeDe(Assembly assembly, params string[] namespacesProibidos)
     {
         var resultado = Types.InAssembly(assembly)
