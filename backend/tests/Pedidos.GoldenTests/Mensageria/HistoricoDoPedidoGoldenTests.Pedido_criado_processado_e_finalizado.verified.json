@@ -1,0 +1,115 @@
+﻿{
+  "detalhe": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "cliente": "Maria Souza",
+      "produto": "Curso de Excel",
+      "cliente_id": "Guid_2",
+      "produto_id": "Guid_3",
+      "valor": 249.90,
+      "status": "Finalizado",
+      "data_criacao": "2026-12-17T14:32:05.000Z",
+      "historico": [
+        {
+          "status_anterior": null,
+          "status_novo": "Pendente",
+          "ocorrido_em": "2026-12-17T14:32:05.000Z"
+        },
+        {
+          "status_anterior": "Pendente",
+          "status_novo": "Processando",
+          "ocorrido_em": "2026-12-17T14:32:06.000Z"
+        },
+        {
+          "status_anterior": "Processando",
+          "status_novo": "Finalizado",
+          "ocorrido_em": "2026-12-17T14:32:11.000Z"
+        }
+      ]
+    }
+  },
+  "mensagens": [
+    {
+      "routing_key": "pedido.criado",
+      "message_id": "Guid_4",
+      "correlation_id": "Guid_1",
+      "type": "OrderCreated",
+      "content_type": "application/json",
+      "persistente": true,
+      "headers": {
+        "conta_id": "Guid_5",
+        "tentativas": 0,
+        "traceparent": "{traceparent}",
+        "versao": 1,
+        "x-dotnet-pub-seq-no": 1
+      },
+      "corpo": {
+        "valor": 249.90,
+        "versao": 1,
+        "conta_id": "Guid_5",
+        "pedido_id": "Guid_1",
+        "event_type": "OrderCreated",
+        "data_criacao": "2026-12-17T14:32:05Z",
+        "correlation_id": "Guid_1"
+      }
+    },
+    {
+      "routing_key": "pedido.status_alterado",
+      "message_id": "Guid_6",
+      "correlation_id": "Guid_1",
+      "type": "OrderStatusChanged",
+      "content_type": "application/json",
+      "persistente": true,
+      "headers": {
+        "conta_id": "Guid_5",
+        "tentativas": 0,
+        "traceparent": "{traceparent}",
+        "versao": 1,
+        "x-dotnet-pub-seq-no": 2
+      },
+      "corpo": {
+        "versao": 1,
+        "conta_id": "Guid_5",
+        "pedido_id": "Guid_1",
+        "event_type": "OrderStatusChanged",
+        "ocorrido_em": "2026-12-17T14:32:06Z",
+        "status_novo": "Processando",
+        "cliente_nome": "Maria Souza",
+        "produto_nome": "Curso de Excel",
+        "correlation_id": "Guid_1",
+        "status_anterior": "Pendente"
+      }
+    },
+    {
+      "routing_key": "pedido.status_alterado",
+      "message_id": "Guid_7",
+      "correlation_id": "Guid_1",
+      "type": "OrderStatusChanged",
+      "content_type": "application/json",
+      "persistente": true,
+      "headers": {
+        "conta_id": "Guid_5",
+        "tentativas": 0,
+        "traceparent": "{traceparent}",
+        "versao": 1,
+        "x-dotnet-pub-seq-no": 3
+      },
+      "corpo": {
+        "versao": 1,
+        "conta_id": "Guid_5",
+        "pedido_id": "Guid_1",
+        "event_type": "OrderStatusChanged",
+        "ocorrido_em": "2026-12-17T14:32:11Z",
+        "status_novo": "Finalizado",
+        "cliente_nome": "Maria Souza",
+        "produto_nome": "Curso de Excel",
+        "correlation_id": "Guid_1",
+        "status_anterior": "Processando"
+      }
+    }
+  ]
+}

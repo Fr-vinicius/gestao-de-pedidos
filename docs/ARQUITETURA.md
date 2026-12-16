@@ -392,7 +392,7 @@ Corpo:
   "pedido_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
   "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
   "valor": 249.90,
-  "data_criacao": "2026-12-17T14:32:05.000Z"
+  "data_criacao": "2026-12-17T14:32:05Z"
 }
 ```
 
@@ -654,7 +654,7 @@ O `.env` real está no `.gitignore`. O README explica como copiar o `.env.exampl
 | Aplicação | xUnit com repositórios falsos e TimeProvider falso | casos de uso, regra de cliente e produto da mesma conta, pedido em texto que encontra o cadastro, que cria o cadastro, que esbarra em nome com mais de um cadastro, e as duas formas no mesmo campo recusadas |
 | Integração (+1) | Testcontainers com Postgres e RabbitMQ reais | ver a lista abaixo |
 | Arquitetura | NetArchTest | direção das dependências e isolamento entre contextos |
-| Golden (+2) | Verify | respostas JSON da API, sequência do histórico, fluxo da IA com modelo falso |
+| Golden (+2) | Verify | respostas JSON da API, sequência do histórico com as mensagens publicadas, evento do stream, fluxo da IA com modelo falso (ver "Golden tests") |
 | Frontend: model e shared | Vitest, sem DOM | regras de status, schemas de validação com as mensagens, formatadores pt-BR, Dinheiro |
 | Frontend: api | Vitest com MSW | mappers de DTO para modelo e de volta, envio da Idempotency-Key, renovação do token com chamadas paralelas, ProblemDetails virando erro de campo |
 | Frontend: componentes | Vitest e Testing Library, com MSW simulando a API | componentes do `shared/ui` (estados, teclado, acessibilidade) e formulário de pedido (validação, seções completas, botão desativado, mesma Idempotency-Key no reenvio), fila de toasts (máximo 3, pausa no hover), selo de status, formatadores |
@@ -679,7 +679,7 @@ Testes de integração obrigatórios:
 
 A telemetria é conferida em memória, com `ActivityListener` e `MeterListener`, sem coletor de verdade: a publicação filha do traceparent do outbox e com o próprio span no header, o consumo no worker e na API filho do span do header, as três etapas do processamento filhas do consumo, o `trace_id` do erro igual ao span da requisição, o valor de cada métrica própria, e a API que cria pedido e para sem erro com o coletor fora do ar.
 
-Nos testes da mensageria nada espera o tempo de verdade. O worker roda com um `FakeTimeProvider`, que o teste adianta 5 segundos a cada consulta da condição, e as filas de retry do broker de teste esperam 100, 200 e 300 ms (`RabbitMQ:EsperasDeRetry`, que só os testes mudam). O worker de teste é montado pelo mesmo registro do `Program` (`WorkerDeTeste`), e o publicador de teste é a mesma classe da API, rodando um ciclo por chamada (`PublicadorDeTeste`). O teste que derruba o broker usa um contêiner só dele.
+Nos testes da mensageria nada espera o tempo de verdade. O worker roda com um `FakeTimeProvider`, que o teste adianta 5 segundos a cada consulta da condição, e as filas de retry do broker de teste esperam 100, 200 e 300 ms (`RabbitMQ:EsperasDeRetry`, que só os testes mudam). O worker de teste é montado pelo mesmo registro do `Program` (`WorkerDeTeste`), e o publicador de teste é a mesma classe da API, rodando um ciclo por chamada (`PublicadorDeTeste`). O teste que derruba o broker usa um contêiner só dele. O broker de teste é dado por pronto quando aceita uma conexão AMQP pela porta do host (`BrokerAceitaConexao`), e não pela linha "Server startup complete" do log: num reinício logo depois da subida, a espera padrão do Testcontainers acha a linha da subida anterior e libera o teste com o broker ainda no boot.
 
 Testes de arquitetura obrigatórios:
 
@@ -691,3 +691,26 @@ Testes de arquitetura obrigatórios:
 - No frontend, as regras de dependência entre pastas, entre funcionalidades e do `shared/` (eslint-plugin-boundaries).
 
 Comandos: `npm run verify` na raiz roda tudo. Só o backend: `dotnet test` dentro de `backend/`. Só o frontend: `npm test` dentro de `frontend/`. Ponta a ponta: `npm run e2e`, com o compose de pé.
+
+### Golden tests
+
+Ficam em `backend/tests/Pedidos.GoldenTests`, com o mesmo suporte da integração (os arquivos de `Pedidos.IntegrationTests/Suporte` entram no projeto como links, sem cópia) e os mesmos contêineres descartáveis. Cada teste grava um arquivo aprovado ao lado dele, `<Classe>.<Teste>.verified.json` (ou `.txt`, no stream):
+
+| arquivo | o que trava |
+|---|---|
+| `Api/IdentidadeGoldenTests` | cadastro, login e `/auth/me`, com o cookie e o `Cache-Control`; os erros de validação, e-mail repetido, o 401 genérico do login e o 401 sem token |
+| `Api/ClientesGoldenTests`, `Api/ProdutosGoldenTests` | POST com `Location`, a resposta repetida pela idempotência, lista com os headers de paginação, detalhe, PUT, o 409 da exclusão com pedido, o 204, e os erros de validação, idempotência e 404 |
+| `Api/PedidosGoldenTests` | POST em texto e por id, a repetição, o 422 de nome ambíguo com os candidatos, os 400 de validação, o 404 de cadastro, a lista com filtros, o detalhe com o histórico e o resumo |
+| `Api/RespostasDoFrameworkGoldenTests` | rota que não existe (404 com sessão, 401 sem), id que não é UUID e corpo que não é JSON |
+| `Mensageria/HistoricoDoPedidoGoldenTests` | um pedido levado pelo worker até Finalizado: o detalhe com as três linhas do histórico e as três mensagens publicadas (propriedades AMQP, headers e corpo) |
+| `TempoReal/EventoDeStatusGoldenTests` | `GET /orders/stream` como texto: os headers, um evento `status` e o keep-alive |
+
+O golden do fluxo de perguntas com o modelo falso entra com a fase `feat/ia-perguntas`.
+
+O que varia a cada execução não entra no arquivo:
+
+- As datas saem de relógios falsos parados em 17/12/2026 14:32:05 UTC (`RelogioDaApi`, `RelogioDoWorker`), e o teste anda o relógio quando precisa de dois instantes. Por isso as datas ficam no arquivo como a API escreve, e o formato do contrato fica à vista. Como o token é emitido nesse dia, só nos golden a validade do access token é conferida pelo mesmo relógio falso; emissor, audiência e assinatura continuam conferidos. O worker só anda os 5 segundos depois que a espera começou, e o histórico sai sempre com 14:32:05, 14:32:06 e 14:32:11.
+- Ids viram `Guid_1`, `Guid_2`..., inclusive dentro de um texto como o `Location`, e o mesmo id ganha o mesmo número no arquivo inteiro.
+- `trace_id` e o header `traceparent` viram `{traceparent}`; o access token, `{access_token}`; o valor do cookie, `refresh_token={refresh_token}`.
+
+Quando um golden falha, o Verify grava `<Classe>.<Teste>.received.json` ao lado do aprovado. Ler a diferença inteira. Se a mudança foi pedida, o `.received` substitui o `.verified` (renomear o arquivo), e a diferença entra no relatório como mudança de contrato, com o `docs/API.md` junto. Se não foi, o código está errado. O `.received` nunca é versionado (`.gitignore`), e o `.editorconfig` impede o editor de mexer no `.verified`.

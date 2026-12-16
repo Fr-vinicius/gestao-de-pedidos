@@ -1,0 +1,54 @@
+﻿{
+  "em_texto": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Location": "/orders/Guid_1"
+    },
+    "corpo": {
+      "id": "Guid_1",
+      "cliente": "Maria Souza",
+      "produto": "Curso de Excel",
+      "cliente_id": "Guid_2",
+      "produto_id": "Guid_3",
+      "valor": 249.90,
+      "status": "Pendente",
+      "data_criacao": "2026-12-17T14:32:05.000Z"
+    }
+  },
+  "por_id": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Location": "/orders/Guid_4"
+    },
+    "corpo": {
+      "id": "Guid_4",
+      "cliente": "Maria Souza",
+      "produto": "Curso de Excel",
+      "cliente_id": "Guid_2",
+      "produto_id": "Guid_3",
+      "valor": 199.90,
+      "status": "Pendente",
+      "data_criacao": "2026-12-17T14:32:06.000Z"
+    }
+  },
+  "repeticao_com_a_mesma_chave": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Idempotent-Replayed": "true",
+      "Location": "/orders/Guid_4"
+    },
+    "corpo": {
+      "id": "Guid_4",
+      "cliente": "Maria Souza",
+      "produto": "Curso de Excel",
+      "cliente_id": "Guid_2",
+      "produto_id": "Guid_3",
+      "valor": 199.90,
+      "status": "Pendente",
+      "data_criacao": "2026-12-17T14:32:06.000Z"
+    }
+  }
+}

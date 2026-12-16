@@ -134,10 +134,11 @@ Regras:
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.21",
+  "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
   "title": "Mais de um cliente com esse nome.",
   "status": 422,
   "detail": "Informar cliente_id.",
+  "codigo": "pedido.cliente_ambiguo",
   "campo": "cliente",
   "candidatos": [
     { "id": "0193f6a3-...", "nome": "Maria Souza", "email": "maria@exemplo.com", "criado_em": "2026-12-10T13:00:00.000Z" },
@@ -738,7 +739,7 @@ Corpo:
   "pedido_id": "0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90",
   "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
   "valor": 249.90,
-  "data_criacao": "2026-12-17T14:32:05.000Z"
+  "data_criacao": "2026-12-17T14:32:05Z"
 }
 ```
 
@@ -761,7 +762,7 @@ Decidido por padrão: o corpo leva também `event_type`, `correlation_id` e `ver
   "conta_id": "0193f6a0-1d2e-7f40-8a11-5b6c7d8e9f01",
   "status_anterior": "Pendente",
   "status_novo": "Processando",
-  "ocorrido_em": "2026-12-17T14:32:06.000Z",
+  "ocorrido_em": "2026-12-17T14:32:06Z",
   "cliente_nome": "Maria Souza",
   "produto_nome": "Curso de Excel"
 }

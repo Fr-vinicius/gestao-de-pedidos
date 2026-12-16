@@ -1,0 +1,10 @@
+﻿HTTP 200
+Content-Type: text/event-stream
+Cache-Control: no-cache, no-store
+X-Accel-Buffering: no
+
+event: status
+data: {"event_type":"OrderStatusChanged","correlation_id":"Guid_1","versao":1,"pedido_id":"Guid_1","conta_id":"Guid_2","status_anterior":"Pendente","status_novo":"Processando","ocorrido_em":"2026-12-17T14:32:06.123Z","cliente_nome":"Maria Souza","produto_nome":"Curso de Excel"}
+
+: keep-alive
+

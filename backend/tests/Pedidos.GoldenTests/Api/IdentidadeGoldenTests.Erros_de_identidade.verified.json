@@ -1,0 +1,82 @@
+﻿{
+  "cadastro_invalido": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+      "title": "Dados inválidos.",
+      "status": 400,
+      "errors": {
+        "nome_da_conta": [
+          "Use no máximo 120 caracteres."
+        ],
+        "nome": [
+          "Campo obrigatório."
+        ],
+        "email": [
+          "E-mail inválido. Use o formato nome@dominio.com."
+        ],
+        "senha": [
+          "Senha deve ter de 8 a 128 caracteres."
+        ]
+      },
+      "trace_id": "{traceparent}"
+    }
+  },
+  "email_ja_cadastrado": {
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+      "title": "E-mail já cadastrado. Entrar com este e-mail ou usar outro.",
+      "status": 409,
+      "codigo": "usuario.email_ja_cadastrado",
+      "trace_id": "{traceparent}"
+    }
+  },
+  "login_com_senha_errada": {
+    "status": 401,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+      "title": "E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos.",
+      "status": 401,
+      "codigo": "usuario.credenciais_invalidas",
+      "trace_id": "{traceparent}"
+    }
+  },
+  "login_com_email_sem_cadastro": {
+    "status": 401,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+      "title": "E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos.",
+      "status": 401,
+      "codigo": "usuario.credenciais_invalidas",
+      "trace_id": "{traceparent}"
+    }
+  },
+  "me_sem_token": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "corpo": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+      "title": "Sessão ausente ou expirada. Entrar novamente para continuar.",
+      "status": 401,
+      "trace_id": "{traceparent}"
+    }
+  }
+}
