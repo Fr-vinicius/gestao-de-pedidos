@@ -74,12 +74,4 @@ public sealed class TiposDeErroTests
         ErroDeDominio.NaoAutorizado("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.NaoAutorizado);
         ErroDeDominio.Indisponivel("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.Indisponivel);
     }
-
-    [Fact]
-    public void Erro_sem_detalhe_nem_dados_sai_so_com_tipo_codigo_e_mensagem()
-    {
-        ErrosDePedido.NaoEncontrado.Mensagem.ShouldBe("Pedido não encontrado.");
-        ErrosDePedido.NaoEncontrado.Detalhe.ShouldBeNull();
-        ErrosDePedido.NaoEncontrado.Dados.ShouldBeEmpty();
-    }
 }

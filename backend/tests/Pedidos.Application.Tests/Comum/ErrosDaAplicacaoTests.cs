@@ -27,8 +27,6 @@ public sealed class ErrosDaAplicacaoTests
         { ErrosDeCriarPedido.ClienteEmDuasFormas, TipoDeErro.Validacao, "pedido.cliente_em_duas_formas" },
         { ErrosDeCriarPedido.ProdutoNaoInformado, TipoDeErro.Validacao, "pedido.produto_nao_informado" },
         { ErrosDeCriarPedido.ProdutoEmDuasFormas, TipoDeErro.Validacao, "pedido.produto_em_duas_formas" },
-        { ErrosDeCriarPedido.ClienteAmbiguo([]), TipoDeErro.RegraDeNegocio, "pedido.cliente_ambiguo" },
-        { ErrosDeCriarPedido.ProdutoAmbiguo([]), TipoDeErro.RegraDeNegocio, "pedido.produto_ambiguo" },
         { ErrosDeFiltroDePedidos.StatusInvalido, TipoDeErro.Validacao, "pedido.status_invalido" },
         { ErrosDeFiltroDePedidos.OrdemInvalida, TipoDeErro.Validacao, "pedido.ordem_invalida" },
         { ErrosDePerguntas.PerguntaObrigatoria, TipoDeErro.Validacao, "pergunta.obrigatoria" },

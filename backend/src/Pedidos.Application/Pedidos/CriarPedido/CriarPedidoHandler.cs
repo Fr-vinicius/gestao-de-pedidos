@@ -10,8 +10,9 @@ namespace Pedidos.Application.Pedidos.CriarPedido;
 
 /// <summary>
 /// Cria o pedido Pendente. É aqui que fica a regra que cruza os agregados: o pedido aponta para um
-/// cliente e um produto da própria conta, achados pelo id ou pelo nome, e guarda o nome dos dois e o
-/// preço do produto como estavam na hora da venda. A mensagem OrderCreated nasce na mesma gravação.
+/// cliente e um produto da própria conta, escolhidos pelo id ou cadastrados pelo nome, e guarda o nome
+/// dos dois e o preço do produto como estavam na hora da venda. A mensagem OrderCreated nasce na mesma
+/// gravação.
 /// </summary>
 public sealed class CriarPedidoHandler(
     IContaAtual contaAtual,
@@ -74,8 +75,8 @@ public sealed class CriarPedidoHandler(
             agora);
 
         pedidos.Adicionar(pedido);
+        unidadeDeTrabalho.DepoisDeConfirmar(metricas.PedidoCriado);
         await unidadeDeTrabalho.SalvarAsync(cancellationToken);
-        metricas.PedidoCriado();
 
         return Resultado.Ok(PedidoRegistrado.De(pedido));
     }
@@ -98,23 +99,8 @@ public sealed class CriarPedidoHandler(
             return ErrosDeCriarPedido.ClienteNaoInformado;
         }
 
-        // A busca e o cadastro rodam sob a trava do nome: dois pedidos simultâneos com o mesmo nome
-        // novo entram em fila, e o segundo já encontra o cadastro que o primeiro criou.
-        await clientes.TravarNomeAsync(conta, nome, cancellationToken);
-        var comONome = await clientes.ListarPorNomeAsync(nome, cancellationToken);
-
-        if (comONome.Count > 1)
-        {
-            return ErrosDeCriarPedido.ClienteAmbiguo([.. comONome.Select(ClienteCandidato.De)]);
-        }
-
-        // Entre a busca e a trava do cadastro ele pode ter sido excluído. Aí o nome está livre, e o
-        // pedido cadastra como se não houvesse nenhum.
-        if (comONome is [var unico] && await UsarClienteAsync(unico.Id, cancellationToken) is { } existente)
-        {
-            return Resultado.Ok(new CadastroEscolhido<Cliente>(existente, Novo: false));
-        }
-
+        // Quem informa o nome em vez de escolher um cadastro está cadastrando um cliente novo, mesmo que a
+        // conta já tenha outro com o mesmo nome: nome não identifica cadastro, só o id identifica.
         var novo = Cliente.Cadastrar(new ClienteId(ids.Novo()), conta, nome, email: null, agora);
 
         return Resultado.Ok(new CadastroEscolhido<Cliente>(novo, Novo: true));
@@ -138,20 +124,7 @@ public sealed class CriarPedidoHandler(
             return ErrosDeCriarPedido.ProdutoNaoInformado;
         }
 
-        await produtos.TravarNomeAsync(conta, nome, cancellationToken);
-        var comONome = await produtos.ListarPorNomeAsync(nome, cancellationToken);
-
-        if (comONome.Count > 1)
-        {
-            return ErrosDeCriarPedido.ProdutoAmbiguo([.. comONome.Select(ProdutoCandidato.De)]);
-        }
-
-        if (comONome is [var unico] && await UsarProdutoAsync(unico.Id, cancellationToken) is { } existente)
-        {
-            return Resultado.Ok(new CadastroEscolhido<Produto>(existente, Novo: false));
-        }
-
-        // Produto cadastrado pelo pedido nasce com o preço igual ao valor do pedido.
+        // Como o cliente: o nome sem id é um produto novo. Ele nasce com o preço igual ao valor do pedido.
         var novo = Produto.Cadastrar(new ProdutoId(ids.Novo()), conta, nome, dados.Valor, agora);
 
         return Resultado.Ok(new CadastroEscolhido<Produto>(novo, Novo: true));

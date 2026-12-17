@@ -69,10 +69,10 @@ public sealed class IsolamentoDePedidosTests(BancoFixture banco, ApiFactory fabr
             .ShouldBe(0);
     }
 
-    // O mesmo nome nas duas contas: o pedido em texto da conta A não usa o cadastro da conta B, e o
-    // 422 de nome ambíguo não mostra candidato de fora.
+    // O mesmo nome nas duas contas: o pedido em texto da conta A cadastra na própria conta, e a conta B
+    // não ganha nem perde cadastro.
     [Fact]
-    public async Task Pedido_em_texto_so_procura_o_nome_entre_os_cadastros_da_propria_conta()
+    public async Task Pedido_em_texto_com_o_nome_de_um_cadastro_de_outra_conta_cadastra_na_propria_conta()
     {
         using var cliente = fabrica.CreateClient();
         var contaA = await cliente.AbrirSessaoAsync();
@@ -85,12 +85,11 @@ public sealed class IsolamentoDePedidosTests(BancoFixture banco, ApiFactory fabr
         pedido.ClienteId().ShouldNotBe(clienteDaB.Id());
         pedido.ProdutoId().ShouldNotBe(produtoDaB.Id());
 
-        await cliente.CadastrarClienteAsync(contaB, "Maria Souza");
-        using var semAmbiguidade = await cliente.CriarAsync(
-            ApiDePedidosExtensions.Pedidos,
-            contaA.AccessToken,
-            new { cliente = "Maria Souza", produto = "Curso de Excel", valor = 10m },
-            ApiDeCadastrosExtensions.NovaChave());
-        (await semAmbiguidade.LerJsonAsync()).ClienteId().ShouldBe(pedido.ClienteId());
+        using var clientesDaA = await cliente.ObterAsync(ApiDeCadastrosExtensions.Clientes, contaA.AccessToken);
+        using var clientesDaB = await cliente.ObterAsync(ApiDeCadastrosExtensions.Clientes, contaB.AccessToken);
+        using var produtosDaB = await cliente.ObterAsync(ApiDeCadastrosExtensions.Produtos, contaB.AccessToken);
+        (await clientesDaA.LerJsonAsync()).Ids().ShouldBe([pedido.ClienteId()]);
+        (await clientesDaB.LerJsonAsync()).Ids().ShouldBe([clienteDaB.Id()]);
+        (await produtosDaB.LerJsonAsync()).Ids().ShouldBe([produtoDaB.Id()]);
     }
 }

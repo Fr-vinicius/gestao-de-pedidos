@@ -17,14 +17,11 @@ public static class ConversorDeErros
     public static IResult ParaResposta(this Resultado resultado, Func<IResult> sucesso) =>
         resultado.Falhou ? resultado.Erro.ParaProblema() : sucesso();
 
-    // O que o erro traz para quem vai corrigir a requisição (o campo, os candidatos) sai ao lado do
-    // código, com os nomes que o próprio erro deu.
     public static ProblemHttpResult ParaProblema(this ErroDeDominio erro) =>
         TypedResults.Problem(
             title: erro.Mensagem,
-            detail: erro.Detalhe,
             statusCode: StatusDe(erro.Tipo),
-            extensions: erro.Dados.Prepend(new(ExtensaoDoCodigo, erro.Codigo)));
+            extensions: [new(ExtensaoDoCodigo, erro.Codigo)]);
 
     public static int StatusDe(TipoDeErro tipo) => tipo switch
     {

@@ -7,7 +7,7 @@ public static class TextoDeNome
 
     /// <summary>
     /// O nome como é guardado: sem espaços nas pontas e com um espaço só entre as palavras. "  Maria
-    /// Souza " vira "Maria Souza", e o que se guarda segue a mesma regra do que se compara.
+    /// Souza " vira "Maria Souza".
     /// </summary>
     public static Resultado<string> Validar(string? valor)
     {
@@ -22,12 +22,6 @@ public static class TextoDeNome
             ? ErrosDeNome.MuitoLongo
             : Resultado.Ok(texto);
     }
-
-    /// <summary>
-    /// O nome como é comparado quando o pedido chega em texto: como é guardado, e sem diferenciar
-    /// maiúsculas. "  maria   SOUZA " e "Maria Souza" são o mesmo nome.
-    /// </summary>
-    public static string ParaComparar(string nome) => Normalizar(nome).ToLowerInvariant();
 
     private static string Normalizar(string texto) =>
         string.Join(' ', texto.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
