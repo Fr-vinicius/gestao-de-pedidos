@@ -9,8 +9,19 @@ public sealed class ListarClientesHandlerTests
 {
     private readonly AmbienteDeClientes _ambiente = new();
 
-    private static ListarClientesFiltro Filtro(string? busca = null, string? nome = null, int? pagina = null, int? tamanho = null) =>
-        new(busca, nome, pagina, tamanho);
+    private static ListarClientesFiltro Filtro(
+        string? busca = null,
+        string? nome = null,
+        string? ordem = null,
+        int? pagina = null,
+        int? tamanho = null) =>
+        new(busca, nome, ordem, pagina, tamanho);
+
+    private async Task<string> ClienteAsync(string nome, string? email = null)
+    {
+        _ambiente.Relogio.Advance(TimeSpan.FromMinutes(1));
+        return (await _ambiente.ComClienteAsync(nome, email)).Nome.Valor;
+    }
 
     [Fact]
     public async Task Sem_filtro_devolve_a_primeira_pagina_de_100_com_os_clientes_da_conta()
@@ -44,6 +55,73 @@ public sealed class ListarClientesHandlerTests
         porTrecho.Valor.Paginacao.Pagina.ShouldBe(2);
         porTrecho.Valor.Paginacao.Tamanho.ShouldBe(2);
         porNome.Valor.Itens.Select(cliente => cliente.Nome.Valor).ShouldBe(["Davi Lima"]);
+    }
+
+    public static TheoryData<string, string[]> Ordens => new()
+    {
+        { "nome:asc", ["ana", "Bia", "Caio"] },
+        { "nome:desc", ["Caio", "Bia", "ana"] },
+        { "email:asc", ["Caio", "Bia", "ana"] },
+        { "email:desc", ["Bia", "Caio", "ana"] },
+        { "criado_em:asc", ["Bia", "ana", "Caio"] },
+        { "criado_em:desc", ["Caio", "ana", "Bia"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(Ordens))]
+    public async Task Cada_campo_da_lista_fechada_ordena_nas_duas_direcoes_com_o_sem_email_no_fim(string ordem, string[] nomes)
+    {
+        await ClienteAsync("Bia", "c@exemplo.com");
+        await ClienteAsync("ana");
+        await ClienteAsync("Caio", "a@exemplo.com");
+
+        var resultado = await _ambiente.Listar.ExecutarAsync(Filtro(ordem: ordem), CancellationToken.None);
+
+        resultado.Valor.Itens.Select(cliente => cliente.Nome.Valor).ShouldBe(nomes);
+    }
+
+    [Fact]
+    public async Task Em_empate_o_id_desempata_na_mesma_direcao()
+    {
+        var primeira = await _ambiente.ComClienteAsync("Ana");
+        var segunda = await _ambiente.ComClienteAsync("ANA");
+
+        var crescente = await _ambiente.Listar.ExecutarAsync(Filtro(ordem: "nome:asc"), CancellationToken.None);
+        var decrescente = await _ambiente.Listar.ExecutarAsync(Filtro(ordem: "nome:desc"), CancellationToken.None);
+
+        crescente.Valor.Itens.Select(cliente => cliente.Id).ShouldBe([primeira.Id, segunda.Id]);
+        decrescente.Valor.Itens.Select(cliente => cliente.Id).ShouldBe([segunda.Id, primeira.Id]);
+    }
+
+    [Theory]
+    [InlineData("nome")]
+    [InlineData("nome:")]
+    [InlineData("nome:DESC")]
+    [InlineData("id:asc")]
+    [InlineData("criadoEm:asc")]
+    [InlineData("preco:asc")]
+    [InlineData("nome:asc:desc")]
+    [InlineData(":asc")]
+    public async Task Ordem_fora_do_formato_ou_da_lista_de_campos_e_recusada(string ordem)
+    {
+        var resultado = await _ambiente.Listar.ExecutarAsync(Filtro(ordem: ordem), CancellationToken.None);
+
+        resultado.Erro.ShouldBe(ErrosDeFiltroDeClientes.OrdemInvalida);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task Sem_ordem_a_lista_sai_por_nome_de_a_a_z(string? ordem)
+    {
+        await ClienteAsync("Caio");
+        await ClienteAsync("ana");
+        await ClienteAsync("Bia");
+
+        var resultado = await _ambiente.Listar.ExecutarAsync(Filtro(ordem: ordem), CancellationToken.None);
+
+        resultado.Valor.Itens.Select(cliente => cliente.Nome.Valor).ShouldBe(["ana", "Bia", "Caio"]);
     }
 
     [Theory]

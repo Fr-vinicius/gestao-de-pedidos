@@ -28,6 +28,7 @@ public sealed class ProdutosGoldenTests(ApiFactory fabrica) : IClassFixture<ApiF
         await cliente.CriarPedidoAsync(sessao, new { cliente = "Maria Souza", produto_id = excel, valor = 249.90m });
 
         using var lista = await cliente.ObterAsync(Produtos, sessao.AccessToken);
+        using var ordenada = await cliente.ObterAsync($"{Produtos}?ordem=preco:asc", sessao.AccessToken);
         using var detalhe = await cliente.ObterAsync($"{Produtos}/{excel}", sessao.AccessToken);
         relogio.Advance(UmSegundo);
         using var alteracao = await cliente.AlterarAsync($"{Produtos}/{excel}", sessao.AccessToken, new { nome = "Curso de Excel avançado", preco = 300m });
@@ -39,6 +40,7 @@ public sealed class ProdutosGoldenTests(ApiFactory fabrica) : IClassFixture<ApiF
             cadastro = await cadastro.GravarAsync(),
             repeticao_com_a_mesma_chave = await repeticao.GravarAsync(),
             lista = await lista.GravarAsync(),
+            lista_por_menor_preco = await ordenada.GravarAsync(),
             detalhe = await detalhe.GravarAsync(),
             alteracao = await alteracao.GravarAsync(),
             exclusao_de_produto_com_pedido = await exclusaoComPedido.GravarAsync(),
@@ -55,12 +57,14 @@ public sealed class ProdutosGoldenTests(ApiFactory fabrica) : IClassFixture<ApiF
 
         using var invalido = await cliente.CriarAsync(Produtos, sessao.AccessToken, new { nome = new string('x', 121), preco = 10.555m }, NovaChave());
         using var semPreco = await cliente.CriarAsync(Produtos, sessao.AccessToken, new { nome = "Curso de Excel" }, NovaChave());
+        using var ordemInvalida = await cliente.ObterAsync($"{Produtos}?ordem=valor:asc", sessao.AccessToken);
         using var naoEncontrado = await cliente.AlterarAsync($"{Produtos}/{Guid.CreateVersion7()}", sessao.AccessToken, new { nome = "Curso", preco = 1m });
 
         await Verify(new
         {
             cadastro_invalido = await invalido.GravarAsync(),
             cadastro_sem_preco = await semPreco.GravarAsync(),
+            lista_com_ordem_invalida = await ordemInvalida.GravarAsync(),
             alteracao_de_produto_que_nao_existe = await naoEncontrado.GravarAsync(),
         });
     }

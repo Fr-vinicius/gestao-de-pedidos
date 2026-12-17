@@ -66,6 +66,29 @@
       }
     ]
   },
+  "lista_por_cadastro_mais_recente": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Pagina": "1",
+      "X-Tamanho": "100",
+      "X-Total-Count": "2"
+    },
+    "corpo": [
+      {
+        "id": "Guid_2",
+        "nome": "João Lima",
+        "email": null,
+        "criado_em": "2026-12-17T14:32:06.000Z"
+      },
+      {
+        "id": "Guid_1",
+        "nome": "Maria Souza",
+        "email": "maria@exemplo.com",
+        "criado_em": "2026-12-17T14:32:05.000Z"
+      }
+    ]
+  },
   "detalhe": {
     "status": 200,
     "headers": {
