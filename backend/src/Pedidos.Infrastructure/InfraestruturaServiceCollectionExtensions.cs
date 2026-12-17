@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pedidos.Application.Identidade;
 using Pedidos.Application.Pedidos;
 using Pedidos.Application.Pedidos.ProcessarPedido;
+using Pedidos.Infrastructure.IA;
 using Pedidos.Infrastructure.Identidade;
 using Pedidos.Infrastructure.Mensageria;
 using Pedidos.Infrastructure.Persistencia;
@@ -20,15 +21,16 @@ public static class InfraestruturaServiceCollectionExtensions
 
     /// <summary>
     /// Tudo o que a API precisa abaixo dela, num registro só: os casos de uso e as implementações das
-    /// portas (persistência, repositórios, hash e tokens), a conexão com o broker, o publicador do
-    /// outbox e o consumidor dos avisos de status. Quem chama registra a conta e o usuário da sessão, e
-    /// o distribuidor que leva os avisos às conexões abertas.
+    /// portas (persistência, repositórios, hash e tokens, provedor de IA), a conexão com o broker, o
+    /// publicador do outbox e o consumidor dos avisos de status. Quem chama registra a conta e o usuário
+    /// da sessão, e o distribuidor que leva os avisos às conexões abertas.
     /// </summary>
     public static IServiceCollection AddInfraestrutura(this IServiceCollection services, IConfiguration configuracao) =>
         services
             .AddPersistencia(ConexaoObrigatoria(configuracao, ConexaoDaAplicacao))
             .AddIdentidade()
             .AddCasosDeUso()
+            .AddPerguntas()
             .AddEsperaDoProcessamento(configuracao)
             .AddMensageria()
             .AddPublicadorDoOutbox(ConexaoObrigatoria(configuracao, ConexaoDoPublicador))

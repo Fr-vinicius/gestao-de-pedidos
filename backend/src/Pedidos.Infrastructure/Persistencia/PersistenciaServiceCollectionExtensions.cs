@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Pedidos.Application.Analises;
 using Pedidos.Application.Catalogo;
 using Pedidos.Application.Clientes;
 using Pedidos.Application.Comum;
@@ -57,6 +58,8 @@ public static class PersistenciaServiceCollectionExtensions
 
         services.AddScoped<IPedidoRepository, PedidoRepository>();
         services.AddScoped<IConsultaDePedidos, ConsultaDePedidos>();
+
+        services.AddScoped<IConsultaDeAnalises, ConsultaDeAnalises>();
 
         // A prontidão de quem usa este banco. Banco que não responde no prazo conta como fora do ar,
         // para a consulta de saúde não ficar presa junto com ele.
