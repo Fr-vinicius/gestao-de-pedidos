@@ -18,6 +18,7 @@ public sealed class TratamentoDeErrosTests(ApiFactory fabrica) : IClassFixture<A
     [InlineData(TipoDeErro.NaoEncontrado, 404)]
     [InlineData(TipoDeErro.Conflito, 409)]
     [InlineData(TipoDeErro.RegraDeNegocio, 422)]
+    [InlineData(TipoDeErro.Indisponivel, 503)]
     public void Tipo_do_erro_decide_o_status(TipoDeErro tipo, int statusEsperado)
     {
         var problema = new ErroDeDominio(tipo, "teste.motivo", "Mensagem de teste.").ParaProblema();
@@ -32,7 +33,7 @@ public sealed class TratamentoDeErrosTests(ApiFactory fabrica) : IClassFixture<A
     {
         foreach (var tipo in Enum.GetValues<TipoDeErro>())
         {
-            ConversorDeErros.StatusDe(tipo).ShouldBeInRange(400, 499);
+            ConversorDeErros.StatusDe(tipo).ShouldBeInRange(400, 599);
         }
     }
 
@@ -118,6 +119,7 @@ public sealed class TratamentoDeErrosTests(ApiFactory fabrica) : IClassFixture<A
                 "/auth/register", "/auth/login", "/auth/refresh", "/auth/logout", "/auth/me",
                 "/customers", "/customers/{id}", "/products", "/products/{id}",
                 "/orders", "/orders/{id}", "/orders/summary", "/orders/stream",
+                "/analytics/ask",
             ],
             ignoreOrder: true);
 
