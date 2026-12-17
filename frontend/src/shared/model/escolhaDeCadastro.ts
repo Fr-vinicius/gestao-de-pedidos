@@ -4,7 +4,7 @@ import { nome } from './validacoes';
 
 /**
  * O que um seletor de cadastro com busca guarda: um cadastro escolhido na lista (vai o id) ou o texto
- * digitado (vai o nome, e a API usa o cadastro com esse nome ou cadastra um novo). Nunca os dois.
+ * digitado (vai o nome, e a API cadastra um novo, mesmo com outro de nome igual). Nunca os dois.
  */
 export type EscolhaDeCadastro =
   { tipo: 'existente'; id: string; nome: string } | { tipo: 'texto'; nome: string };

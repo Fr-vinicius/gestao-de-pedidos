@@ -34,15 +34,9 @@ export function TextField({
 
   return (
     <div className={[estilos.campo, className ?? ''].filter(Boolean).join(' ')}>
-      {/* O asterisco fica fora do <label>: o nome do campo é só o rótulo, e o obrigatório vai no aria-required. */}
-      <div className={estilos.rotulo}>
-        <label htmlFor={idDoCampo}>{rotulo}</label>
-        {obrigatorio && (
-          <span className={estilos.obrigatorio} aria-hidden="true">
-            {' *'}
-          </span>
-        )}
-      </div>
+      <label htmlFor={idDoCampo} className={estilos.rotulo}>
+        {rotulo}
+      </label>
       <div className={estilos.caixa}>
         <input
           {...props}

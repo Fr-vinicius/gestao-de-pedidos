@@ -159,7 +159,6 @@ describe('falhaAoCriar', () => {
         cliente: 'Cliente informado de duas formas. Enviar só cliente ou só cliente_id.',
         produto: 'Campo obrigatório.',
       },
-      ambiguidade: null,
       geral: null,
     });
   });
@@ -174,34 +173,6 @@ describe('falhaAoCriar', () => {
     expect(falhaAoCriar(erro).erros).toEqual({ cliente: 'Cliente não encontrado.' });
   });
 
-  it('nome ambíguo traz os candidatos no formato da tela e o erro do campo', () => {
-    const erro = new ErroDaApi({
-      status: 422,
-      titulo: 'Mais de um produto com esse nome.',
-      codigo: 'pedido.produto_ambiguo',
-      corpo: {
-        title: 'Mais de um produto com esse nome.',
-        campo: 'produto',
-        candidatos: [
-          { id: 'p1', nome: 'Curso', preco: 10, criado_em: '2026-12-10T13:00:00.000Z' },
-          { id: 'p2', nome: 'Curso', preco: 20, criado_em: '2026-12-11T13:00:00.000Z' },
-        ],
-      },
-    });
-
-    expect(falhaAoCriar(erro)).toEqual({
-      erros: { produto: 'Mais de um produto com esse nome. Selecionar o produto na lista.' },
-      ambiguidade: {
-        campo: 'produto',
-        candidatos: [
-          { id: 'p1', nome: 'Curso', preco: 10, criadoEm: new Date('2026-12-10T13:00:00.000Z') },
-          { id: 'p2', nome: 'Curso', preco: 20, criadoEm: new Date('2026-12-11T13:00:00.000Z') },
-        ],
-      },
-      geral: null,
-    });
-  });
-
   it('o resto é erro geral, com o texto da API', () => {
     const chave = new ErroDaApi({
       status: 422,
@@ -211,7 +182,6 @@ describe('falhaAoCriar', () => {
 
     expect(falhaAoCriar(chave)).toEqual({
       erros: {},
-      ambiguidade: null,
       geral: 'Idempotency-Key já usada em outra requisição. Gerar uma chave nova.',
     });
     expect(falhaAoCriar(new Error('x')).geral).toBe(

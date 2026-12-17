@@ -146,7 +146,6 @@ async function erroDaResposta(resposta: Response): Promise<ErroDaApi> {
     erros: dados?.errors ?? {},
     traceId: dados?.trace_id,
     esperarSegundos: segundosDeEspera(resposta.headers.get('Retry-After')),
-    corpo,
   });
 }
 

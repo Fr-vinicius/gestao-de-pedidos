@@ -102,23 +102,18 @@ async function digitar(usuario: UserEvent, campo: HTMLElement, texto: string) {
 }
 
 describe('novo pedido', () => {
-  it('abre com as duas seções, sem legenda, o botão desativado e a contagem zerada', async () => {
+  it('abre só com os campos, sem seções, legenda nem contagem, e o botão desativado', async () => {
     servirCadastros();
     renderizarPedidos('/pedidos/novo');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Novo pedido' }),
     ).toBeInTheDocument();
-    const secoes = screen.getAllByRole('region');
-    expect(secoes.map((secao) => within(secao).getByRole('heading').textContent)).toEqual([
-      'Cliente',
-      'Produto e valor',
-    ]);
-    // Só o título e os campos: nada de legenda entre eles.
-    for (const secao of secoes) {
-      expect(within(secao).getByRole('heading').nextElementSibling?.tagName).toBe('DIV');
-    }
-    expect(screen.getByText('0 de 2 seções completas')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    expect(screen.queryByText(/obrigatório|seç(ão|ões) completa/)).not.toBeInTheDocument();
+    expect(campoCliente()).toHaveAttribute('aria-required', 'true');
+    expect(campoProduto()).toHaveAttribute('aria-required', 'true');
     expect(botaoCriar()).toBeDisabled();
   });
 
@@ -130,8 +125,7 @@ describe('novo pedido', () => {
     await preencherComCadastros(usuario);
 
     expect(screen.getByRole('textbox', { name: 'Valor' })).toHaveValue('249,90');
-    expect(screen.getByText('Preço de cadastro: R$ 249,90.')).toBeInTheDocument();
-    expect(screen.getByText('2 de 2 seções completas')).toBeInTheDocument();
+    expect(screen.queryByText(/Preço de cadastro/)).not.toBeInTheDocument();
     await usuario.click(botaoCriar());
 
     await waitFor(() => expect(envios).toHaveLength(1));
@@ -148,29 +142,45 @@ describe('novo pedido', () => {
     );
   });
 
-  it('o texto digitado sem escolher é o valor do campo e vai em texto, sem opção de cadastrar', async () => {
+  it('o texto digitado sem escolher é o valor do campo e vai em texto, sem aviso de cadastro novo', async () => {
     const envios = servirCadastros();
     const usuario = userEvent.setup();
     renderizarPedidos('/pedidos/novo');
 
     await usuario.type(campoCliente(), 'Pedro Alves');
-    expect(
-      await screen.findByText('Cliente novo. Cadastro feito ao criar o pedido.'),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(campoCliente()).toHaveAttribute('aria-expanded', 'false'));
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cliente novo|Novo$/)).not.toBeInTheDocument();
     await usuario.tab();
     await digitar(usuario, campoProduto(), 'Teclado');
 
     expect(screen.queryByText('Campo obrigatório.')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Cliente (completa)' })).toBeInTheDocument();
-    expect(screen.getByText('1 de 2 seções completas')).toBeInTheDocument();
     expect(botaoCriar()).toBeDisabled();
     await usuario.type(screen.getByRole('textbox', { name: 'Valor' }), '8990');
-    expect(screen.getByText('2 de 2 seções completas')).toBeInTheDocument();
+    expect(botaoCriar()).toBeEnabled();
     await usuario.click(botaoCriar());
 
     await waitFor(() => expect(envios).toHaveLength(1));
     expect(envios[0]?.corpo).toEqual({ cliente: 'Pedro Alves', produto: 'Teclado', valor: 89.9 });
+  });
+
+  it('nome igual ao de um cliente da lista, sem escolher a sugestão, vai em texto', async () => {
+    const envios = servirCadastros();
+    const usuario = userEvent.setup();
+    renderizarPedidos('/pedidos/novo');
+
+    await usuario.type(campoCliente(), 'Maria Souza');
+    expect(await screen.findByRole('option', { name: /maria@exemplo\.com/ })).toBeInTheDocument();
+    await usuario.tab();
+    await escolher(usuario, campoProduto(), 'Curso', /Curso de Excel/);
+    await usuario.click(botaoCriar());
+
+    await waitFor(() => expect(envios).toHaveLength(1));
+    expect(envios[0]?.corpo).toEqual({
+      cliente: 'Maria Souza',
+      produto_id: CURSO.id,
+      valor: 249.9,
+    });
   });
 
   it('texto igual ao nome de um produto da lista não preenche o valor e vai em texto', async () => {
@@ -183,7 +193,6 @@ describe('novo pedido', () => {
 
     const valor = screen.getByRole('textbox', { name: 'Valor' });
     expect(valor).toHaveValue('');
-    expect(screen.queryByText(/Preço de cadastro/)).not.toBeInTheDocument();
     await usuario.type(valor, '20000');
     await usuario.click(botaoCriar());
 
@@ -205,7 +214,7 @@ describe('novo pedido', () => {
     await usuario.tab();
 
     expect(campoCliente()).toHaveAccessibleDescription('Campo obrigatório.');
-    expect(screen.getByText('0 de 2 seções completas')).toBeInTheDocument();
+    expect(botaoCriar()).toBeDisabled();
   });
 
   it('a busca espera 500 ms sem tecla: várias teclas seguidas fazem uma consulta só', async () => {
@@ -257,7 +266,7 @@ describe('novo pedido', () => {
     await usuario.type(campoCliente(), ' Lima');
     await usuario.tab();
 
-    expect(screen.getByText('2 de 2 seções completas')).toBeInTheDocument();
+    expect(botaoCriar()).toBeEnabled();
     await usuario.click(botaoCriar());
     await waitFor(() => expect(envios).toHaveLength(1));
     expect(envios[0]?.corpo).toEqual({
@@ -331,60 +340,6 @@ describe('novo pedido', () => {
     await waitFor(() => expect(envios).toHaveLength(2));
     expect(envios[0]?.chave).toMatch(/^[0-9a-f-]{36}$/);
     expect(envios[1]?.chave).toBe(envios[0]?.chave);
-  });
-
-  it('422 de nome ambíguo reabre o seletor com os candidatos para escolher o id', async () => {
-    const envios = servirCadastros({ clientes: [] });
-    servidor.use(
-      rede.post(
-        '/api/orders',
-        async ({ request }) => {
-          envios.push({ corpo: await request.json(), chave: null });
-          return HttpResponse.json(
-            {
-              title: 'Mais de um cliente com esse nome.',
-              status: 422,
-              detail: 'Informar cliente_id.',
-              codigo: 'pedido.cliente_ambiguo',
-              campo: 'cliente',
-              candidatos: [MARIA, OUTRA_MARIA],
-            },
-            { status: 422 },
-          );
-        },
-        { once: true },
-      ),
-    );
-    const usuario = userEvent.setup();
-    renderizarPedidos('/pedidos/novo');
-    await digitar(usuario, campoCliente(), 'Maria Souza');
-    await escolher(usuario, campoProduto(), 'Curso', /Curso de Excel/);
-
-    await usuario.click(botaoCriar());
-    await waitFor(() => expect(envios).toHaveLength(1));
-    expect(envios[0]?.corpo).toEqual({
-      cliente: 'Maria Souza',
-      produto_id: CURSO.id,
-      valor: 249.9,
-    });
-
-    expect(
-      await screen.findByText('Mais de um cliente com esse nome. Selecionar o cliente na lista.'),
-    ).toBeInTheDocument();
-    expect(campoCliente()).toHaveAttribute('aria-expanded', 'true');
-    const lista = screen.getByRole('listbox', { name: 'Cliente' });
-    expect(within(lista).getAllByRole('option')).toHaveLength(2);
-    expect(botaoCriar()).toBeDisabled();
-
-    await usuario.click(within(lista).getByRole('option', { name: /Sem e-mail/ }));
-    await usuario.click(botaoCriar());
-
-    await waitFor(() => expect(envios).toHaveLength(2));
-    expect(envios[1]?.corpo).toEqual({
-      cliente_id: OUTRA_MARIA.id,
-      produto_id: CURSO.id,
-      valor: 249.9,
-    });
   });
 
   it('erro de validação da API cai no campo pelo nome, e 404 do cadastro no campo dele', async () => {

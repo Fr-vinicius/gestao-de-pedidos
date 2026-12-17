@@ -31,7 +31,7 @@ interface ModalDeProdutoProps {
   aoSalvar: (produto: Produto) => void;
 }
 
-/** Cadastro e alteração de produto, no formulário em seções com a seção única Identificação. */
+/** Cadastro e alteração de produto. */
 export function ModalDeProduto({ produto, aoFechar, aoSalvar }: ModalDeProdutoProps) {
   const salvar = useSalvarProduto(produto);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function ModalDeProduto({ produto, aoFechar, aoSalvar }: ModalDeProdutoPr
               <Alert tom="danger">{erroGeral}</Alert>
             </div>
           )}
-          <FormSection titulo="Identificação" completa={completa}>
+          <FormSection>
             <TextField
               rotulo="Nome"
               obrigatorio
@@ -113,7 +113,7 @@ export function ModalDeProduto({ produto, aoFechar, aoSalvar }: ModalDeProdutoPr
               )}
             />
           </FormSection>
-          <FormFooter completas={Number(completa)} total={1}>
+          <FormFooter>
             <Button variante="outline" disabled={salvar.enviando} onClick={pedirParaFechar}>
               Cancelar
             </Button>

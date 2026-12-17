@@ -5,26 +5,16 @@ import { Button } from '../Button/Button';
 import { FormFooter } from './FormFooter';
 
 describe('FormFooter', () => {
-  it('conta as seções completas e mostra as ações', () => {
+  it('mostra só as ações, sem contagem de seções', () => {
     render(
-      <FormFooter completas={1} total={2}>
+      <FormFooter>
         <Button variante="outline">Cancelar</Button>
         <Button type="submit">Criar pedido</Button>
       </FormFooter>,
     );
 
-    expect(screen.getByText('1 de 2 seções completas')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Criar pedido' })).toBeInTheDocument();
-  });
-
-  it('anuncia a contagem quando ela muda', () => {
-    render(
-      <FormFooter completas={1} total={1}>
-        <span />
-      </FormFooter>,
-    );
-
-    expect(screen.getByText('1 de 1 seção completa')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByText(/seç(ão|ões) completa/)).not.toBeInTheDocument();
   });
 });

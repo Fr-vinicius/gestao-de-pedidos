@@ -19,7 +19,6 @@ function Controlado({
     <MoneyField
       rotulo="Valor"
       obrigatorio
-      ajuda="Preço de cadastro: R$ 249,90."
       erro={erro}
       valor={valor}
       aoMudar={(novo) => {
@@ -97,13 +96,11 @@ describe('MoneyField', () => {
     expect(campo).toHaveValue('9.999.999.999,99');
   });
 
-  it('ajuda e erro ficam ligados ao campo', () => {
+  it('o erro fica ligado ao campo', () => {
     render(<Controlado erro="Valor deve ser maior que zero." />);
     const campo = screen.getByRole('textbox', { name: 'Valor' });
 
     expect(campo).toHaveAttribute('aria-invalid', 'true');
-    expect(campo).toHaveAccessibleDescription(
-      'Preço de cadastro: R$ 249,90. Valor deve ser maior que zero.',
-    );
+    expect(campo).toHaveAccessibleDescription('Valor deve ser maior que zero.');
   });
 });

@@ -16,16 +16,9 @@ interface TesteProps {
   aoEscolher?: (opcao: OpcaoDoCombobox) => void;
   situacao?: SituacaoDaBusca;
   erro?: string;
-  semResultado?: string;
 }
 
-function Teste({
-  opcoes = CLIENTES,
-  aoEscolher = () => {},
-  situacao,
-  erro,
-  semResultado,
-}: TesteProps) {
+function Teste({ opcoes = CLIENTES, aoEscolher = () => {}, situacao, erro }: TesteProps) {
   const [texto, setTexto] = useState('');
   const [aberto, setAberto] = useState(false);
   const [escolhida, setEscolhida] = useState<string | null>(null);
@@ -48,7 +41,6 @@ function Teste({
           aoEscolher(opcao);
         }}
         situacao={situacao}
-        semResultado={semResultado}
       />
       <button type="button">Depois</button>
     </>
@@ -117,21 +109,13 @@ describe('Combobox', () => {
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('digitar abre a lista; sem opção, Enter não escolhe nada e o texto fica no campo', async () => {
+  it('sem opção, a lista não aparece, Enter não escolhe nada e o texto fica no campo', async () => {
     const aoEscolher = vi.fn();
-    render(
-      <Teste
-        opcoes={[]}
-        aoEscolher={aoEscolher}
-        semResultado="Cliente novo. Cadastro feito ao criar o pedido."
-      />,
-    );
+    render(<Teste opcoes={[]} aoEscolher={aoEscolher} />);
 
     await userEvent.type(screen.getByRole('combobox'), 'Ana');
-    expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Cliente novo. Cadastro feito ao criar o pedido.',
-    );
+    expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await userEvent.keyboard('{ArrowDown}{Enter}');
 
     expect(aoEscolher).not.toHaveBeenCalled();
@@ -139,13 +123,14 @@ describe('Combobox', () => {
     expect(screen.getByRole('combobox')).toHaveValue('Ana');
   });
 
-  it('mostra buscando, sem resultado e erro da busca', async () => {
+  it('mostra buscando e erro da busca; sem resultado, esconde a lista', async () => {
     const { rerender } = render(<Teste opcoes={[]} situacao={{ tipo: 'buscando' }} />);
     await userEvent.click(screen.getByRole('combobox'));
     expect(screen.getByRole('status')).toHaveTextContent('Buscando…');
 
     rerender(<Teste opcoes={[]} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Nenhum resultado.');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
 
     rerender(
       <Teste opcoes={[]} situacao={{ tipo: 'erro', mensagem: 'Sem conexão com o servidor.' }} />,

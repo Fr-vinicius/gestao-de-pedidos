@@ -30,19 +30,17 @@ interface ComboboxProps {
   /** Id da opção escolhida, marcada na lista. */
   escolhida?: string | null;
   aoEscolher: (opcao: OpcaoDoCombobox) => void;
-  /** O que a lista diz quando a busca não encontra nada. */
-  semResultado?: string;
   situacao?: SituacaoDaBusca;
   /** Chamado quando o campo perde o foco: o formulário marca o campo como visitado. */
   aoSair?: () => void;
-  autoFocus?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
 /**
  * Campo com lista e busca (padrão combobox da WAI-ARIA): digitar filtra, as setas andam pela lista,
  * Enter escolhe e Esc fecha sem escolher. O foco fica sempre no campo; a opção ativa é anunciada pelo
- * aria-activedescendant. Quem usa busca as opções e decide o que a escolha significa.
+ * aria-activedescendant. Quem usa busca as opções e decide o que a escolha significa. Sem opção
+ * nem busca em andamento, a lista não aparece: o texto digitado vale por si.
  */
 export function Combobox({
   rotulo,
@@ -57,10 +55,8 @@ export function Combobox({
   opcoes,
   escolhida = null,
   aoEscolher,
-  semResultado = 'Nenhum resultado.',
   situacao = { tipo: 'pronta' },
   aoSair,
-  autoFocus,
   ref,
 }: ComboboxProps) {
   const id = useId();
@@ -69,7 +65,8 @@ export function Combobox({
   const idDoErro = `${id}-erro`;
   const [ativo, setAtivo] = useState(-1);
   const total = opcoes.length;
-  const indiceAtivo = aberto && ativo < total ? ativo : -1;
+  const listaVisivel = aberto && (total > 0 || situacao.tipo !== 'pronta');
+  const indiceAtivo = listaVisivel && ativo < total ? ativo : -1;
   const idDaOpcao = (indice: number) => `${id}-opcao-${indice}`;
 
   useEffect(() => {
@@ -103,13 +100,13 @@ export function Combobox({
         return;
       }
       case 'Enter':
-        if (aberto && indiceAtivo >= 0) {
+        if (indiceAtivo >= 0) {
           evento.preventDefault();
           escolher(indiceAtivo);
         }
         return;
       case 'Escape':
-        if (aberto) {
+        if (listaVisivel) {
           // Fecha só a lista: o diálogo em volta, se houver, continua aberto.
           evento.preventDefault();
           evento.stopPropagation();
@@ -121,18 +118,12 @@ export function Combobox({
   }
 
   const descricoes = [ajuda ? idDaAjuda : '', erro ? idDoErro : ''].filter(Boolean).join(' ');
-  const listaVazia = situacao.tipo === 'pronta' && total === 0;
 
   return (
     <div className={estilos.campo}>
-      <div className={estilos.rotulo}>
-        <label htmlFor={id}>{rotulo}</label>
-        {obrigatorio && (
-          <span className={estilos.obrigatorio} aria-hidden="true">
-            {' *'}
-          </span>
-        )}
-      </div>
+      <label htmlFor={id} className={estilos.rotulo}>
+        {rotulo}
+      </label>
       <div className={estilos.caixa}>
         <input
           ref={ref}
@@ -143,10 +134,9 @@ export function Combobox({
           value={texto}
           placeholder={placeholder}
           autoComplete="off"
-          autoFocus={autoFocus}
           maxLength={120}
           aria-autocomplete="list"
-          aria-expanded={aberto}
+          aria-expanded={listaVisivel}
           aria-controls={idDaLista}
           aria-activedescendant={indiceAtivo >= 0 ? idDaOpcao(indiceAtivo) : undefined}
           aria-required={obrigatorio || undefined}
@@ -165,7 +155,7 @@ export function Combobox({
             aoSair?.();
           }}
         />
-        <div className={estilos.menu} hidden={!aberto}>
+        <div className={estilos.menu} hidden={!listaVisivel}>
           <ul id={idDaLista} role="listbox" aria-label={rotulo} className={estilos.lista}>
             {opcoes.map((opcao, indice) => (
               <li
@@ -196,11 +186,6 @@ export function Combobox({
           {situacao.tipo === 'erro' && (
             <p className={`${estilos.situacao} ${estilos.falha}`} role="alert">
               {situacao.mensagem}
-            </p>
-          )}
-          {listaVazia && (
-            <p className={estilos.situacao} role="status">
-              {semResultado}
             </p>
           )}
         </div>

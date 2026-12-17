@@ -6,13 +6,7 @@ import { abrirStream, type SituacaoDoStream } from '@/shared/api/sse';
 import { ErroDaApi, textoDoErro } from '@/shared/model/erroDaApi';
 
 import type { CampoDeOrdem, FiltroDePedidos } from '../model/filtro';
-import {
-  type Ambiguidade,
-  type CampoDoNovoPedido,
-  type FalhaAoCriarPedido,
-  MENSAGEM_DE_AMBIGUIDADE,
-  type NovoPedido,
-} from '../model/novoPedido';
+import type { CampoDoNovoPedido, FalhaAoCriarPedido, NovoPedido } from '../model/novoPedido';
 import {
   type MudancaDeStatus,
   type PaginaDePedidos,
@@ -53,26 +47,6 @@ const esquemaDoResumo = z.object({
   processando: z.number().int(),
   finalizado: z.number().int(),
 }) satisfies z.ZodType<ResumoDePedidosResponse>;
-
-const esquemaDoAmbiguo = z.discriminatedUnion('campo', [
-  z.object({
-    campo: z.literal('cliente'),
-    candidatos: z.array(
-      z.object({
-        id: z.string(),
-        nome: z.string(),
-        email: z.string().nullable(),
-        criado_em: dataDaApi,
-      }),
-    ),
-  }),
-  z.object({
-    campo: z.literal('produto'),
-    candidatos: z.array(
-      z.object({ id: z.string(), nome: z.string(), preco: z.number(), criado_em: dataDaApi }),
-    ),
-  }),
-]);
 
 // O evento `status` do stream (docs/API.md, "Tempo real"). Campos a mais são ignorados.
 const esquemaDaMudanca = z.object({
@@ -117,7 +91,7 @@ function pedidoDetalhadoDeDto(dto: z.infer<typeof esquemaDoPedidoDetalhado>): Pe
 
 /**
  * O corpo do POST: o cadastro escolhido na lista vai pelo id, e o texto digitado vai como nome, para a
- * API usar o cadastro com esse nome ou cadastrar um novo. Nunca os dois.
+ * API cadastrar um novo, mesmo que já exista outro com esse nome. Nunca os dois.
  */
 export function corpoDoNovoPedido(dados: NovoPedido): CriarPedidoRequest {
   return {
@@ -153,29 +127,6 @@ export function paginaDaResposta(corpo: unknown, cabecalhos: Headers): PaginaDeP
   };
 }
 
-function ambiguidadeDoCorpo(corpo: unknown): Ambiguidade | null {
-  const lido = esquemaDoAmbiguo.safeParse(corpo);
-  if (!lido.success) {
-    return null;
-  }
-  if (lido.data.campo === 'cliente') {
-    return {
-      campo: 'cliente',
-      candidatos: lido.data.candidatos.map(({ criado_em, ...cliente }) => ({
-        ...cliente,
-        criadoEm: new Date(criado_em),
-      })),
-    };
-  }
-  return {
-    campo: 'produto',
-    candidatos: lido.data.candidatos.map(({ criado_em, ...produto }) => ({
-      ...produto,
-      criadoEm: new Date(criado_em),
-    })),
-  };
-}
-
 // O erro da forma (as duas ou nenhuma) sai no campo de texto; o de id, se vier, é do mesmo campo.
 const CAMPO_DO_ERRO: Record<string, CampoDoNovoPedido> = {
   cliente: 'cliente',
@@ -190,19 +141,11 @@ const CODIGOS_DO_CAMPO: Record<string, CampoDoNovoPedido> = {
   'produto.nao_encontrado': 'produto',
 };
 
-/** Traduz a falha do POST para a tela: cada erro no campo dele, os candidatos e o erro geral. */
+/** Traduz a falha do POST para a tela: cada erro no campo dele e o erro geral. */
 export function falhaAoCriar(erro: unknown): FalhaAoCriarPedido {
-  const falha: FalhaAoCriarPedido = { erros: {}, ambiguidade: null, geral: null };
+  const falha: FalhaAoCriarPedido = { erros: {}, geral: null };
   if (!(erro instanceof ErroDaApi)) {
     return { ...falha, geral: textoDoErro(erro) };
-  }
-  const ambiguidade = erro.status === 422 ? ambiguidadeDoCorpo(erro.corpo) : null;
-  if (ambiguidade) {
-    return {
-      ...falha,
-      ambiguidade,
-      erros: { [ambiguidade.campo]: MENSAGEM_DE_AMBIGUIDADE[ambiguidade.campo] },
-    };
   }
   const campoDoCodigo = erro.codigo ? CODIGOS_DO_CAMPO[erro.codigo] : undefined;
   if (campoDoCodigo) {

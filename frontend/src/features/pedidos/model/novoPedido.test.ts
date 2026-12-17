@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FORMULARIO_VAZIO, novoPedidoSchema, secoesCompletas } from './novoPedido';
+import { FORMULARIO_VAZIO, formularioCompleto, novoPedidoSchema } from './novoPedido';
 
 const MARIA = { tipo: 'existente', id: 'c1', nome: 'Maria Souza' } as const;
 const CURSO = { tipo: 'existente', id: 'p1', nome: 'Curso de Excel' } as const;
@@ -43,25 +43,19 @@ describe('schema do novo pedido', () => {
     ).toEqual({ cliente: 'Use no máximo 120 caracteres.' });
   });
 
-  it('as seções completam com o cliente, e com o produto e um valor válido', () => {
-    expect(secoesCompletas(FORMULARIO_VAZIO)).toEqual({ cliente: false, produtoEValor: false });
-    expect(secoesCompletas({ cliente: MARIA, produto: CURSO, valor: 0 })).toEqual({
-      cliente: true,
-      produtoEValor: false,
-    });
-    expect(secoesCompletas({ cliente: MARIA, produto: CURSO, valor: 249.9 })).toEqual({
-      cliente: true,
-      produtoEValor: true,
-    });
+  it('o formulário completa com cliente, produto e um valor válido', () => {
+    expect(formularioCompleto(FORMULARIO_VAZIO)).toBe(false);
+    expect(formularioCompleto({ cliente: MARIA, produto: CURSO, valor: 0 })).toBe(false);
+    expect(formularioCompleto({ cliente: MARIA, produto: CURSO, valor: 249.9 })).toBe(true);
   });
 
-  it('texto digitado, sem escolher na lista, completa a seção', () => {
+  it('texto digitado, sem escolher na lista, completa o formulário', () => {
     expect(
-      secoesCompletas({
+      formularioCompleto({
         cliente: { tipo: 'texto', nome: 'Pedro Alves' },
         produto: { tipo: 'texto', nome: 'Teclado' },
         valor: 89.9,
       }),
-    ).toEqual({ cliente: true, produtoEValor: true });
+    ).toBe(true);
   });
 });

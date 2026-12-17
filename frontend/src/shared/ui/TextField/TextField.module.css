@@ -12,10 +12,6 @@
   line-height: var(--leading-label);
 }
 
-.obrigatorio {
-  color: var(--danger);
-}
-
 .caixa {
   position: relative;
 }
