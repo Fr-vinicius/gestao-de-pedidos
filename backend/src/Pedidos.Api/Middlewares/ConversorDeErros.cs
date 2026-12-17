@@ -33,6 +33,7 @@ public static class ConversorDeErros
         TipoDeErro.NaoEncontrado => StatusCodes.Status404NotFound,
         TipoDeErro.Conflito => StatusCodes.Status409Conflict,
         TipoDeErro.RegraDeNegocio => StatusCodes.Status422UnprocessableEntity,
+        TipoDeErro.Indisponivel => StatusCodes.Status503ServiceUnavailable,
 
         // Tipo novo sem resposta definida é defeito de programação: melhor falhar alto do que responder qualquer coisa.
         _ => throw new InvalidOperationException($"Tipo de erro sem resposta definida: {tipo}."),
