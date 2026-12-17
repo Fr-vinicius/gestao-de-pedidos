@@ -1,102 +1,104 @@
 # Design system do projeto
 
-Tokens, medidas, tipografia, telas, toast, números e tom de voz. A fonte de verdade dos valores é o código (`frontend/src/shared/styles/tokens.css`). Se este arquivo e o código divergirem, corrija os dois no mesmo trabalho.
+Tokens, medidas, tipografia, controles, casca, camadas, telas, toast, números e tom de voz. A fonte de verdade dos valores é o código (`frontend/src/shared/styles/tokens.css`). Se este arquivo e o código divergirem, corrija os dois no mesmo trabalho.
 
-Regras fixas: só tokens, nunca valor literal de cor, raio ou espaço. Borda no lugar de sombra. O status sempre aparece escrito. Toda tela nos dois temas e em 390px.
+Regras fixas: só tokens, nunca valor literal de cor, raio, espaço ou camada. Borda no lugar de sombra em repouso. O status sempre aparece escrito. Toda tela nos dois temas e em 390px. O visual é sóbrio: neutros cinza sem tom de azul, acento só onde há ação, números grandes leves, nada decorativo.
 
 ## Cor
 
-Acento azul neon #1F51FF, com neutros puxados para o azul. A moldura do app (menu lateral e topbar) é escura nos dois temas, igual ao padrão do design system. Todos os pares abaixo passaram pela conta de contraste da WCAG: no mínimo 4,5:1 para texto e 3:1 para ícone, borda de campo e linha.
-
-### Escala do azul
-
-| token | valor | uso |
-|---|---|---|
-| blue-50 | #EEF5FF | fundo de destaque bem leve |
-| blue-100 | #E0EBFF | fundo de seleção no claro |
-| blue-200 | #C4D8FF | degrau de gráfico |
-| blue-300 | #9CBDFF | degrau de gráfico, texto sobre fundo escuro grande |
-| blue-400 | #6E9AFF | degrau de gráfico |
-| blue-500 | #1F51FF | o acento |
-| blue-600 | #1846F3 | hover do botão, texto azul no claro |
-| blue-700 | #0C2DD5 | pressionado |
-| blue-800 | #0611B5 | degrau mais forte de gráfico |
-| blue-900 | #04008E | reserva |
-| blue-950 | #020061 | reserva |
+A casca (menu lateral e, no celular, a barra do alto e a barra inferior) é cinza-escuro neutro nos dois temas. O acento azul (#053BCE) só aparece em ação (botão primário), foco, seleção (linha, card, chip marcados) e no ícone do item ativo do menu.
 
 ### Tokens por tema
 
 | token | claro | escuro | uso |
 |---|---|---|---|
-| shell | #0B0F1C | #0B0F1C | menu lateral e topbar |
-| shell-2 | #161B2B | #161B2B | hover dentro do menu |
-| panel | #F5F7FB | #0E1220 | fundo do conteúdo |
-| card | #FFFFFF | #151A2A | cards, modais, campos, linhas de tabela |
-| sunken | #EEF1F7 | #1D2335 | busca, esqueleto, chips cinza |
-| tray | #E8ECF4 | #0A0D18 | fundo que agrupa blocos |
-| line | #DDE2EC | #262D42 | bordas e divisórias |
-| line-strong | #8A93A6 | #5E6888 | borda de campo e caixa de marcar |
-| ink | #0D1220 | #EEF1F8 | texto principal |
-| muted | #5B6478 | #9BA3B8 | texto secundário, rótulos, placeholder |
-| accent | #1F51FF | #4F78FF | anel de foco, linhas, ícones, chave ligada |
-| accent-solid | #1F51FF | #1F51FF | botão primário com texto branco |
-| accent-hover | #1846F3 | #1846F3 | hover do botão primário |
-| accent-strong | #1846F3 | #8DAAFF | azul como texto: links e ações em texto |
-| accent-soft | #E8EFFF | #16224F | linha selecionada, selo azul |
-| success | #12A150 | #22C55E | ponto de status, preenchimento |
-| success-strong | #0E7A3D | #4ADE80 | verde como texto |
-| success-soft | #E6F6EC | #0F2A1B | fundo do selo verde |
-| warning | #B07800 | #F5B400 | ícone de atenção |
-| warning-strong | #8A5A00 | #F5C451 | âmbar como texto |
-| warning-soft | #FFF4DB | #2E2410 | fundo do selo âmbar |
-| danger | #C42A1E | #FF7A6B | erro como texto, ícone e borda |
-| danger-solid | #C0271B | #C0271B | toast de erro, com texto branco |
-| danger-soft | #FDECEA | #3A1512 | fundo de erro |
-| info | #0891B2 | #22B8D6 | ícone informativo |
-| info-strong | #0B6E82 | #5CD3EA | ciano como texto |
-| info-soft | #E3F6FA | #0E2830 | fundo do selo ciano |
+| shell | #1c1b1f | #1c1b1f | fundo da casca |
+| shell-2 | #28272c | #28272c | item ativo e hover do menu |
+| panel | #f9f9f9 | #1b1a1e | fundo do conteúdo |
+| card | #ffffff | #232227 | cards, modais, campos, tabela |
+| sunken | #f1f1f1 | #2c2b31 | bandeja da chave segmentada, esqueleto, selo neutro |
+| line | #eaeaea | #38373e | bordas de card e divisórias |
+| line-strong | #cfcfd4 | #4a4950 | borda de campo, de botão outline e de chip |
+| ink | #1a1a1a | #f0f0f2 | texto principal |
+| muted | #62686b | #9696a0 | rótulos, cabeçalho de tabela, texto secundário, placeholder |
+| accent | #053bce | #8aa6ff | foco, borda de campo focado, borda de seleção |
+| accent-solid | #053bce | #053bce | fundo do botão primário, logo, avatar (texto branco) |
+| accent-hover | #0431ad | #0431ad | hover do botão primário |
+| accent-strong | #053bce | #8aa6ff | azul como texto: links, número do pedido, item marcado |
+| accent-soft | #e3eafb | #0c1a40 | linha selecionada, card e chip marcados, anel de foco |
+| success / success-strong | #067a42 | #3fdd78 | texto do selo Finalizado |
+| success-soft | #e6f9ef | #0d2a1b | fundo do selo Finalizado |
+| warning / warning-strong | #8a5a00 | #f5c451 | texto do selo Pendente, alerta de atenção |
+| warning-soft | #fef3c7 | #3a2c06 | fundo do selo Pendente |
+| info / info-strong | #0b4a8a | #8cc4ff | texto do selo Processando |
+| info-soft | #dceeff | #0f2440 | fundo do selo Processando |
+| danger | #c2410c | #ff8a5c | erro como texto, ícone e borda |
+| danger-solid | #c2410c | #c2410c | botão de excluir e toast de erro (texto branco) |
+| danger-soft | #fff0ea | #3a1609 | fundo de alerta de erro |
+| row-hover | #eeeef2 | #323138 | hover de linha, de opção e de botão de ícone |
+| row-alt | #f6f6f8 | #1f1e23 | linha par da tabela |
 
-O informativo é ciano, e não azul, para não se confundir com o acento.
+Tokens da casca, iguais nos dois temas: `shell-ink` (#ffffff, texto forte e item ativo), `shell-text` (branco a 72%, item do menu), `shell-icon` (branco a 50%, ícone do menu), `shell-icon-active` (#6f8fff, ícone do item ativo), `shell-line` (branco a 8%, divisória do pé do menu), `shell-sunken` (#141417, bandeja da chave de tema). Dentro do menu e do painel da conta, o CSS da casca redefine `--ink`, `--muted`, `--line`, `--card`, `--sunken` e `--row-hover` com esses valores: os componentes de `shared/ui` usados ali seguem a casca sem variante própria.
+
+O tema claro também vale em `[data-theme="light"]`, além de `:root`: assim uma peça pode usar o tema oposto ao da página (o toast faz isso).
 
 ### Contraste conferido
 
 | par | claro | escuro |
 |---|---|---|
-| ink sobre card | 18,7 | 15,3 |
-| muted sobre card / sunken / tray | 5,9 / 5,2 / 5,0 | 6,9 / 6,2 / 7,7 |
-| line-strong sobre card | 3,1 | 3,1 |
-| accent sobre card | 5,7 | 4,5 |
-| accent-strong sobre card / accent-soft | 6,5 / 5,7 | 7,7 / 6,8 |
-| branco sobre accent-solid | 5,7 | 5,7 |
-| branco sobre danger-solid | 5,9 | 5,9 |
-| success-strong sobre success-soft | 4,9 | 8,8 |
-| warning-strong sobre warning-soft | 5,4 | 9,4 |
-| danger sobre danger-soft | 5,0 | 6,4 |
-| info-strong sobre info-soft | 5,3 | 8,8 |
+| ink sobre card | 17,4 | 13,9 |
+| muted sobre card / row-alt / sunken | 5,7 / 5,2 / 5,0 | 5,4 / 5,7 / 4,8 |
+| branco sobre accent-solid | 8,3 | 8,3 |
+| accent-strong sobre card | 8,3 | 6,8 |
+| branco sobre danger-solid | 5,2 | 5,2 |
+| success sobre success-soft | 5,0 | 8,7 |
+| warning sobre warning-soft | 5,3 | 8,4 |
+| info sobre info-soft | 7,5 | 8,5 |
+| danger sobre danger-soft | 4,7 | 7,0 |
+| shell-text / shell-icon sobre shell | 9,3 / 5,2 | 9,3 / 5,2 |
+| shell-icon-active sobre shell-2 | 5,0 | 5,0 |
 
-Limite que fica: o azul puro (#1F51FF) com texto branco passa em qualquer tamanho, então ele serve direto como botão. No escuro, o azul de linha e foco sobe para #4F78FF, porque o #1F51FF fica abaixo de 3:1 sobre o card escuro.
+Limite que fica: a borda de campo (line-strong sobre o card, 1,6 no claro e 1,8 no escuro) fica abaixo de 3:1, por decisão do dono (o desenho aprovado). O foco compensa: borda em accent com o anel de 3px.
 
 ## Status do pedido
 
-| status | selo | ponto |
-|---|---|---|
-| Pendente | warning-soft com warning-strong | warning |
-| Processando | accent-soft com accent-strong | accent, pulsando (parado com prefers-reduced-motion) |
-| Finalizado | success-soft com success-strong | success |
+| status | selo |
+|---|---|
+| Pendente | warning-soft com warning-strong |
+| Processando | info-soft com info-strong |
+| Finalizado | success-soft com success-strong |
 
-O status sempre aparece escrito. A cor sozinha não basta.
+Selo suave (`Badge`): 22px de altura, raio 6, 12px 500, sem borda. O status sempre aparece escrito. A cor sozinha não basta.
 
 ## Medidas
 
-Espaço: 4, 8, 12, 16, 20, 24, 32 e 40px.
+Espaço: 4, 8, 12, 16, 20, 24, 32 e 40px (`--space-1` a `--space-10`).
 
-Raio: 4px em selos e caixa de marcar, 8px em botões e campos, 12px em cards, tabela, menus e alertas, 16px em modal e painel lateral, e redondo só no que é redondo (avatar, chave, ponto).
+Raio: 4px (`--radius-sm`) no esqueleto e na seta de ordenar; 6px (`--radius-badge`) em selo e opção de lista; 8px (`--radius-md`) em botão, campo, chip, lista flutuante, alerta e toast; 12px (`--radius-lg`) em card, tabela e KPI; 16px (`--radius-xl`) em modal, confirmação e no canto do painel de conteúdo; 20px (`--radius-2xl`) no painel do assistente; redondo (`--radius-full`) só no que é redondo (avatar, ponto, botão do assistente).
 
-Alturas: campo e botão pequeno com 32px, botão médio com 36px, alvo de toque e botão grande com 44px. No celular, campo com 44px e texto de 16px para o iPhone não dar zoom.
+Sombra: `--shadow-card` (0 1px 2px a 6%) só na opção marcada da chave segmentada; `--shadow-pop` (0 8px 24px a 12%; 40% no escuro) no que flutua (lista do seletor, modal, painel lateral, toast); `--shadow-fab` e `--shadow-chat` no botão e no painel do assistente. Card em repouso tem borda de 1px e nenhuma sombra.
 
-Borda no lugar de sombra: card em repouso tem borda de 1px e nenhuma sombra. Sombra só no que flutua (menu, modal, painel lateral, toast).
+Alturas de controle: 32px (`--control-sm`) em campo, select, busca, chip e botão pequeno; 36px (`--control-md`) no botão padrão; 44px (`--control-lg`) de alvo de toque no celular, onde o campo tem 44px e texto de 16px. Linha de tabela 48px (`--table-row`), cabeçalho 40px (`--table-head`). Menu 232px aberto (`--menu-open`) e 64px recolhido (`--menu-closed`). Painel lateral 480px (`--detail-panel`), modal 440px (`--modal`).
 
-Pontos de quebra: 768px (sem barra inferior, menu recolhido), 1200px (menu aberto, 248px) e 1440px (mais colunas). O conteúdo ocupa a largura toda do painel, em qualquer tela: lista, cards e formulário vão até a borda dele, sem limite de largura. Tabela rola de lado dentro do próprio contêiner, a página nunca. Toda tela testada em 390px.
+Ícones: lucide-react, traço 2, 16px em botões, campos, listas e botões de ícone; 18px com traço 1,7 no menu; 16px dentro do logo de 28px.
+
+Pontos de quebra: 768px (sai a barra inferior, entra o menu lateral, recolhido até 1199px se ninguém escolheu) e 1200px (menu aberto, conteúdo com 32px de lado). O conteúdo ocupa a largura toda do painel, sem limite de largura. Tabela rola de lado dentro do próprio contêiner, a página nunca.
+
+## Camadas
+
+A ordem de empilhamento é de tokens (`--camada-*`), nunca número solto:
+
+| token | valor | o quê |
+|---|---|---|
+| camada-fixa | 1 | cabeçalho fixo da tabela |
+| camada-flutuante | 10 | lista do seletor |
+| camada-painel | 20 | painel lateral de detalhe e painel da conta no celular |
+| camada-modal | 30 | modal de formulário |
+| camada-confirmacao | 40 | confirmação, inclusive por cima de um modal |
+| camada-assistente | 50 | botão e painel do assistente flutuante |
+| camada-toast | 60 | avisos, por cima de tudo |
+
+Posição do assistente: `--assistente-botao` (56px), `--assistente-lado` (16px no celular, 24px a partir de 768px), `--assistente-base` (acima da barra inferior no celular; 24px a partir de 768px), `--assistente-largura` (400px) e `--assistente-altura` (min(600px, 80vh)). O toast se posiciona a partir desses tokens, acima do botão, e o conteúdo da página reserva o espaço do botão embaixo, para ele não cobrir o fim da lista. O teste `shared/styles/camadas.test.ts` confere a ordem e o uso dos tokens.
 
 ## Movimento
 
@@ -105,38 +107,56 @@ Movimento só onde ele explica uma mudança de estado, com os tokens de `tokens.
 | o quê | movimento |
 |---|---|
 | Painel lateral | entra deslizando 40px da direita com fade, em 220ms com a curva de saída; sai pelo mesmo caminho em 180ms com a curva de entrada, e só depois a rota muda |
-| Fundo do painel | escurece com fade junto com a entrada e clareia junto com a saída |
-| Conteúdo da lista de pedidos | fade de 180ms ao abrir a tela |
-| Linha do pedido recém-criado | entra num tom do acento mais forte que o accent-soft (`--destaque-de-linha`, porque a linha também está selecionada, e o accent-soft sozinho não apareceria) e se apaga até o fundo de repouso em 1,5s |
-| Modal | entra subindo 8px com fade em 180ms, e o fundo escurece junto; fecha sem animação |
+| Fundo do painel, do modal e da confirmação | véu `--veu` (shell a 40%), escurece com fade na entrada |
+| Linha do pedido recém-criado | entra em `--destaque-de-linha` e se apaga até o fundo de repouso em 1,5s |
+| Modal | entra subindo 8px com fade em 180ms; fecha sem animação |
 | Toast | entra subindo 8px em 180ms |
-| Ponto de Processando | pulsa |
+| Hover de botão, campo, linha e item do menu | cor em 180ms |
 
 ## Tipografia
 
-Inter com fallback de sistema, números tabulares em tudo que é número.
+Inter auto-hospedada (`@fontsource/inter`, licença OFL, só o subconjunto latino nos pesos 300, 400, 500 e 600, importada no `main.tsx`; sem CDN, a CSP do Nginx só aceita a própria origem), com fallback de sistema. Números tabulares em tudo que é número.
 
 | estilo | tamanho, peso, entrelinha | uso |
 |---|---|---|
-| num-lg | 28 · 400 · 36 | valor dos cards de contagem |
-| title-page | 20 · 600 · 28 | título da página |
-| title-section | 16 · 600 · 24 | título de modal e de bloco |
-| body | 14 · 400 · 20 | texto, células, toast |
-| body-strong | 14 · 600 · 20 | botões, valores em destaque |
-| label | 13 · 500 · 18 | rótulos de campo |
-| caption | 12 · 400 · 16 | ajuda, cabeçalho de tabela, selo |
+| num-lg | 28 · 300 · 36 | número do KPI |
+| title-page | 20 · 600 · 28 | título da página, o maior texto da tela |
+| title-panel | 18 · 600 · 26 | título do painel lateral |
+| title-section | 16 · 600 · 24 | título de modal, de card de formulário, nome da marca |
+| title-card | 15 · 600 · 22 | título de card e de estado vazio |
+| body | 14 · 400 · 20 | texto, células, campo, opção de lista |
+| label | 13 · 500 · 18 | rótulo de botão, item de menu, nome de métrica, toast |
+| caption | 12 · 400/500 · 16 | rótulo de campo (500, muted), cabeçalho de tabela, selo, contagem, paginação |
+
+## Controles
+
+- `Button`: `variante` primary (accent-solid, texto branco, hover accent-hover), outline (card com borda line-strong), ghost e danger (danger-solid); `tamanho` md (36px, padrão) ou sm (32px); 13px 500, raio 8, ícone de 16px; desativado a 50%; `carregando` troca o ícone pelo spinner e mantém a cor.
+- `IconButton`: 32px (sm) ou 36px (md), ícone de 16px em muted, hover em row-hover; 44px no celular.
+- Campos (`TextField`, `MoneyField`, `Select`, `Combobox`, `SearchInput`): o visual único está em `shared/styles/campo.module.css`, e cada um o compõe (`composes`). 32px, borda line-strong, hover em muted, foco com borda accent e anel de 3px em accent-soft, erro com borda danger e a mensagem embaixo em 12px. Rótulo sempre visível acima, 12px 500 muted. Sem asterisco e sem legenda de obrigatório: o obrigatório vai só no `aria-required`. O recuo interno muda pelas variáveis `--recuo-esquerdo` e `--recuo-direito`, nunca redeclarando o padding.
+- `Combobox`: lista flutuante (card, borda line, raio 8, `--shadow-pop`, 4px de recuo), cada opção com o nome em 14px e a segunda linha (`detalhe`) em 12px muted; `lateral` mostra um valor à direita do nome. Opção ativa em row-hover, escolhida em accent-soft.
+- `SearchInput`: lupa à esquerda, botão "Limpar busca" à direita quando há texto.
+- `Segmented`: `variante` bandeja (padrão: faixa sunken, opção marcada em card com `--shadow-card`; a chave de tema) ou chips (peças de 32px com borda line-strong; marcada com borda accent, fundo accent-soft e texto accent-strong; a barra de filtros de uma lista).
+- `Badge`: selo suave por tom (success, warning, info, accent, danger, neutral), com ponto opcional.
+- `Table`: contêiner card com borda line e raio 12; cabeçalho de 40px em 12px 500 muted, fixo; linhas de 48px, pares em row-alt, hover da linha inteira em row-hover, selecionada em accent-soft; célula com 16px de lado (12px no celular). Ordenação pelo próprio texto do cabeçalho (`Th` com `ordenacao`): a seta da coluna ordenada fica forte, a das outras apagada e acende no hover e no foco, com `aria-sort`.
+- `KpiCard`: card com o nome em 13px 500 muted e o número em 28px 300; marcado (filtro aplicado) com borda accent e fundo accent-soft.
+- `PageHeader`: título em 20px 600 à esquerda e a ação principal à direita, na mesma linha, sem legenda; 20px abaixo.
+- `Modal`: 440px, raio 16, cabeçalho com o título em 16px 600 e o "Fechar", separado por uma linha; tela cheia no celular. `FormSection` é o bloco de campos (um embaixo do outro, 16px entre eles, 20px de recuo) e `FormFooter` o rodapé com as ações à direita, separado por uma linha, preso na base no celular.
+- `DetailPanel`: 480px encostado à direita, da altura da tela, borda à esquerda e `--shadow-pop`; título em 18px 600; tela cheia no celular.
+- `ConfirmDialog`: até 440px, raio 16, título 16px 600, o que se perde em muted, "Cancelar" outline e a confirmação em danger.
+- `Alert`: raio 8, fundo do tom suave, borda do tom a 30% e o texto no tom forte.
+- `EmptyState`, `ErrorState`, `Skeleton`, `Spinner`, `Pagination` (12px muted e os dois botões de ícone), `ListaPaginada` (contagem em 12px muted em cima, paginação embaixo) e `AcoesDaLinha` (lápis e lixeira, a lixeira em danger só no hover e no foco).
 
 ## Telas e componentes
 
 Título de página, de seção e de card fica sozinho, sem legenda embaixo: nada de frase de apoio que repete ou explica o título. Continuam o rótulo do campo, a ajuda que explica uma regra do campo ("De 8 a 128 caracteres."), a mensagem de erro, o estado vazio e os avisos de estado (tempo real pausado).
 
-Moldura (`AppShell`): menu lateral e topbar na mesma faixa escura, com o painel de conteúdo recuado dentro dela. O `shared/ui` só desenha: a marca, a navegação, o usuário, o caminho e a saída chegam por props, e quem liga a sessão à moldura é o `LayoutDoApp`.
+Casca (`AppShell`): menu lateral escuro à esquerda e o painel de conteúdo, que ocupa todo o resto da largura e é o único que rola. O `shared/ui` só desenha: a marca, a navegação, o usuário e a saída chegam por props, e quem liga a sessão à casca é o `LayoutDoApp`.
 
-- Menu lateral, de cima para baixo: a marca com o botão "Recolher menu" à direita; a navegação (Pedidos, Clientes, Produtos, Perguntas), com o item atual em accent-soft e `aria-current`; no pé, separado por uma linha, o cartão do usuário (círculo com a inicial em accent-solid, nome e e-mail com reticências; enquanto carrega ou se falhar, o cartão diz "Carregando usuário…" ou "Dados do usuário indisponíveis."), a chave de tema "Claro | Escuro" (`Segmented`, com sol e lua) e o "Sair" discreto, em muted.
-- Recolhido, o menu mostra só os ícones, com o nome no `title` e para o leitor de tela: o cartão vira o círculo, a chave de tema vira o botão de ícone e o "Sair" também. O botão leva `aria-expanded`. Começa aberto a partir de 1200px e recolhido abaixo disso; a escolha vale enquanto a página estiver aberta e não vai para o `localStorage`.
-- Topbar: só o caminho da página em label ("Pedidos › Novo pedido"), tirado do `handle.titulo` das rotas. A ação principal da página não fica na topbar: fica no `PageHeader`, na linha do título.
-- Painel de conteúdo: fundo panel, raio de 16px, borda de 1px line (no escuro, panel e shell têm tons próximos) e a moldura aparecendo em volta, 8px à direita e embaixo. Só o painel rola; o menu e a topbar ficam parados.
-- Celular: sem menu lateral. A topbar mostra o caminho e o botão "Conta" (círculo com a inicial, 44px, `aria-expanded`), que abre o painel da conta logo abaixo dela: diálogo modal com o cartão do usuário, a chave de tema e "Sair", foco preso dentro, Esc, "Fechar" e clique fora fecham, e o foco volta ao botão. A navegação fica na barra inferior com os quatro itens, e o painel de conteúdo encosta nela, com 8px de cada lado.
+- Menu lateral (232px), de cima para baixo: a marca (logo de 28px em accent-solid com o ícone da sacola e "Pedidos" em 16px 600 branco) com o botão "Recolher menu" à direita; a navegação (Pedidos, Clientes, Produtos), itens de 36px em 13px 500 com ícone de 18px, o atual com fundo shell-2, texto branco, ícone em shell-icon-active e `aria-current`; no pé, separado por uma linha, o cartão do usuário (círculo com a inicial em accent-solid, nome e e-mail com reticências; enquanto carrega ou se falhar, "Carregando usuário…" ou "Dados do usuário indisponíveis."), a chave de tema "Claro | Escuro" (`Segmented` em bandeja, com sol e lua) e o "Sair" com o desenho de um item do menu.
+- Recolhível: o botão recolhe para só os ícones (64px) e reabre; leva `aria-expanded`. Recolhido, a marca vira o logo com o botão de expandir embaixo, o nome de cada item fica no `title` e para o leitor de tela, o cartão vira o círculo, a chave de tema vira o botão de ícone e o "Sair" também. A escolha fica guardada no `localStorage` (`menu-recolhido`, em `shared/lib/menu.ts`), como o tema; sem escolha, começa aberto a partir de 1200px e recolhido abaixo disso.
+- Sem barra no topo no desktop: o título da tela aparece uma vez só, dentro da página (`PageHeader`), com a ação principal à direita na mesma linha.
+- Painel de conteúdo: fundo panel, recuado 8px do topo, encostado na direita e na base, com só o canto superior esquerdo arredondado (16px) e borda line no topo e à esquerda (no escuro, panel e shell têm tons próximos). Recuo interno de 24px (32px de lado a partir de 1200px), largura inteira e espaço embaixo para o botão do assistente.
+- Celular: sem menu lateral. A barra do alto mostra a marca e o botão "Conta" (círculo com a inicial, 44px, `aria-expanded`), sem o nome da tela; ele abre o painel da conta logo abaixo: diálogo modal com o cartão do usuário, a chave de tema e "Sair", foco preso dentro, Esc, "Fechar" e clique fora fecham, e o foco volta ao botão. A navegação fica na barra inferior, e o painel de conteúdo encosta nela, de lado a lado, com os cantos de cima arredondados.
 
 Login e cadastro: formulário centralizado até 400px, com o título do card ("Entrar", "Criar conta") sem legenda, senha com botão de mostrar, erro embaixo do campo. No cadastro, a senha tem de 8 a 128 caracteres; no login, só é obrigatória, como no backend, para a tela não contar a regra.
 
@@ -144,11 +164,11 @@ Pedidos: `PageHeader` com o título à esquerda e o botão "Novo pedido" à dire
 
 Detalhe do pedido: painel lateral de 480px por cima da lista, sem perder filtros, na rota `/pedidos/:id` (o link funciona sozinho e o voltar do navegador fecha). Topo com número e selo, dados do pedido (cliente, produto, valor, criado em), e a linha do tempo do histórico de status com data e hora com segundos de cada transição. Esc, "Fechar" e o clique fora fecham, e o foco volta ao número do pedido na lista. As setas para cima e para baixo (e os dois botões do topo) trocam para o pedido anterior ou o seguinte da página. No celular ocupa a tela inteira. Pedido inexistente ou de outra conta mostra o texto da API ("Pedido não encontrado."), sem "Tentar novamente".
 
-Novo pedido: página própria em /pedidos/novo, com o caminho "Pedidos › Novo pedido" na topbar.
+Novo pedido: página própria em /pedidos/novo.
 
 - Cabeçalho do card só com o título "Novo pedido".
 - O card ocupa a largura toda do painel de conteúdo.
-- Um bloco único de campos (`FormSection`), sem título de seção, sem ponto de completo e sem contagem: um embaixo do outro e, a partir de 1200px, lado a lado (cada um com pelo menos 280px, `--form-field-min`).
+- Um bloco único de campos (`FormSection`), sem título de seção, sem ponto de completo e sem contagem, um embaixo do outro.
 - Rótulo sempre visível acima do campo, sem asterisco nem legenda de obrigatório (o obrigatório vai só no `aria-required`), texto de ajuda embaixo em caption muted, erro embaixo do campo em danger.
 - Rodapé (`FormFooter`) no fim do card só com "Cancelar" e "Criar pedido", à direita.
 
@@ -173,7 +193,7 @@ Comportamento:
 - Sair com dados escolhidos pede confirmação dentro da página ("Sair sem criar o pedido?", "Os dados preenchidos serão descartados.", "Continuar editando" e "Descartar pedido"), pelo Cancelar, pelo menu e pelo voltar do navegador. Fechar a aba ou recarregar não pergunta: o único jeito seria o diálogo do navegador.
 - No celular os campos ficam um embaixo do outro, com o rodapé fixo na base da tela.
 
-Clientes e produtos (`/clientes`, `/produtos`): as mesmas peças da lista de pedidos, sem cards nem filtro de status. `PageHeader` com o título e, na mesma linha, "Novo cliente" ou "Novo produto". Busca por nome ("Buscar cliente por nome"), com a mesma espera de 500 ms, e a página na URL, só com o que difere do padrão (20 por página). A ordem é a da API: por nome, sem diferenciar maiúsculas. Contagem ("4 clientes") em cima da tabela e a paginação embaixo (`ListaPaginada`, a mesma da lista de pedidos).
+Clientes e produtos (`/clientes`, `/produtos`): as mesmas peças da lista de pedidos, sem cards nem filtro de status. `PageHeader` com o título e, na mesma linha, "Novo cliente" ou "Novo produto". Busca por nome ("Buscar cliente por nome"), com a mesma espera de 500 ms, e a ordem e a página na URL, só com o que difere do padrão (20 por página, por nome de A a Z). Ordena pelos cabeçalhos, como a lista de pedidos: nome, e-mail (clientes) ou preço (produtos) e data de cadastro; ações não ordenam. Na URL a data é `data`, e a API recebe `criado_em`. Contagem ("4 clientes") em cima da tabela e a paginação embaixo (`ListaPaginada`, a mesma da lista de pedidos).
 
 - Tabela de clientes: nome, e-mail ("—" sem e-mail), data de cadastro (relativa quando é de hoje) e as ações. Tabela de produtos: nome, preço à direita e data de cadastro. No celular a data de cadastro se esconde e a tabela rola de lado dentro do contêiner se precisar. Nome e e-mail longos cortam com reticências, com o texto inteiro no `title`.
 - Cada linha termina com Editar e Excluir (`AcoesDaLinha`): botões de ícone (lápis e lixeira) com o nome do cadastro no nome acessível ("Editar Maria Souza"); a lixeira fica vermelha só no hover e no foco. Homônimos são linhas separadas, e o e-mail (ou o preço) e a data os diferenciam. A linha não abre nada ao clicar: não há detalhe de cadastro.
@@ -191,13 +211,16 @@ Modal de cliente e de produto (`Modal`): um bloco único de campos (`FormSection
 
 Excluir pede confirmação dentro da página (`ConfirmDialog`): "Excluir cliente Maria Souza?", "A exclusão não pode ser desfeita.", "Cancelar" e "Excluir cliente" em danger, com "Excluindo…" durante o envio. Excluído, o diálogo fecha, o toast diz "Cliente excluído" e a lista se atualiza. Cadastro que tem pedido não é excluído: o texto da API ("Cliente com pedidos não pode ser excluído.") aparece dentro do diálogo, que continua aberto. Cadastro que já não existe fecha o diálogo, atualiza a lista e mostra o toast de erro "Cliente não encontrado." com "A lista foi atualizada.". Pedido não tem edição nem exclusão.
 
-Perguntas (`/perguntas`): cabeçalho só com o título e, abaixo, cards empilhados que vão até a borda do painel.
+Assistente (as perguntas não têm tela nem rota): botão redondo de 56px no canto inferior direito de toda tela com sessão, em accent com ícone de conversa branco e `--shadow-fab`, que cresce 5% no hover e mostra a dica "Perguntar sobre os pedidos" (pílula card acima dele) no hover e no foco. Clicar troca o botão pelo painel de conversa no mesmo canto: 400×min(600px, 80vh), raio 20, borda line, `--shadow-chat`, entrando de baixo em 220ms; abaixo de 768px, tela cheia.
 
-- Card da pergunta: campo "Pergunta" (até 300 caracteres, com a ajuda "Até 300 caracteres.") e o botão "Enviar pergunta" ao lado a partir de 768px, embaixo no celular; Enter envia. Embaixo, separados por uma linha, os "Exemplos": as quatro perguntas do enunciado como botões de borda fina (44px no celular), que preenchem o campo e enviam na hora.
-- Enviando: o botão mostra "Consultando…" com spinner, o botão e os exemplos ficam desativados, e no lugar da resposta aparece o esqueleto do card.
-- Resposta: card "Resposta" com o texto em 16px e os números (R$, quantidades, tempos, porcentagens, datas) em accent-strong e negrito. Embaixo, recolhido, "Consultas usadas (n)": cada consulta com o nome ("Contagem de pedidos"), os argumentos numa linha ("periodo: hoje · status: Pendente") e o resultado em JSON, em bloco sunken que rola de lado dentro dele.
-- Erro: alerta danger com o texto da API (com o tempo de espera no 429), e a pergunta pode ser enviada de novo.
-- Desligado (503 com `perguntas.desativado`): painel em warning-soft no topo, com o ícone e o texto da API ("Módulo de perguntas desativado. Configurar a chave do provedor no .env."), e o campo, o botão e os exemplos desativados. A tela só sabe que o módulo está desligado depois da primeira pergunta.
+- Cabeçalho: círculo accent-soft com o ícone, "Assistente" em 14px 600 e o botão de ícone "Fechar assistente". Esc também fecha, e o foco volta ao botão redondo. Ao abrir, o foco vai para o campo.
+- Falas presas ao fim da área (coluna invertida: a mais nova sempre à vista), 14px, até 82% da largura, raio 16 com o canto de quem fala reto (4px): a pergunta à direita em accent-soft; a resposta à esquerda em sunken com borda line. A primeira fala é a saudação "Perguntas sobre os pedidos desta conta, respondidas com os dados dela." e, enquanto a conversa está vazia, as quatro perguntas do enunciado aparecem embaixo como sugestões (botões de borda line-strong, 13px, 32px; 44px no celular) que enviam na hora.
+- Resposta: os números (R$, quantidades, tempos, porcentagens, datas) em accent-strong e 600; embaixo, em 12px muted, a linha recolhível "Consultas: Contagem de pedidos, Soma do valor", que abre cada consulta com os argumentos numa linha e o resultado em JSON, num bloco card que rola de lado dentro do balão.
+- Pensando: balão do assistente com três pontos de 6px pulando em sequência (parados com movimento reduzido); o leitor de tela ouve "Consultando os pedidos…". A região das falas é `role="log"` com `aria-live="polite"`.
+- Campo: o campo do design system, uma linha que cresce até cinco, "Digitar pergunta", até 300 caracteres, com o botão quadrado accent "Enviar pergunta" ao lado (36px; 44px no celular), desativado com o campo vazio ou com uma pergunta em andamento. Enter envia, Shift+Enter quebra a linha.
+- Erro (429, 503 e os outros): balão à esquerda em danger-soft com borda e texto danger, com o texto da API (e o tempo de espera no 429); a pergunta pode ser feita de novo.
+- Desligado (`GET /analytics/ask/status` com `ativo: false`, consultado quando o painel abre, ou 503 com `perguntas.desativado`): aviso warning-soft abaixo da saudação com o ícone e o texto "Módulo de perguntas desativado. Configurar a chave do provedor no .env.", e o campo, o enviar e as sugestões travados.
+- A conversa fica só em memória: continua ao fechar e abrir o painel e some ao recarregar ou sair.
 
 Estados obrigatórios em toda tela: primeira carga com esqueleto no formato do conteúdo; atualizando com o conteúdo antigo a 55% e "Atualizando…"; vazio com título, uma frase e a ação; erro dizendo o que houve e o que fazer, só no bloco que falhou. Abaixo de 300ms não aparece carregamento.
 
@@ -205,11 +228,13 @@ Ação destrutiva pede confirmação dentro da página, nunca com o confirm() do
 
 ## Toast
 
-Canto inferior direito, acima da barra inferior no celular. Entra subindo 8px em 180ms (`--duracao-curta`). Some em 5 segundos, pausa com o mouse ou o foco em cima, no máximo 3 empilhados, o mais novo embaixo. Cada um tem o botão de ícone "Fechar aviso".
+Na camada mais alta (`--camada-toast`), acima do assistente, dos modais e das confirmações. Canto inferior direito, acima do botão do assistente (e da barra inferior no celular), com até 400px de largura. Entra subindo 8px em 180ms (`--duracao-curta`). Some em 5 segundos, pausa com o mouse ou o foco em cima, no máximo 3 empilhados, o mais novo embaixo. Cada um tem o botão de ícone "Fechar aviso".
 
-Mudança de status: fundo shell, texto branco, ponto na cor do status. Primeira linha "Pedido #A1B2C3 · Processando", segunda linha com o cliente e o produto em texto secundário. Clicar abre o detalhe do pedido.
+Desenho: raio 8, `--shadow-pop`, 13px, no tema oposto ao da página (escuro na página clara, claro na página escura), pelo `data-theme` do próprio aviso.
 
-Sucesso de ação: fundo shell, texto no particípio ("Pedido criado").
+Mudança de status: primeira linha "Pedido #A1B2C3 · Processando" com o ponto na cor do status (`ponto`: warning, info ou success), segunda linha com o cliente e o produto em 12px muted. Clicar abre o detalhe do pedido.
+
+Sucesso de ação: texto no particípio ("Pedido criado").
 
 Erro: fundo danger-solid, texto branco, com o que houve e a correção.
 
@@ -253,35 +278,8 @@ Exemplos:
 
 ## Variáveis CSS
 
-```css
-:root {
-  --shell: #0B0F1C; --shell-2: #161B2B;
-  --panel: #F5F7FB; --card: #FFFFFF; --sunken: #EEF1F7; --tray: #E8ECF4;
-  --line: #DDE2EC; --line-strong: #8A93A6;
-  --ink: #0D1220; --muted: #5B6478; --on-accent: #FFFFFF;
-  --accent: #1F51FF; --accent-solid: #1F51FF; --accent-hover: #1846F3;
-  --accent-strong: #1846F3; --accent-soft: #E8EFFF;
-  --success: #12A150; --success-strong: #0E7A3D; --success-soft: #E6F6EC;
-  --warning: #B07800; --warning-strong: #8A5A00; --warning-soft: #FFF4DB;
-  --danger: #C42A1E; --danger-solid: #C0271B; --danger-soft: #FDECEA;
-  --info: #0891B2; --info-strong: #0B6E82; --info-soft: #E3F6FA;
-  --shadow-pop: 0 8px 24px rgba(11, 15, 28, .18);
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
-  --destaque-de-linha: color-mix(in srgb, var(--accent) 24%, var(--card));
-}
-[data-theme="dark"] {
-  --panel: #0E1220; --card: #151A2A; --sunken: #1D2335; --tray: #0A0D18;
-  --line: #262D42; --line-strong: #5E6888;
-  --ink: #EEF1F8; --muted: #9BA3B8;
-  --accent: #4F78FF; --accent-strong: #8DAAFF; --accent-soft: #16224F;
-  --success: #22C55E; --success-strong: #4ADE80; --success-soft: #0F2A1B;
-  --warning: #F5B400; --warning-strong: #F5C451; --warning-soft: #2E2410;
-  --danger: #FF7A6B; --danger-soft: #3A1512;
-  --info: #22B8D6; --info-strong: #5CD3EA; --info-soft: #0E2830;
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .5);
-}
-```
+Os valores estão em `frontend/src/shared/styles/tokens.css`, agrupados como as tabelas acima: cor por tema (`:root` e `[data-theme="light"]` para o claro, `[data-theme="dark"]` para o escuro), tokens da casca, espaço, raio, controles, medidas, camadas, assistente, tipografia e movimento.
 
 O tema segue o sistema operacional na primeira visita e fica salvo depois da troca manual.
 
-O foco visível é um contorno sólido de 2px em `--accent`, definido em `base.css`: o `--focus-ring` translúcido sozinho fica abaixo de 3:1. As medidas sem cor (ícone, ponto de status, avatar, menu aberto e fechado, topbar, barra inferior, largura do formulário de acesso, largura mínima de campo do formulário, painel lateral, largura do modal, linha da tabela, altura máxima da lista do seletor, texto de campo no celular) e as de movimento (durações e curvas) também são tokens, em `tokens.css`.
+O foco visível é um contorno sólido de 2px em `--accent`, definido em `base.css`; nos campos, o foco é a borda accent com o anel `--focus-ring` (3px em accent-soft).

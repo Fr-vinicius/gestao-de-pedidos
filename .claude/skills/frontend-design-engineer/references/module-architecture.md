@@ -41,15 +41,15 @@ Regra: se não sabe nada do negócio, é global. Se sabe o que é pedido, client
 ```
 src/shared/
   ui/                         componentes do design system, sem regra de negócio
-    Button/                   primary, outline, ghost, danger · estado carregando · 44px no celular, 36px a partir de 768px
+    Button/                   primary, outline, ghost, danger · tamanho md (36px) ou sm (32px) · estado carregando · 44px no celular
     IconButton/
     TextField/                rótulo, ajuda, erro, obrigatório
     MoneyField/               campo de R$ com máscara
     Select/                   dropdown simples
     Combobox/                 dropdown com busca
-    Checkbox/, Switch/, Segmented/
+    Segmented/                bandeja (a chave de tema) ou chips (a barra de filtros)
     SearchInput/
-    FormSection/              o bloco de campos do formulário (um embaixo do outro; lado a lado a partir de 1200px)
+    FormSection/              o bloco de campos do formulário, um embaixo do outro
     FormFooter/               as ações: Cancelar e a ação principal
     Modal/                    diálogo de formulário curto: foco preso, Esc e clique fora fecham (menos durante o envio), foco devolvido
     ConfirmDialog/            confirmação dentro da página, com o erro da ação dentro dele e o estado confirmando
@@ -63,7 +63,7 @@ src/shared/
     Alert/, EmptyState/, ErrorState/, Skeleton/, Spinner/
     PageHeader/               só o título da página, sem legenda
     KpiCard/
-    AppShell/                 menu lateral recolhível, topbar com o caminho, painel de conteúdo; no celular, barra inferior e painel da conta
+    AppShell/                 menu lateral recolhível (escolha guardada), painel de conteúdo em largura inteira; no celular, barra do alto com a marca, barra inferior e painel da conta
   model/
     dinheiro.ts               a máscara do campo de R$ (dígitos como centavos, texto colado)
     escolhaDeCadastro.ts      a união { tipo: 'existente', id, nome } | { tipo: 'texto', nome } e a comparação de nomes da API
@@ -74,6 +74,10 @@ src/shared/
     formatadores.ts           moeda, número, decimal, data, data com segundos, data relativa (sempre pt-BR)
     idempotencia.ts           gerar a chave de idempotência
     foco.ts                   focáveis e Tab preso dentro de diálogo
+    tema.ts, menu.ts          as duas preferências guardadas no localStorage: o tema e o menu recolhido
+  styles/
+    tokens.css, base.css      os tokens dos dois temas, as camadas e a base global
+    campo.module.css          o visual único de campo, composto (composes) pelos campos do ui/
   api/
     http.ts                   cliente base (get, post, put, delete): token em memória, refresh, ProblemDetails, Idempotency-Key, totais da lista nos headers
     sse.ts                    stream de SSE via fetch com o token: renova, reconecta com espera crescente e avisa a queda
@@ -160,6 +164,6 @@ const criar = useCriarPedido();
 const enviar = form.handleSubmit((dados) => criar.enviar(dados, { aoCriar, aoFalhar }));
 ```
 
-Rotas: `/entrar`, `/cadastro`, `/pedidos`, `/pedidos/novo`, `/pedidos/:id` (abre a lista com o painel lateral), `/clientes`, `/produtos`, `/perguntas`.
+Rotas: `/entrar`, `/cadastro`, `/pedidos`, `/pedidos/novo`, `/pedidos/:id` (abre a lista com o painel lateral), `/clientes`, `/produtos`. As perguntas não têm rota: o `Assistente` (exportado por `analises/index.ts`) fica no `LayoutDoApp`, em todas as telas com sessão, e guarda a conversa só em memória (some ao recarregar ou sair).
 
 Tempo real: o `TempoRealDePedidos` (exportado por `pedidos/index.ts`) fica no `LayoutDoApp`, que só existe com sessão. Ele mantém o stream (um por aba, fechado ao sair), aplica cada aviso no cache do TanStack Query, mostra o toast e diz às telas, por contexto, se o tempo real está de pé; com ele fora, as consultas da tela se repetem a cada 3 segundos (`refetchInterval`).
