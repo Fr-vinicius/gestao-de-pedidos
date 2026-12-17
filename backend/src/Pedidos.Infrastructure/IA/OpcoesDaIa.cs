@@ -9,7 +9,7 @@ public sealed class OpcoesDaIa
     public const string Secao = "IA";
     public const string VariavelDaChave = "ANTHROPIC_API_KEY";
 
-    public string Modelo { get; set; } = "claude-opus-5-5";
+    public string Modelo { get; set; } = "claude-haiku-5-5";
 
     public string? ChaveDaApi { get; set; }
 }

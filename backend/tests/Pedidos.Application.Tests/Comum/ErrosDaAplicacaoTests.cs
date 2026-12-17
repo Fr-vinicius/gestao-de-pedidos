@@ -41,13 +41,15 @@ public sealed class ErrosDaAplicacaoTests
         { ErrosDePerguntas.LimiteDeConsultas, TipoDeErro.Indisponivel, "perguntas.limite_de_consultas" },
         { ErrosDePerguntas.RespostaIncompleta, TipoDeErro.Indisponivel, "perguntas.resposta_incompleta" },
         { ErrosDeArgumento.NaoEObjeto, TipoDeErro.Validacao, "analises.argumento_invalido" },
-        { ErrosDeArgumento.DatasForaDoPersonalizado, TipoDeErro.Validacao, "analises.argumento_invalido" },
         { ErrosDeArgumento.DatasDoPersonalizado, TipoDeErro.Validacao, "analises.argumento_invalido" },
         { ErrosDeArgumento.IntervaloInvertido, TipoDeErro.Validacao, "analises.argumento_invalido" },
-        { ErrosDeArgumento.CampoDesconhecido("conta_id"), TipoDeErro.Validacao, "analises.argumento_invalido" },
-        { ErrosDeArgumento.CampoObrigatorio("periodo"), TipoDeErro.Validacao, "analises.argumento_invalido" },
-        { ErrosDeArgumento.ValorInvalido("periodo", "hoje"), TipoDeErro.Validacao, "analises.argumento_invalido" },
-        { ErrosDeArgumento.FerramentaDesconhecida("apagar_pedidos"), TipoDeErro.Validacao, "analises.ferramenta_desconhecida" },
+        { ErrosDeArgumento.CampoDesconhecido("conta_id", ["periodo"]), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.CampoObrigatorio("periodo", ["hoje"]), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.OpcaoInvalida("periodo", ["hoje"]), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.InteiroInvalido("limite", 10), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.DataInvalida("de"), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.FerramentaDesconhecida("apagar_pedidos", ["contar_pedidos"]), TipoDeErro.Validacao, "analises.ferramenta_desconhecida" },
+        { ErrosDeArgumento.ChamadaRepetida(ErrosDeArgumento.NaoEObjeto), TipoDeErro.Validacao, "analises.chamada_repetida" },
     };
 
     [Theory]

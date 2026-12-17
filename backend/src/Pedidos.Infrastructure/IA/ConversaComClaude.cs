@@ -16,7 +16,6 @@ namespace Pedidos.Infrastructure.IA;
 /// </summary>
 public sealed class ConversaComClaude : IConversaComModelo
 {
-    // Opus 5.5 não desliga o raciocínio; o esforço baixo basta para escolher ferramenta e repetir números.
     // O teto cobre o raciocínio e a resposta curta: passar dele é resposta cortada, e não chamada maior.
     private const int MaximoDeTokens = 4096;
 
@@ -25,8 +24,9 @@ public sealed class ConversaComClaude : IConversaComModelo
 
     private readonly AnthropicClient _cliente;
     private readonly string _modelo;
+    private readonly PerfilDoModelo _perfil;
     private readonly ILogger _logger;
-    private readonly string _sistema;
+    private readonly List<BetaTextBlockParam> _sistema;
     private readonly List<BetaToolUnion> _ferramentas;
     private readonly List<BetaMessageParam> _mensagens;
 
@@ -34,8 +34,9 @@ public sealed class ConversaComClaude : IConversaComModelo
     {
         _cliente = cliente;
         _modelo = modelo;
+        _perfil = PerfilDoModelo.De(modelo);
         _logger = logger;
-        _sistema = instrucoes.Sistema;
+        _sistema = [new() { Text = instrucoes.Sistema }, new() { Text = instrucoes.Contexto }];
         _ferramentas = [.. instrucoes.Ferramentas.Select(Ferramenta)];
         _mensagens = [new BetaUserMessageParam { Content = instrucoes.Pergunta }];
     }
@@ -88,17 +89,24 @@ public sealed class ConversaComClaude : IConversaComModelo
         return Converter(resposta);
     }
 
-    private MessageCreateParams Parametros() => new()
+    // Sem perfil com reserva, nem o parâmetro nem o beta vão: o Haiku 5.5 não tem modelo de reserva.
+    private MessageCreateParams Parametros()
     {
-        Model = _modelo,
-        MaxTokens = MaximoDeTokens,
-        System = _sistema,
-        Messages = _mensagens,
-        Tools = _ferramentas,
-        OutputConfig = new BetaOutputConfig { Effort = Effort.Low },
-        Betas = [BetaDoModeloDeReserva],
-        Fallbacks = new Default(),
-    };
+        var parametros = new MessageCreateParams
+        {
+            Model = _modelo,
+            MaxTokens = MaximoDeTokens,
+            System = _sistema,
+            Messages = _mensagens,
+            Tools = _ferramentas,
+            OutputConfig = new BetaOutputConfig { Effort = PerfilDoModelo.Esforco },
+            Thinking = _perfil.Thinking,
+        };
+
+        return _perfil.ComReserva
+            ? parametros with { Betas = [BetaDoModeloDeReserva], Fallbacks = new Default() }
+            : parametros;
+    }
 
     // Confere sempre por que o modelo parou antes de ler o conteúdo: a recusa chega com HTTP 200, e um
     // pedido de ferramenta cortado no limite pode parecer um JSON válido.

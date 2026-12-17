@@ -47,17 +47,23 @@ public static class CamposDeArgumento
         ["valor"] = CriterioDoRanking.Valor,
     };
 
+    /// <summary>O status, com o que a pergunta diz ligado ao valor: "pendentes" é Pendente, e assim por diante.</summary>
     public static (string Nome, JsonObject Esquema) CampoDeStatus(string descricao) =>
-        (Status, Opcoes(StatusDosPedidos.Keys, descricao));
+        (Status, Opcoes(
+            StatusDosPedidos.Keys,
+            $"{descricao} Pergunta sobre pedidos pendentes, em processamento ou finalizados envia Pendente, Processando ou Finalizado."));
 
-    /// <summary>O período e as duas datas do personalizado, que toda ferramenta aceita.</summary>
+    /// <summary>
+    /// O período e as duas datas do personalizado, que toda ferramenta aceita. As descrições dizem que as
+    /// datas só valem no personalizado: nos outros períodos o servidor as ignora.
+    /// </summary>
     public static IEnumerable<(string Nome, JsonObject Esquema)> CamposDoPeriodo() =>
     [
         (Periodo, Opcoes(
             Periodos.Keys,
-            "Período pela data de criação do pedido, no fuso America/Sao_Paulo. Escolher pelo nome; o servidor calcula as datas.")),
-        (De, Data("Primeiro dia, só com periodo personalizado.")),
-        (Ate, Data("Último dia, só com periodo personalizado. Depois de hoje, vale hoje.")),
+            "Período pela data de criação do pedido, no fuso America/Sao_Paulo. Escolher pelo nome; o servidor calcula as datas. Pergunta sem período usa tudo.")),
+        (De, Data("Primeiro dia, AAAA-MM-DD. Obrigatório com periodo personalizado; com os outros períodos, ignorado.")),
+        (Ate, Data("Último dia, AAAA-MM-DD. Obrigatório com periodo personalizado; com os outros períodos, ignorado. Depois de hoje, vale hoje.")),
     ];
 
     public static (string Nome, JsonObject Esquema) CampoDeOrdem() =>
@@ -73,11 +79,21 @@ public static class CamposDeArgumento
             ["description"] = $"Quantos itens devolver, de 1 a {maximo}. Sem limite, {padrao}. Acima de {maximo}, o servidor devolve {maximo}.",
         });
 
-    /// <summary>O schema estrito: nenhum campo além dos listados, e os obrigatórios marcados.</summary>
+    /// <summary>
+    /// O schema estrito: nenhum campo além dos listados, os obrigatórios marcados e declarados antes dos
+    /// opcionais, cada grupo na ordem recebida.
+    /// </summary>
+    /// <remarks>
+    /// Com strict, o modelo escreve os campos na ordem do schema, e o opcional declarado antes do
+    /// obrigatório deixa de ser alcançável: visto com a chave em 17/12/2026, o status antes do periodo
+    /// nunca chegava, e no lugar dele vinha um "ate" com data inventada. O custo é a ordem não ser a de
+    /// leitura (periodo antes de status), e por isso ela é imposta aqui, para toda ferramenta.
+    /// </remarks>
     public static JsonElement Esquema(IEnumerable<string> obrigatorios, IEnumerable<(string Nome, JsonObject Esquema)> campos)
     {
+        var exigidos = obrigatorios.ToList();
         var propriedades = new JsonObject();
-        foreach (var (nome, esquema) in campos)
+        foreach (var (nome, esquema) in campos.OrderBy(campo => exigidos.Contains(campo.Nome) ? 0 : 1))
         {
             propriedades[nome] = esquema;
         }
@@ -86,7 +102,7 @@ public static class CamposDeArgumento
         {
             ["type"] = "object",
             ["properties"] = propriedades,
-            ["required"] = new JsonArray([.. obrigatorios.Select(nome => JsonValue.Create(nome))]),
+            ["required"] = new JsonArray([.. exigidos.Select(nome => JsonValue.Create(nome))]),
             ["additionalProperties"] = false,
         });
     }

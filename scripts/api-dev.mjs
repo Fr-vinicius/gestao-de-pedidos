@@ -47,6 +47,8 @@ const api = spawn('dotnet run --project src/Pedidos.Api --launch-profile http', 
     Jwt__SigningKey: env.JWT_SIGNING_KEY,
     Jwt__Issuer: env.JWT_ISSUER,
     Jwt__Audience: env.JWT_AUDIENCE,
+    ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY ?? '',
+    IA__Modelo: env.IA_MODELO || 'claude-haiku-5-5',
   },
 });
 

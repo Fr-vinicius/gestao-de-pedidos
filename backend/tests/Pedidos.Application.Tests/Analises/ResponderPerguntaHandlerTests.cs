@@ -7,6 +7,7 @@ using Pedidos.Application.Comum;
 using Pedidos.Application.Tests.Analises.Suporte;
 using Pedidos.Application.Tests.Suporte;
 using Pedidos.Domain.Comum;
+using Pedidos.Domain.Pedidos;
 using Pedidos.IntegrationTests.Suporte;
 using Shouldly;
 using static Pedidos.IntegrationTests.Suporte.PassoDoRoteiro;
@@ -36,6 +37,7 @@ public sealed class ResponderPerguntaHandlerTests
         var instrucoes = _modelo.Conversas.ShouldHaveSingleItem().Instrucoes;
         instrucoes.Pergunta.ShouldBe(Pergunta);
         instrucoes.Sistema.ShouldBe(PromptDoSistema.Texto);
+        instrucoes.Contexto.ShouldBe("Hoje é 17/12/2026 (quinta-feira), fuso America/Sao_Paulo.");
         instrucoes.Ferramentas.Select(ferramenta => ferramenta.Nome).ShouldBe(
         [
             "contar_pedidos", "somar_valor_pedidos", "tempo_medio_aprovacao", "listar_pedidos", "ranking_produtos", "ranking_clientes",
@@ -95,7 +97,7 @@ public sealed class ResponderPerguntaHandlerTests
         _consulta.IntervaloPedido.ShouldBeNull();
         var recebido = _modelo.Conversas.Single().Voltas[1].Recebido.ShouldHaveSingleItem();
         recebido.ComErro.ShouldBeTrue();
-        recebido.Conteudo.ShouldBe("""{"erro":"Campo conta_id não existe nesta ferramenta."}""");
+        recebido.Conteudo.ShouldBe("""{"erro":"Campo conta_id não existe nesta ferramenta. Campos aceitos: periodo, status, de, ate."}""");
     }
 
     [Fact]
@@ -107,7 +109,100 @@ public sealed class ResponderPerguntaHandlerTests
 
         var recebido = _modelo.Conversas.Single().Voltas[1].Recebido.ShouldHaveSingleItem();
         recebido.ComErro.ShouldBeTrue();
-        recebido.Conteudo.ShouldBe("""{"erro":"Ferramenta apagar_pedidos não existe."}""");
+        recebido.Conteudo.ShouldStartWith("""{"erro":"Ferramenta apagar_pedidos não existe. Usar uma destas: contar_pedidos,""");
+    }
+
+    // A falha real de 17/12/2026: "tudo" com datas e o status. As datas são ignoradas e o número volta.
+    [Fact]
+    public async Task Periodo_tudo_com_datas_e_status_responde_com_o_numero()
+    {
+        _modelo.Quando(
+            Pergunta,
+            PedirFerramentas(("contar_pedidos", new { periodo = "tudo", status = "Pendente", de = "2026-01-01", ate = "2026-12-17" })),
+            Responder(resultados => $"Há {resultados[0].GetProperty("quantidade").GetInt32()} pedidos pendentes."));
+
+        var resultado = await PerguntarAsync();
+
+        resultado.Valor.Texto.ShouldBe("Há 12 pedidos pendentes.");
+        resultado.Valor.Consultas.ShouldHaveSingleItem().Ferramenta.ShouldBe("contar_pedidos");
+        _consulta.StatusPedido.ShouldBe(StatusDoPedido.Pendente);
+        _consulta.IntervaloPedido.ShouldBe(Intervalo.Tudo);
+    }
+
+    // Repetir a chamada recusada não roda a ferramenta de novo: volta o mesmo erro, dizendo que é repetição.
+    // A comparação é do JSON, e não do texto: a ordem dos campos não muda nada.
+    [Fact]
+    public async Task Chamada_igual_a_uma_recusada_volta_o_erro_que_ensina_sem_executar()
+    {
+        _modelo.Quando(
+            Pergunta,
+            PedirFerramentas(("contar_pedidos", new { periodo = "personalizado", status = "Pendente" })),
+            PedirFerramentas(("contar_pedidos", new { status = "Pendente", periodo = "personalizado" })),
+            PedirFerramentas(("contar_pedidos", new { periodo = "tudo", status = "Pendente" })),
+            Responder(resultados => $"Há {resultados[0].GetProperty("quantidade").GetInt32()} pedidos pendentes."));
+
+        var resultado = await PerguntarAsync();
+
+        resultado.Valor.Texto.ShouldBe("Há 12 pedidos pendentes.");
+        resultado.Valor.Voltas.ShouldBe(4);
+        var voltas = _modelo.Conversas.Single().Voltas;
+        var recusa = voltas[1].Recebido.ShouldHaveSingleItem();
+        recusa.ComErro.ShouldBeTrue();
+        recusa.Conteudo.ShouldBe(
+            """{"erro":"Período personalizado exige de e ate, no formato AAAA-MM-DD. Exemplo: {\"periodo\":\"personalizado\",\"de\":\"2026-12-01\",\"ate\":\"2026-12-15\"}. Sem datas, usar outro período, como {\"periodo\":\"tudo\"}."}""");
+        var repetida = voltas[2].Recebido.ShouldHaveSingleItem();
+        repetida.ComErro.ShouldBeTrue();
+        repetida.Conteudo.ShouldStartWith("""{"erro":"Chamada igual a uma já recusada nesta pergunta, não executada. Período personalizado exige de e ate""");
+        repetida.Conteudo.ShouldEndWith("""Corrigir os argumentos antes de chamar de novo."}""");
+        voltas[3].Recebido.ShouldHaveSingleItem().ComErro.ShouldBeFalse();
+    }
+
+    // 23h de 17/12 em São Paulo já é 18/12 em UTC: a data que o modelo recebe é a da loja.
+    [Fact]
+    public async Task A_data_de_hoje_e_a_de_sao_paulo_pelo_relogio_injetado()
+    {
+        _relogio.SetUtcNow(new DateTimeOffset(2026, 12, 18, 2, 0, 0, TimeSpan.Zero));
+        _modelo.Quando(Pergunta, Responder("Hoje foram criados 12 pedidos."));
+
+        await PerguntarAsync();
+
+        _modelo.Conversas.Single().Instrucoes.Contexto.ShouldBe("Hoje é 17/12/2026 (quinta-feira), fuso America/Sao_Paulo.");
+    }
+
+    // A mesma consulta pedida de novo não vai ao banco: volta o resultado anterior com a nota de repetição,
+    // e as consultas da resposta não a repetem.
+    [Fact]
+    public async Task Chamada_igual_a_uma_ja_feita_repete_o_resultado_sem_consultar_de_novo()
+    {
+        _modelo.Quando(
+            Pergunta,
+            PedirFerramentas(("somar_valor_pedidos", new { periodo = "este_mes", status = "Finalizado" })),
+            PedirFerramentas(("somar_valor_pedidos", new { status = "Finalizado", periodo = "este_mes" })),
+            Responder(resultados => $"Os finalizados somam {resultados[0].GetProperty("total_formatado").GetString()}."));
+
+        var resultado = await PerguntarAsync();
+
+        resultado.Valor.Texto.ShouldBe("Os finalizados somam R$ 2.874,30.");
+        resultado.Valor.Voltas.ShouldBe(3);
+        resultado.Valor.Consultas.ShouldHaveSingleItem();
+        _consulta.Leituras.ShouldBe(1);
+        var repetida = _modelo.Conversas.Single().Voltas[2].Recebido.ShouldHaveSingleItem();
+        repetida.ComErro.ShouldBeFalse();
+        repetida.Conteudo.ShouldBe(
+            """{"nota":"Mesma consulta já feita nesta pergunta; resultado anterior repetido.","total":2874.30,"total_formatado":"R$ 2.874,30"}""");
+    }
+
+    [Fact]
+    public async Task Modelo_que_repete_a_chamada_recusada_para_no_limite_de_rodadas()
+    {
+        _modelo.Quando(Pergunta, PedirFerramentas(("contar_pedidos", new { periodo = "semana" })));
+
+        var resultado = await PerguntarAsync();
+
+        resultado.Erro.ShouldBe(ErrosDePerguntas.LimiteDeConsultas);
+        var recebidos = _modelo.Conversas.Single().Voltas.SelectMany(volta => volta.Recebido).ToList();
+        recebidos.Count.ShouldBe(ResponderPerguntaHandler.MaximoDeRodadas);
+        recebidos.Skip(1).ShouldAllBe(recebido => recebido.Conteudo.Contains("Chamada igual a uma já recusada"));
     }
 
     [Fact]
@@ -121,6 +216,7 @@ public sealed class ResponderPerguntaHandlerTests
         var voltas = _modelo.Conversas.Single().Voltas;
         voltas.Count.ShouldBe(ResponderPerguntaHandler.MaximoDeRodadas + 1);
         voltas.Count(volta => volta.Recebido.Count > 0).ShouldBe(ResponderPerguntaHandler.MaximoDeRodadas);
+        _consulta.Leituras.ShouldBe(1, "a mesma consulta repetida conta no limite, mas só vai ao banco uma vez.");
     }
 
     [Fact]

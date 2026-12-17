@@ -21,7 +21,7 @@ export function MensagensDaConversa({ conversa, aoEscolherSugestao }: MensagensD
     <div className={estilos.area} role="log" aria-live="polite" aria-label="Conversa">
       <div className={estilos.falas}>
         <p className={`${estilos.balao} ${estilos.doAssistente}`}>
-          Perguntas sobre os pedidos desta conta, respondidas com os dados dela.
+          Posso responder perguntas sobre os pedidos desta conta.
         </p>
 
         {desativado && (

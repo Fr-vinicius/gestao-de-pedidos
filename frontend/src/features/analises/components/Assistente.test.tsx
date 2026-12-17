@@ -108,9 +108,7 @@ describe('Assistente', () => {
       '300',
     );
     expect(
-      within(painel).getByText(
-        'Perguntas sobre os pedidos desta conta, respondidas com os dados dela.',
-      ),
+      within(painel).getByText('Posso responder perguntas sobre os pedidos desta conta.'),
     ).toBeInTheDocument();
     const sugestoes = within(within(painel).getByRole('list', { name: 'Sugestões' })).getAllByRole(
       'button',

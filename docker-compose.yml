@@ -92,7 +92,7 @@ services:
       # IP do proxy, e o limite de requisições por IP seria um só para todo mundo.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      IA__Modelo: ${IA_MODELO:-claude-opus-5-5}
+      IA__Modelo: ${IA_MODELO:-claude-haiku-5-5}
     depends_on:
       migrator:
         condition: service_completed_successfully

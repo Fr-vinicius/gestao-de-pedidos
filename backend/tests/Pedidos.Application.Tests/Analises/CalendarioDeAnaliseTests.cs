@@ -46,5 +46,15 @@ public sealed class CalendarioDeAnaliseTests
         calendario.Calcular(PeriodoDeAnalise.Tudo, null, null).Valor.ShouldBe(Intervalo.Tudo);
     }
 
+    [Fact]
+    public void Datas_so_contam_no_personalizado()
+    {
+        var calendario = CalendarioEm(new DateTimeOffset(2027, 1, 10, 15, 0, 0, TimeSpan.Zero));
+
+        var resultado = calendario.Calcular(PeriodoDeAnalise.Tudo, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
+
+        resultado.Valor.ShouldBe(Intervalo.Tudo);
+    }
+
     private static CalendarioDeAnalise CalendarioEm(DateTimeOffset agora) => new(new FakeTimeProvider(agora));
 }

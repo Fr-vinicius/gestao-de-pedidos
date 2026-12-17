@@ -640,7 +640,7 @@ Decidido por padrão:
 | PROCESSAMENTO_ESPERA_SEGUNDOS | 5 | espera do worker |
 | SEED_DEMO | true | cria as contas de demonstração |
 | DEMO_EMAIL_1 / DEMO_SENHA_1 / DEMO_EMAIL_2 / DEMO_SENHA_2 | só para demonstração | contas de demonstração |
-| ANTHROPIC_API_KEY / IA_MODELO | vazio / claude-opus-5-5 | módulo de IA (opcional) |
+| ANTHROPIC_API_KEY / IA_MODELO | vazio / claude-haiku-5-5 | módulo de IA (opcional) |
 | OTEL_EXPORTER_OTLP_ENDPOINT | http://observabilidade:18889 | traces, métricas e logs |
 
 O `.env` real está no `.gitignore`. O README explica como copiar o `.env.example`. A chave do JWT do exemplo serve só para rodar localmente.
