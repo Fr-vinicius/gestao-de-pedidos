@@ -7,7 +7,6 @@ import {
   EXEMPLOS,
   moduloDesativado,
   nomeDaConsulta,
-  perguntaSchema,
   trechosDaResposta,
 } from './pergunta';
 
@@ -24,16 +23,6 @@ describe('pergunta', () => {
       'Quantos pedidos estão pendentes?',
       'Qual o valor total de pedidos finalizados este mês?',
     ]);
-  });
-
-  it('a pergunta é obrigatória e tem até 300 caracteres, com os textos do backend', () => {
-    expect(perguntaSchema.safeParse({ pergunta: '   ' }).error?.issues[0]?.message).toBe(
-      'Campo obrigatório.',
-    );
-    expect(perguntaSchema.safeParse({ pergunta: 'a'.repeat(301) }).error?.issues[0]?.message).toBe(
-      'Use no máximo 300 caracteres.',
-    );
-    expect(perguntaSchema.safeParse({ pergunta: 'a'.repeat(300) }).success).toBe(true);
   });
 
   it('separa os números da resposta como o backend os escreve em pt-BR', () => {

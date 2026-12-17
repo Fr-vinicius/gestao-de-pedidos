@@ -1,0 +1,187 @@
+/* Botão e painel ficam na camada do assistente (--camada-assistente), abaixo só do toast, que se
+   posiciona acima do botão pelos mesmos tokens. No celular o botão sobe acima da barra inferior. */
+.botao {
+  position: fixed;
+  right: var(--assistente-lado);
+  bottom: var(--assistente-base);
+  z-index: var(--camada-assistente);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--assistente-botao);
+  height: var(--assistente-botao);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent-solid);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-fab);
+  cursor: pointer;
+  transition: transform var(--duracao-curta) var(--curva-saida);
+}
+
+.botao:hover {
+  transform: scale(1.05);
+}
+
+.botao:focus-visible {
+  outline: 2px solid var(--accent-solid);
+  outline-offset: 3px;
+}
+
+/* A dica aparece acima do botão, alinhada à direita dele, ao passar o mouse ou com o foco do teclado. */
+.dica {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: var(--space-2);
+  padding: 6px var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duracao-curta) var(--curva-saida);
+}
+
+.botao:hover .dica,
+.botao:focus-visible .dica {
+  opacity: 1;
+}
+
+/* Tela cheia no celular; a partir de 768px, a janela de 400px no canto, onde estava o botão. */
+.painel {
+  position: fixed;
+  inset: 0;
+  z-index: var(--camada-assistente);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--card);
+  color: var(--ink);
+  animation: subir var(--duracao-media) var(--curva-saida);
+}
+
+.painel:focus-visible {
+  outline: none;
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-6)) scale(0.97);
+  }
+}
+
+.cabecalho {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.marca {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--avatar);
+  height: var(--avatar);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.titulo {
+  flex: 1;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+}
+
+.rodape {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+/* O campo do design system, mais alto quando a pergunta quebra linha (até cinco linhas). A altura e o
+   recuo de cima e de baixo ficam no seletor com o rodapé, que vence o .entrada composto sem depender da
+   ordem dos arquivos; os recuos dos lados continuam os do campo. */
+.campo {
+  composes: entrada from '../../../shared/styles/campo.module.css';
+  flex: 1;
+  max-height: calc(var(--leading-body) * 5 + var(--space-6));
+  resize: none;
+  field-sizing: content;
+}
+
+.rodape .campo {
+  height: auto;
+  min-height: var(--control-lg);
+  padding-top: calc((var(--control-lg) - var(--leading-body) - 2px) / 2);
+  padding-bottom: calc((var(--control-lg) - var(--leading-body) - 2px) / 2);
+}
+
+.enviar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-lg);
+  height: var(--control-lg);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent-solid);
+  color: var(--on-accent);
+  cursor: pointer;
+  transition: background-color var(--duracao-curta) var(--curva-saida);
+}
+
+.enviar:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.enviar:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.enviar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (min-width: 768px) {
+  .painel {
+    inset: auto var(--assistente-lado) var(--assistente-base) auto;
+    width: var(--assistente-largura);
+    height: var(--assistente-altura);
+    padding-bottom: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-chat);
+  }
+
+  .rodape .campo {
+    min-height: var(--control-md);
+    padding-top: calc((var(--control-md) - var(--leading-body) - 2px) / 2);
+    padding-bottom: calc((var(--control-md) - var(--leading-body) - 2px) / 2);
+  }
+
+  .enviar {
+    width: var(--control-md);
+    height: var(--control-md);
+  }
+}

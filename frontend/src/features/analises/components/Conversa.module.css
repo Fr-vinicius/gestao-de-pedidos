@@ -1,0 +1,209 @@
+/* Coluna invertida: o conteúdo fica preso ao fim da área, e a fala nova aparece sem rolar por código. */
+.area {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  overscroll-behavior: contain;
+}
+
+.falas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* O canto reto fica do lado de quem fala: à direita a pergunta, à esquerda o assistente. */
+.balao {
+  width: fit-content;
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: var(--radius-xl);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.daPessoa {
+  margin-left: auto;
+  border-top-right-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.doAssistente {
+  border: 1px solid var(--line);
+  border-top-left-radius: var(--radius-sm);
+  background: var(--sunken);
+}
+
+.deErro {
+  border: 1px solid var(--danger);
+  border-top-left-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.numero {
+  color: var(--accent-strong);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.consultas {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: normal;
+}
+
+.resumo {
+  cursor: pointer;
+}
+
+.resumo:hover {
+  color: var(--ink);
+}
+
+.listaDeConsultas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.consulta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.nomeDaConsulta {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+/* O JSON da ferramenta como ela devolveu: rola de lado dentro do bloco, nunca alarga o balão. */
+.resultado {
+  margin: 0;
+  overflow-x: auto;
+  color: var(--ink);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+.sugestoes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sugestao {
+  min-height: var(--control-lg);
+  padding: 6px var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duracao-curta) var(--curva-saida),
+    border-color var(--duracao-curta) var(--curva-saida);
+}
+
+.sugestao:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sugestao:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.sugestao:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.desativado {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 10px 14px;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-lg);
+  background: var(--warning-soft);
+  color: var(--warning-strong);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+}
+
+.iconeDesativado {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Três pontos pulando em sequência enquanto a resposta não chega; parados com movimento reduzido. */
+.pontos {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--leading-body);
+}
+
+.pontos > span {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  animation: pular 1.2s ease-in-out infinite;
+}
+
+.pontos > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.pontos > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes pular {
+  0%,
+  60%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pontos > span {
+    animation: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .sugestao {
+    min-height: var(--control-sm);
+  }
+}
