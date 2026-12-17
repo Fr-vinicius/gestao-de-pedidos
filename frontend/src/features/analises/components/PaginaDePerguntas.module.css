@@ -1,0 +1,223 @@
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  animation: aparecer var(--duracao-curta) var(--curva-saida);
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+.cartao {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+/* Campo e botão empilhados no celular; lado a lado a partir de 768px, com o botão alinhado ao campo. */
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.campo {
+  flex: 1;
+  min-width: 0;
+}
+
+.exemplos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.rotuloDosExemplos {
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
+}
+
+.listaDeExemplos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exemplo {
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--duracao-curta) var(--curva-saida),
+    border-color var(--duracao-curta) var(--curva-saida);
+}
+
+.exemplo:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--sunken);
+}
+
+.exemplo:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.desativado {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.iconeDesativado {
+  flex: none;
+  color: var(--warning);
+}
+
+.explicacao {
+  color: var(--warning-strong);
+  font-weight: var(--weight-medium);
+}
+
+.carregando {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.resposta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.tituloDoCartao {
+  font-size: var(--text-title-section);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
+}
+
+.texto {
+  color: var(--ink);
+  font-size: var(--text-title-section);
+  line-height: var(--leading-title-section);
+}
+
+.numero {
+  color: var(--accent-strong);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.consultas {
+  border-top: 1px solid var(--line);
+}
+
+.resumo {
+  min-height: var(--control-lg);
+  padding: var(--space-3) var(--space-4);
+  color: var(--accent-strong);
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+  cursor: pointer;
+}
+
+.listaDeConsultas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  list-style: none;
+}
+
+.consulta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+
+.nomeDaConsulta {
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+}
+
+.argumentos {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+/* O JSON da ferramenta como ela devolveu: rola de lado dentro do bloco, nunca alarga a página. */
+.resultado {
+  margin: 0;
+  overflow-x: auto;
+  color: var(--ink);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .formulario {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: var(--space-5) var(--space-6);
+  }
+
+  /* O botão desce até a altura do campo, centrado nele: o rótulo fica acima só do campo, e o botão
+     médio é 4px mais alto que o campo. */
+  .formulario > button {
+    margin-top: calc(
+      var(--leading-label) + var(--space-1) - (var(--control-md) - var(--control-sm)) / 2
+    );
+  }
+
+  .exemplos,
+  .resposta,
+  .carregando {
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .resumo {
+    padding: var(--space-3) var(--space-6);
+  }
+
+  .listaDeConsultas {
+    padding: 0 var(--space-6) var(--space-5);
+  }
+
+  .exemplo {
+    min-height: var(--control-md);
+  }
+}

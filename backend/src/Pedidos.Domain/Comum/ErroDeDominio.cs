@@ -31,4 +31,7 @@ public sealed record ErroDeDominio(TipoDeErro Tipo, string Codigo, string Mensag
 
     public static ErroDeDominio NaoAutorizado(string codigo, string mensagem) =>
         new(TipoDeErro.NaoAutorizado, codigo, mensagem);
+
+    public static ErroDeDominio Indisponivel(string codigo, string mensagem) =>
+        new(TipoDeErro.Indisponivel, codigo, mensagem);
 }

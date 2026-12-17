@@ -54,8 +54,11 @@ Verify. `.received.*` nunca é versionado.
 
 ## Claude API nos testes
 
-Nunca chamada de verdade. O modelo falso (`Pedidos.Infrastructure/IA`) segue um roteiro fixo:
-pergunta, ferramentas pedidas, resposta.
+Nunca chamada de verdade. O modelo falso (`ModeloDeRoteiro`, em
+`backend/tests/Pedidos.IntegrationTests/Suporte`, compilado também nos testes da aplicação e nos golden)
+segue um roteiro fixo por pergunta: ferramentas pedidas, resposta, recusa, corte ou falha, e grava o
+que recebeu em cada volta. O adaptador da Claude API é testado com o SDK de verdade e o HTTP trocado
+por respostas gravadas (`ConversaComClaudeTests`); a `ApiFactory` sobe sempre sem chave.
 
 ## Bug
 

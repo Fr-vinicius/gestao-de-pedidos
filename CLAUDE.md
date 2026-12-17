@@ -285,7 +285,8 @@ Quem aplica é o serviço `migrator` do compose.
   defeito de programação e falha de infraestrutura (banco, broker, provedor), e sobe até o tratador
   central.
   - Todo `ErroDeDominio` tem um `TipoDeErro`, e **só o tipo decide a resposta**: `Validacao` 400,
-    `NaoAutorizado` 401, `NaoEncontrado` 404, `Conflito` 409, `RegraDeNegocio` 422. Essa conversão
+    `NaoAutorizado` 401, `NaoEncontrado` 404, `Conflito` 409, `RegraDeNegocio` 422, `Indisponivel` 503
+    (serviço externo sem resposta, como o provedor de IA). Essa conversão
     existe em um lugar só, em `backend/src/Pedidos.Api/Middlewares`.
   - Erro novo nasce em `ErrosDe<Tipo>.cs`, ao lado do tipo dono dele, com código estável no formato
     `contexto.motivo` e mensagem em uma frase, e entra em `TiposDeErroTests` (domínio) ou em

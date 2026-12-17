@@ -13,4 +13,6 @@ public sealed class OpcoesDeLimites
 
     /// <summary>Cada stream aberto segura memória e um registro no distribuidor enquanto durar.</summary>
     public int ConexoesDeTempoRealPorUsuario { get; init; }
+
+    public int PerguntasPorMinuto { get; init; }
 }

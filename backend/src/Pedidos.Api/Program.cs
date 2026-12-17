@@ -48,6 +48,7 @@ app.MapIdentidade();
 app.MapClientes();
 app.MapProdutos();
 app.MapPedidos();
+app.MapAnalises();
 
 await app.RunAsync();
 

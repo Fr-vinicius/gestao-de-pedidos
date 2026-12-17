@@ -55,6 +55,21 @@ public sealed class RegrasDeDependenciaTests
         NaoDependeDe(Aplicacao, "OpenTelemetry");
     }
 
+    // O provedor de IA fica atrás de IModeloDeLinguagem: só a infraestrutura conhece o SDK da Claude API.
+    [Fact]
+    public void Dominio_e_aplicacao_nao_dependem_do_sdk_da_ia()
+    {
+        NaoDependeDe(Dominio, "Anthropic");
+        NaoDependeDe(Aplicacao, "Anthropic");
+    }
+
+    [Fact]
+    public void Api_e_worker_nao_usam_o_sdk_da_ia()
+    {
+        NaoDependeDe(Api, "Anthropic");
+        NaoDependeDe(Worker, "Anthropic");
+    }
+
     // A API e o worker falam com o banco só pelos casos de uso. O contexto e o EF Core ficam atrás deles.
     [Fact]
     public void Api_nao_usa_o_contexto_do_banco_nem_o_entity_framework() =>

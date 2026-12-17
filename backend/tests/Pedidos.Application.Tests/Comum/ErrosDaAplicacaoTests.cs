@@ -1,3 +1,5 @@
+using Pedidos.Application.Analises;
+using Pedidos.Application.Analises.Ferramentas;
 using Pedidos.Application.Comum;
 using Pedidos.Application.Pedidos.CriarPedido;
 using Pedidos.Application.Pedidos.ListarPedidos;
@@ -29,6 +31,21 @@ public sealed class ErrosDaAplicacaoTests
         { ErrosDeCriarPedido.ProdutoAmbiguo([]), TipoDeErro.RegraDeNegocio, "pedido.produto_ambiguo" },
         { ErrosDeFiltroDePedidos.StatusInvalido, TipoDeErro.Validacao, "pedido.status_invalido" },
         { ErrosDeFiltroDePedidos.OrdemInvalida, TipoDeErro.Validacao, "pedido.ordem_invalida" },
+        { ErrosDePerguntas.PerguntaObrigatoria, TipoDeErro.Validacao, "pergunta.obrigatoria" },
+        { ErrosDePerguntas.PerguntaMuitoLonga, TipoDeErro.Validacao, "pergunta.muito_longa" },
+        { ErrosDePerguntas.Desativado, TipoDeErro.Indisponivel, "perguntas.desativado" },
+        { ErrosDePerguntas.ProvedorIndisponivel, TipoDeErro.Indisponivel, "perguntas.provedor_indisponivel" },
+        { ErrosDePerguntas.TempoEsgotado, TipoDeErro.Indisponivel, "perguntas.tempo_esgotado" },
+        { ErrosDePerguntas.LimiteDeConsultas, TipoDeErro.Indisponivel, "perguntas.limite_de_consultas" },
+        { ErrosDePerguntas.RespostaIncompleta, TipoDeErro.Indisponivel, "perguntas.resposta_incompleta" },
+        { ErrosDeArgumento.NaoEObjeto, TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.DatasForaDoPersonalizado, TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.DatasDoPersonalizado, TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.IntervaloInvertido, TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.CampoDesconhecido("conta_id"), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.CampoObrigatorio("periodo"), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.ValorInvalido("periodo", "hoje"), TipoDeErro.Validacao, "analises.argumento_invalido" },
+        { ErrosDeArgumento.FerramentaDesconhecida("apagar_pedidos"), TipoDeErro.Validacao, "analises.ferramenta_desconhecida" },
     };
 
     [Theory]
@@ -56,5 +73,14 @@ public sealed class ErrosDaAplicacaoTests
         ErrosDeCriarPedido.ProdutoNaoInformado.Mensagem.ShouldBe("Produto não informado. Enviar produto ou produto_id.");
         ErrosDeCriarPedido.ProdutoEmDuasFormas.Mensagem.ShouldBe("Produto informado de duas formas. Enviar só produto ou só produto_id.");
         ErrosDeFiltroDePedidos.StatusInvalido.Mensagem.ShouldBe("Status inválido. Use Pendente, Processando ou Finalizado.");
+    }
+
+    // O texto do módulo desligado é o que a tela mostra no painel desativado: diz onde configurar.
+    [Fact]
+    public void Mensagens_das_perguntas_dizem_o_que_fazer()
+    {
+        ErrosDePerguntas.Desativado.Mensagem.ShouldBe("Módulo de perguntas desativado. Configurar a chave do provedor no .env.");
+        ErrosDePerguntas.ProvedorIndisponivel.Mensagem.ShouldBe("Provedor de IA indisponível. Tentar novamente em instantes.");
+        ErrosDePerguntas.TempoEsgotado.Mensagem.ShouldBe("Pergunta sem resposta em 20 segundos. Tentar novamente em instantes.");
     }
 }

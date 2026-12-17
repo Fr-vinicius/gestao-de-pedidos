@@ -16,7 +16,7 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
 | Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio, e a limpeza das chaves vencidas pelo worker, de hora em hora |
 | Tempo real | 15/12/2026; o detalhe está em "Decidido por padrão" | lado do servidor: `GET /orders/stream` com o evento `status`, keep-alive, fim pelo token vencido, limite de conexões e fila limitada por conexão. No navegador: leitura por `fetch` com o token, reconexão com espera crescente, aviso e consulta a cada 3 segundos enquanto o stream está fora |
-| Perguntas sobre os pedidos | 15/12/2026 | não iniciada |
+| Perguntas sobre os pedidos | 15/12/2026; o detalhe está em "Decidido por padrão" | `POST /analytics/ask` com as seis ferramentas de leitura, o laço escrito à mão (8 rodadas de ferramenta, 20 segundos), o limite de 10 perguntas por minuto por usuário e o 503 sem a chave. Testado com o modelo falso e com respostas gravadas da Claude API; a chamada de verdade ainda não foi feita (`docs/CLAUDE-API.md`, "O que validar na prática") |
 | Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` é consumida pela API, numa fila exclusiva de cada instância, e repassada por SSE |
 
 Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API, e o acrescenta de volta no `Location` das respostas). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
@@ -82,7 +82,7 @@ Decidido por padrão:
 | GET | /products/{id} | detalhe | 200, 404 |
 | PUT | /products/{id} | altera | 200, 400, 404 |
 | DELETE | /products/{id} | exclui; recusa produto que tem pedido | 204, 404, 409 |
-| POST | /analytics/ask | pergunta sobre os pedidos | 200, 400, 429, 503 |
+| POST | /analytics/ask | pergunta sobre os pedidos | 200, 400, 401, 429, 503 |
 | GET | /health/live | o processo está de pé | 200 |
 | GET | /health/ready | Postgres e RabbitMQ respondendo | 200, 503 |
 
@@ -94,7 +94,7 @@ Regras das rotas (decisões do dono em 16/12/2026):
 - Um pedido tem um cliente e um produto.
 - Cliente e produto podem ser alterados e excluídos. Alterar não muda os pedidos já feitos, que guardam o nome e o preço do dia da venda.
 - Cliente ou produto que tem pedido não é excluído: a resposta é 409, com "Cliente com pedidos não pode ser excluído." ou "Produto com pedidos não pode ser excluído."
-- O status de todo erro sai do tipo do erro: validação 400, sessão inválida 401, não encontrado 404, conflito 409, regra de negócio 422.
+- O status de todo erro sai do tipo do erro: validação 400, sessão inválida 401, não encontrado 404, conflito 409, regra de negócio 422, indisponível 503.
 
 ---
 
@@ -267,7 +267,7 @@ Todo erro sai em `application/problem+json`, com `type`, `title`, `status` e `tr
 
 | origem | `title` | campos a mais |
 |---|---|---|
-| Erro de domínio (regra, conflito, não encontrado, sessão) | a mensagem do erro | `codigo`, estável, no formato `contexto.motivo` |
+| Erro de domínio (regra, conflito, não encontrado, sessão, módulo indisponível) | a mensagem do erro | `codigo`, estável, no formato `contexto.motivo` |
 | Entrada inválida | "Dados inválidos." | `errors` por campo, nos nomes do JSON |
 | Resposta do framework (sem sessão, rota inexistente, corpo ilegível, limite, exceção) | texto fixo por status | nenhum |
 
@@ -389,6 +389,7 @@ Mensagens de validação: "Campo obrigatório.", "Use no máximo 120 caracteres.
 | cadastro | 3 por minuto | IP | `LimitesDeRequisicao:CadastroPorMinuto` |
 | geral | 120 por minuto | usuário; sem sessão, IP | `LimitesDeRequisicao:GeralPorMinuto` |
 | streams de tempo real | 5 abertos ao mesmo tempo | usuário | `LimitesDeRequisicao:ConexoesDeTempoRealPorUsuario` |
+| perguntas | 10 por minuto | usuário | `LimitesDeRequisicao:PerguntasPorMinuto` |
 
 O limite geral vale para todas as rotas, somado aos outros, menos `/health/*`. O dos streams conta conexões abertas, e não requisições: a vaga volta quando um stream termina, e o 429 dele sai sem `Retry-After`. No compose, a API lê o IP do navegador no `X-Forwarded-For` que o Nginx envia.
 
@@ -651,15 +652,16 @@ Decidido por padrão no frontend:
 ### Regras do laço de ferramentas
 
 - Ferramentas descritas com JSON Schema, com `strict` e `additionalProperties: false`.
-- O id da conta é injetado pelo servidor a partir do contexto. Nunca é argumento do modelo.
+- O id da conta é injetado pelo servidor a partir do contexto. Nunca é argumento do modelo: nenhuma ferramenta tem campo de conta, e campo que o schema não tem é recusado.
 - Limites cortados no servidor, qualquer que seja o valor pedido pelo modelo (por exemplo, no máximo 20 itens).
-- No máximo 8 iterações de ferramenta por pergunta.
-- Timeout na chamada ao provedor.
+- No máximo 8 rodadas de ferramenta por pergunta. Se o modelo pede ferramenta uma nona vez, a pergunta termina sem resposta.
+- Timeout na chamada ao provedor e teto de 20 segundos para a pergunta inteira, contados pelo relógio do servidor. Cada chamada recebe o que sobra do teto.
 - Todas as ferramentas são só de leitura.
+- Os resultados de todas as ferramentas pedidas numa volta voltam ao modelo numa mensagem só, inclusive os recusados, marcados como erro.
 
 ### Rota
 
-`POST /analytics/ask` com `{ "pergunta": "..." }`, até 300 caracteres.
+`POST /analytics/ask` com `{ "pergunta": "..." }`, até 300 caracteres. Exige sessão.
 
 Resposta:
 
@@ -673,40 +675,69 @@ Resposta:
 }
 ```
 
-O frontend mostra as consultas usadas num bloco recolhível "Consultas usadas", para a resposta poder ser conferida.
+`consultas` traz as ferramentas que rodaram, na ordem, com os argumentos como o modelo os escreveu e o resultado como o servidor devolveu a ele. Pedido de ferramenta recusado não entra. O frontend mostra as consultas usadas num bloco recolhível "Consultas usadas", para a resposta poder ser conferida.
+
+### Erros
+
+| status | `codigo` | `title` |
+|---|---|---|
+| 400 | | "Dados inválidos.", com `errors` em `pergunta`: "Campo obrigatório." ou "Use no máximo 300 caracteres." |
+| 401 | | "Sessão ausente ou expirada. Entrar novamente para continuar." |
+| 429 | | "Muitas requisições. Aguardar antes de tentar novamente.", com `Retry-After` |
+| 503 | `perguntas.desativado` | "Módulo de perguntas desativado. Configurar a chave do provedor no .env." |
+| 503 | `perguntas.provedor_indisponivel` | "Provedor de IA indisponível. Tentar novamente em instantes." (erro HTTP, de rede ou limite do provedor, e fim de volta inesperado) |
+| 503 | `perguntas.tempo_esgotado` | "Pergunta sem resposta em 20 segundos. Tentar novamente em instantes." |
+| 503 | `perguntas.limite_de_consultas` | "Pergunta sem resposta depois de 8 consultas. Refazer a pergunta de forma mais direta." |
+| 503 | `perguntas.resposta_incompleta` | "Resposta cortada no limite de tamanho. Refazer a pergunta de forma mais direta." |
 
 ### Ferramentas
 
 | ferramenta | argumentos | retorno |
 |---|---|---|
-| contar_pedidos | status (opcional), periodo | quantidade |
-| somar_valor_pedidos | status (opcional), periodo | total e total_formatado |
-| tempo_medio_aprovacao | periodo | média em segundos, texto formatado ("4 min 12 s") e quantidade de pedidos considerados |
-| listar_pedidos | status (opcional), periodo, ordem, limite (até 20) | pedidos resumidos |
-| ranking_produtos | periodo, criterio (quantidade ou valor), limite (até 10) | produtos com quantidade e valor |
-| ranking_clientes | periodo, criterio, limite (até 10) | clientes com quantidade e valor |
+| contar_pedidos | `status` (opcional), `periodo` | `quantidade` |
+| somar_valor_pedidos | `status` (opcional), `periodo` | `total` (duas casas) e `total_formatado` |
+| tempo_medio_aprovacao | `periodo` | `media_segundos`, `media_formatada` ("4 min 12 s") e `quantidade` de pedidos considerados; sem pedido finalizado, média nula |
+| listar_pedidos | `status` (opcional), `periodo`, `ordem` (opcional), `limite` (opcional, 1 a 20, padrão 10) | `pedidos`, cada um com `id`, `cliente`, `produto`, `valor`, `valor_formatado`, `status` e `criado_em` ("17/12/26 11:32") |
+| ranking_produtos | `periodo`, `criterio` (`quantidade` ou `valor`), `limite` (opcional, 1 a 10, padrão 5) | `produtos`, cada um com `nome`, `quantidade`, `valor` e `valor_formatado` |
+| ranking_clientes | `periodo`, `criterio`, `limite` (opcional, 1 a 10, padrão 5) | `clientes`, no mesmo formato |
 
-- `periodo` é um enum: `hoje`, `ontem`, `ultimos_7_dias`, `este_mes`, `mes_passado`, `tudo` ou `personalizado` com `de` e `ate` em data. O servidor calcula o intervalo no fuso America/Sao_Paulo. O modelo não faz conta de data.
+- `periodo` é um enum: `hoje`, `ontem`, `ultimos_7_dias`, `este_mes`, `mes_passado`, `tudo` ou `personalizado` com `de` e `ate` em data (`AAAA-MM-DD`). O servidor calcula o intervalo no fuso America/Sao_Paulo, pela data de criação do pedido. O modelo não faz conta de data.
+- `status` usa a grafia exata: `Pendente`, `Processando`, `Finalizado`. `ordem`: `mais_recentes` (padrão), `mais_antigos`, `maior_valor`, `menor_valor`.
 - "Tempo de aprovação" é o tempo entre o Pendente e o Finalizado, calculado pelo histórico. Essa interpretação vai para o README.
-- O servidor valida os argumentos contra o schema e recusa campos que não existem.
+- O servidor confere os argumentos contra o schema: campo que não existe, valor fora do enum, data fora do formato e `de` ou `ate` sem o período personalizado voltam ao modelo como resultado com erro (`is_error`), com a mensagem, e nunca como exceção.
 - Os resultados já vêm com os valores formatados em pt-BR, para o modelo só repetir.
 - Todas as ferramentas são consultas do CQRS leve, passam pelo isolamento da "Isolamento entre contas" e são só de leitura. O modelo nunca escreve SQL.
 
 ### Proteções
 
-- O prompt de sistema é fixo no servidor. Ele restringe o assunto aos pedidos da conta e pede respostas curtas, impessoais e com números em pt-BR.
+- O prompt de sistema é fixo no servidor (`PromptDoSistema`). Ele restringe o assunto aos pedidos da conta e pede respostas curtas, impessoais e com números em pt-BR.
 - A pergunta é tratada como dado não confiável. Mesmo que alguém tente desviar o modelo, as ferramentas só leem a própria conta e só leem.
-- Pergunta fora do assunto recebe uma resposta fixa, que cita exemplos válidos.
-- Rate limit de 10 perguntas por minuto por usuário.
-- Limite de tokens de saída e timeout total de 20 segundos.
-- Os logs guardam ferramentas usadas, tempo e tokens. O texto da pergunta não vai para o log.
+- Pergunta fora do assunto recebe uma resposta fixa, que cita exemplos válidos: "Pergunta fora do escopo dos pedidos. Exemplos: pedidos de hoje, valor finalizado no mês." A recusa do provedor (`stop_reason` `refusal`) e a resposta vazia recebem a mesma.
+- Rate limit de 10 perguntas por minuto por usuário (`LimitesDeRequisicao:PerguntasPorMinuto`), somado ao limite geral.
+- Limite de tokens de saída (4096 por chamada, raciocínio incluído) e timeout total de 20 segundos.
+- Os logs guardam ferramentas usadas, voltas, tempo e tokens. O texto da pergunta e o da resposta não vão para o log.
 
 ### Provedor
 
-- Fica atrás de uma interface (`IModeloDeLinguagem`), na infraestrutura.
-- Provedor: Claude API, pelo SDK oficial `Anthropic` para C#, com o laço de tool use escrito à mão (até 8 iterações) para manter o controle de limites, tempo e log. Modelo padrão `claude-opus-5-5`, configurável por `IA_MODELO`. Decisão do dono em 15/12/2026, justificada no README.
-- Sem chave de API configurada, o módulo fica desligado. A rota responde 503 com "Módulo de perguntas desativado. Configurar a chave do provedor no .env.", e o frontend mostra o painel desativado com a mesma explicação. O resto do sistema funciona normalmente sem a chave.
+- Fica atrás de uma interface (`IModeloDeLinguagem`), na aplicação; a implementação (`ModeloClaude`, `ConversaComClaude`) fica na infraestrutura, e só ela conhece o SDK. O teste de arquitetura recusa o SDK no domínio, na aplicação, na API e no worker.
+- Provedor: Claude API, pelo SDK oficial `Anthropic` para C# (13.22.0), com o laço de tool use escrito à mão para manter o controle de limites, tempo e log. Modelo padrão `claude-opus-5-5`, configurável por `IA_MODELO` (`IA__Modelo` no compose). Decisão do dono em 15/12/2026, justificada no README.
+- Cada chamada vai pelo endpoint beta de mensagens, com `output_config.effort` `low`, ferramentas estritas, `tool_choice` automático (o padrão) e o modelo de reserva do servidor para recusas (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). O conteúdo de cada resposta do modelo, com os blocos de raciocínio, volta inteiro na chamada seguinte.
+- Sem chave de API configurada (`ANTHROPIC_API_KEY` vazia), o módulo fica desligado. A rota responde 503 com "Módulo de perguntas desativado. Configurar a chave do provedor no .env.", e o frontend mostra o painel desativado com a mesma explicação. O resto do sistema funciona normalmente sem a chave.
 - Os testes usam um modelo falso com roteiro fixo (pergunta → ferramentas → resposta), o que permite golden test do fluxo sem chamar o provedor.
+
+### Decidido por padrão
+
+| decisão | alternativa |
+|---|---|
+| Tudo o que deixa a pergunta sem resposta responde 503 (`TipoDeErro.Indisponivel`, tipo novo), cada caso com o próprio `codigo`: desligado, provedor fora, tempo esgotado, limite de rodadas e resposta cortada | 422 para o limite de rodadas e para a resposta cortada; 504 para o tempo esgotado |
+| O limite do provedor (429 da Claude API) também responde 503, e não 429: o 429 da rota é o limite de perguntas do usuário | repassar o 429 do provedor |
+| "8 iterações" são 8 rodadas de ferramenta: o modelo é chamado até 9 vezes, e a nona volta só pode responder | 8 chamadas ao modelo no total |
+| A tela só descobre que o módulo está desligado ao perguntar: o painel desativado aparece com o primeiro 503 | rota de situação do módulo, consultada ao abrir a tela |
+| `consultas` traz só as ferramentas que rodaram; o pedido recusado vai ao modelo, mas não à resposta | listar também os recusados, com o erro |
+| Os períodos contam pela data de criação do pedido, também na média de aprovação | média pelos pedidos finalizados no período |
+| `ultimos_7_dias` são hoje e os 6 dias anteriores; `este_mes` vai do dia 1 até hoje; `de` depois de hoje é cortado em hoje | 7 dias sem contar hoje; o mês inteiro |
+| Os rankings agrupam pelo cadastro (o id guardado no pedido), com o nome do pedido; homônimos aparecem separados | agrupar pelo nome |
+| Sem retry no código: as novas tentativas são as do SDK, dentro do prazo da pergunta | laço de retry próprio |
 
 ---
 

@@ -20,4 +20,7 @@ public enum TipoDeErro
 
     /// <summary>A sessão não vale mais ou as credenciais não conferem.</summary>
     NaoAutorizado,
+
+    /// <summary>Um serviço de que a operação depende está desligado ou não respondeu a tempo.</summary>
+    Indisponivel,
 }

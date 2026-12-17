@@ -197,6 +197,7 @@ Falha esperada volta como `Resultado` com um `ErroDeDominio`, e nunca como exce�
 | `NaoEncontrado` | não existe para esta conta | 404 |
 | `Conflito` | esbarra em algo que já aconteceu ou está em andamento | 409 |
 | `RegraDeNegocio` | dado válido, operação não permitida no estado atual | 422 |
+| `Indisponivel` | um serviço de que a operação depende está desligado ou não respondeu a tempo (o módulo de perguntas) | 503 |
 
 Exceção fica para defeito de programação e falha de infraestrutura. Um teste de arquitetura recusa classe de exceção no domínio e na aplicação.
 
@@ -651,7 +652,7 @@ O `.env` real está no `.gitignore`. O README explica como copiar o `.env.exampl
 | tipo | ferramenta | o que cobre |
 |---|---|---|
 | Unidade do domínio | xUnit e Shouldly | todas as transições válidas, as inválidas e a repetida, eventos gerados, objetos de valor (Dinheiro, Email, nomes) |
-| Aplicação | xUnit com repositórios falsos e TimeProvider falso | casos de uso, regra de cliente e produto da mesma conta, pedido em texto que encontra o cadastro, que cria o cadastro, que esbarra em nome com mais de um cadastro, e as duas formas no mesmo campo recusadas |
+| Aplicação | xUnit com repositórios falsos e TimeProvider falso | casos de uso, regra de cliente e produto da mesma conta, pedido em texto que encontra o cadastro, que cria o cadastro, que esbarra em nome com mais de um cadastro, e as duas formas no mesmo campo recusadas; no módulo de perguntas, cada ferramenta (argumento recusado, limite cortado, datas no fuso de São Paulo) e o laço com o modelo falso (8 rodadas, tempo esgotado, recusa, resposta cortada, falha do provedor) |
 | Integração (+1) | Testcontainers com Postgres e RabbitMQ reais | ver a lista abaixo |
 | Arquitetura | NetArchTest | direção das dependências e isolamento entre contextos |
 | Golden (+2) | Verify | respostas JSON da API, sequência do histórico com as mensagens publicadas, evento do stream, fluxo da IA com modelo falso (ver "Golden tests") |
@@ -688,6 +689,8 @@ Testes de arquitetura obrigatórios:
 - Api e Worker não usam o DbContext direto, só casos de uso.
 - Um contexto não usa classes internas de outro, e só Identidade usa as tabelas de identidade.
 - Na API, só o conversor de erros olha o tipo do erro, e nenhum endpoint monta resposta de erro.
+- Só a infraestrutura conhece o SDK da Claude API: domínio, aplicação, API e worker não o referenciam.
+- Análises só lê (nenhuma porta de escrita nem agregado), e nenhum outro contexto depende dela.
 - No frontend, as regras de dependência entre pastas, entre funcionalidades e do `shared/` (eslint-plugin-boundaries).
 
 Comandos: `npm run verify` na raiz roda tudo. Só o backend: `dotnet test` dentro de `backend/`. Só o frontend: `npm test` dentro de `frontend/`. Ponta a ponta: `npm run e2e`, com o compose de pé.
@@ -702,10 +705,9 @@ Ficam em `backend/tests/Pedidos.GoldenTests`, com o mesmo suporte da integraçã
 | `Api/ClientesGoldenTests`, `Api/ProdutosGoldenTests` | POST com `Location`, a resposta repetida pela idempotência, lista com os headers de paginação, detalhe, PUT, o 409 da exclusão com pedido, o 204, e os erros de validação, idempotência e 404 |
 | `Api/PedidosGoldenTests` | POST em texto e por id, a repetição, o 422 de nome ambíguo com os candidatos, os 400 de validação, o 404 de cadastro, a lista com filtros, o detalhe com o histórico e o resumo |
 | `Api/RespostasDoFrameworkGoldenTests` | rota que não existe (404 com sessão, 401 sem), id que não é UUID e corpo que não é JSON |
+| `Api/PerguntasGoldenTests` | o fluxo de `POST /analytics/ask` com o modelo falso: as instruções e as ferramentas com os schemas, o que o modelo recebe em cada volta (inclusive o argumento recusado) e a resposta; e os erros (desligado, validação, 401, provedor fora, tempo esgotado) |
 | `Mensageria/HistoricoDoPedidoGoldenTests` | um pedido levado pelo worker até Finalizado: o detalhe com as três linhas do histórico e as três mensagens publicadas (propriedades AMQP, headers e corpo) |
 | `TempoReal/EventoDeStatusGoldenTests` | `GET /orders/stream` como texto: os headers, um evento `status` e o keep-alive |
-
-O golden do fluxo de perguntas com o modelo falso entra com a fase `feat/ia-perguntas`.
 
 O que varia a cada execução não entra no arquivo:
 

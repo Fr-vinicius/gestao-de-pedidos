@@ -12,6 +12,7 @@ public static class LimitesDeRequisicao
     public const string Login = "login";
     public const string Cadastro = "cadastro";
     public const string TempoReal = "tempo-real";
+    public const string Perguntas = "perguntas";
 
     private static readonly TimeSpan Janela = TimeSpan.FromMinutes(1);
 
@@ -26,8 +27,9 @@ public static class LimitesDeRequisicao
                     CadastroPorMinuto: > 0,
                     GeralPorMinuto: > 0,
                     ConexoesDeTempoRealPorUsuario: > 0,
+                    PerguntasPorMinuto: > 0,
                 },
-                $"{OpcoesDeLimites.Secao} precisa dos quatro limites, todos maiores que zero.")
+                $"{OpcoesDeLimites.Secao} precisa dos cinco limites, todos maiores que zero.")
             .ValidateOnStart();
 
         services.AddRateLimiter(_ => { });
@@ -47,6 +49,9 @@ public static class LimitesDeRequisicao
             limitador.AddPolicy(TempoReal, http => RateLimitPartition.GetConcurrencyLimiter(
                 UsuarioDe(http) ?? IpDe(http),
                 _ => new ConcurrencyLimiterOptions { PermitLimit = limites.ConexoesDeTempoRealPorUsuario, QueueLimit = 0 }));
+
+            // Cada pergunta custa chamadas ao provedor de IA: o limite é por usuário, e a rota exige sessão.
+            limitador.AddPolicy(Perguntas, http => PorMinuto(UsuarioDe(http) ?? IpDe(http), limites.PerguntasPorMinuto));
 
             // O limite geral vale para todas as rotas, somado aos de cima: por usuário quando há
             // sessão, por IP quando não há (é o caso da renovação de sessão).

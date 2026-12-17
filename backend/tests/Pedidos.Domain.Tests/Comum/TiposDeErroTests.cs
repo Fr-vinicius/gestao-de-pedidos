@@ -72,6 +72,7 @@ public sealed class TiposDeErroTests
         ErroDeDominio.NaoEncontrado("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.NaoEncontrado);
         ErroDeDominio.Conflito("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.Conflito);
         ErroDeDominio.NaoAutorizado("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.NaoAutorizado);
+        ErroDeDominio.Indisponivel("a.b", "Mensagem.").Tipo.ShouldBe(TipoDeErro.Indisponivel);
     }
 
     [Fact]
