@@ -1,0 +1,101 @@
+# Pipeline do projeto: o mesmo gate que roda na máquina (npm run verify) e, depois dele,
+# o ambiente inteiro do compose com os testes ponta a ponta.
+# Roda em push na main e em pull request para a main.
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # Evita o primeiro uso lento do SDK e a telemetria em cada passo.
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_NOLOGO: 'true'
+
+stages:
+  - stage: Gate
+    displayName: Gate (npm run verify)
+    jobs:
+      - job: Verify
+        displayName: Build, arquitetura, unidade, integração, golden e frontend
+        timeoutInMinutes: 40
+        steps:
+          - checkout: self
+
+          - task: UseDotNet@2
+            displayName: .NET do global.json
+            inputs:
+              packageType: sdk
+              useGlobalJson: true
+              workingDirectory: backend
+
+          - task: NodeTool@0
+            displayName: Node 22
+            inputs:
+              versionSpec: '22.x'
+
+          - script: npm ci --prefix frontend
+            displayName: Dependências do frontend
+
+          # Integração e golden sobem Postgres e RabbitMQ com Testcontainers, no Docker do agente.
+          - script: npm run verify
+            displayName: npm run verify
+
+  - stage: PontaAPonta
+    displayName: Compose e ponta a ponta
+    dependsOn: Gate
+    jobs:
+      - job: E2E
+        displayName: docker compose e Playwright
+        timeoutInMinutes: 30
+        steps:
+          - checkout: self
+
+          - task: NodeTool@0
+            displayName: Node 22
+            inputs:
+              versionSpec: '22.x'
+
+          # Valores de desenvolvimento do .env.example. A chave do provedor de IA fica vazia,
+          # então o módulo de perguntas sobe desligado e nenhum teste chama a Claude API.
+          - script: cp .env.example .env
+            displayName: .env a partir do exemplo
+
+          - script: docker compose up --build --wait
+            displayName: docker compose up --build --wait
+
+          - script: |
+              npm ci --prefix frontend
+              cd frontend && npx playwright install --with-deps chromium
+            displayName: Playwright e Chromium
+
+          - script: npm run e2e
+            displayName: npm run e2e
+
+          - task: PublishPipelineArtifact@1
+            displayName: Relatório do Playwright
+            condition: failed()
+            inputs:
+              targetPath: frontend/playwright-report
+              artifact: playwright-report
+
+          - script: |
+              docker compose logs --no-color > compose.log
+              docker compose down --volumes
+            displayName: Logs e derrubada do compose
+            condition: always()
+
+          - task: PublishPipelineArtifact@1
+            displayName: Logs do compose
+            condition: failed()
+            inputs:
+              targetPath: compose.log
+              artifact: compose-log
