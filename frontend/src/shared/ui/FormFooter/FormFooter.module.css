@@ -1,4 +1,5 @@
-/* No celular o rodapé gruda na base do painel que rola: as ações ficam sempre à mão. */
+/* Ações do formulário à direita, separadas dos campos por uma linha. No celular o rodapé gruda na
+   base do painel que rola: as ações ficam sempre à mão. */
 .rodape {
   position: sticky;
   bottom: 0;
@@ -7,7 +8,7 @@
   gap: var(--space-2);
   /* Num formulário em coluna flexível (o do modal), o rodapé desce até a base. */
   margin-top: auto;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-5);
   border-top: 1px solid var(--line);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: var(--card);
@@ -21,7 +22,6 @@
 @media (min-width: 768px) {
   .rodape {
     position: static;
-    padding: var(--space-4) var(--space-6);
   }
 
   .rodape > * {

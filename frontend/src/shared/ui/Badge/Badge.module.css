@@ -1,10 +1,11 @@
+/* Selo suave: fundo do tom com o texto no tom forte, 22px de altura e 12px 500. */
 .selo {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--leading-body);
+  height: var(--badge);
   padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-badge);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
   line-height: var(--leading-caption);
@@ -15,7 +16,7 @@
   flex: none;
   width: var(--dot);
   height: var(--dot);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: currentColor;
 }
 
@@ -34,17 +35,9 @@
   color: var(--success-strong);
 }
 
-.success .ponto {
-  background: var(--success);
-}
-
 .warning {
   background: var(--warning-soft);
   color: var(--warning-strong);
-}
-
-.warning .ponto {
-  background: var(--warning);
 }
 
 .accent {
@@ -52,17 +45,9 @@
   color: var(--accent-strong);
 }
 
-.accent .ponto {
-  background: var(--accent);
-}
-
 .info {
   background: var(--info-soft);
   color: var(--info-strong);
-}
-
-.info .ponto {
-  background: var(--info);
 }
 
 .danger {

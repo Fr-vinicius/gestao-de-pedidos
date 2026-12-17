@@ -13,6 +13,8 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
   /** Desativa o botão e troca o ícone pelo spinner. O texto em gerúndio vem de quem usa. */
   carregando?: boolean;
   larguraTotal?: boolean;
+  /** sm: 32px, para barra de filtros e linha de tabela; md: 36px, o padrão. No celular, 44px. */
+  tamanho?: 'sm' | 'md';
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -22,6 +24,7 @@ export function Button({
   icone: Icone,
   carregando = false,
   larguraTotal = false,
+  tamanho = 'md',
   disabled,
   type = 'button',
   className,
@@ -30,6 +33,7 @@ export function Button({
   const classes = [
     estilos.botao,
     estilos[variante],
+    estilos[tamanho],
     larguraTotal ? estilos.larguraTotal : '',
     className ?? '',
   ]

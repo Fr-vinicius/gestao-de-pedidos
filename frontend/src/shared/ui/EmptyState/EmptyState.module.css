@@ -8,9 +8,9 @@
 
 .titulo {
   color: var(--ink);
-  font-size: var(--text-title-section);
+  font-size: var(--text-title-card);
   font-weight: var(--weight-strong);
-  line-height: var(--leading-title-section);
+  line-height: var(--leading-title-card);
 }
 
 .descricao {

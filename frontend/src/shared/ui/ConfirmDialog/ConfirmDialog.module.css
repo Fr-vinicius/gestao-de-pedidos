@@ -1,12 +1,12 @@
 .fundo {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--camada-confirmacao);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   padding: var(--space-2);
-  background: color-mix(in srgb, var(--shell) 60%, transparent);
+  background: var(--veu);
 }
 
 .dialogo {
@@ -14,7 +14,7 @@
   flex-direction: column;
   gap: var(--space-2);
   width: 100%;
-  max-width: var(--form-max);
+  max-width: var(--modal);
   padding: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);

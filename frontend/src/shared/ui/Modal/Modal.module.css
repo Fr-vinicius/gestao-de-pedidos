@@ -1,11 +1,12 @@
 .fundo {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: var(--camada-modal);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--shell) 60%, transparent);
+  padding: var(--space-4);
+  background: var(--veu);
   animation: escurecer var(--duracao-media) var(--curva-saida);
 }
 
@@ -17,7 +18,7 @@
 }
 
 /* Celular: a tela inteira, com o rodapé do formulário preso na base. A partir de 768px, centrado,
-   com a largura de um formulário curto e a altura do conteúdo, até a altura da tela. */
+   com 440px de largura e a altura do conteúdo, até a altura da tela. */
 .dialogo {
   position: absolute;
   inset: 0;
@@ -40,6 +41,7 @@
   outline: none;
 }
 
+/* Cabeçalho: título 16px 600 e o fechar, separados do corpo por uma linha. */
 .topo {
   display: flex;
   flex: none;
@@ -47,7 +49,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-height: var(--topbar);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
   border-bottom: 1px solid var(--line);
 }
 
@@ -78,14 +80,10 @@
   .dialogo {
     position: relative;
     inset: auto;
-    width: min(var(--modal), calc(100vw - 2 * var(--space-4)));
+    width: min(var(--modal), 100%);
     max-height: calc(100dvh - 2 * var(--space-8));
     border: 1px solid var(--line);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-pop);
-  }
-
-  .topo {
-    padding-left: var(--space-6);
   }
 }

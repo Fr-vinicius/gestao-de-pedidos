@@ -12,39 +12,16 @@
   pointer-events: none;
 }
 
-/* No celular, 44px e texto de 16px: abaixo disso o iPhone dá zoom no campo. */
 .campo {
-  display: block;
-  width: 100%;
-  height: var(--control-lg);
-  padding: 0 var(--control-lg) 0 var(--space-8);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--sunken);
-  color: var(--ink);
-  font-size: var(--text-input-mobile);
-  line-height: var(--leading-body);
+  composes: entrada from '../../styles/campo.module.css';
+  --recuo-esquerdo: var(--space-8);
+  --recuo-direito: var(--control-lg);
   appearance: none;
 }
 
 /* O botão próprio de limpar substitui o do navegador, que não segue os tokens. */
 .campo::-webkit-search-cancel-button {
   appearance: none;
-}
-
-.campo::placeholder {
-  color: var(--muted);
-}
-
-.campo:hover {
-  border-color: var(--line-strong);
-}
-
-.campo:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  background: var(--card);
-  box-shadow: var(--focus-ring);
 }
 
 .limpar {
@@ -55,13 +32,6 @@
 
 @media (min-width: 768px) {
   .campo {
-    height: var(--control-md);
-    padding-right: var(--control-md);
-    font-size: var(--text-body);
-  }
-
-  .limpar {
-    top: calc((var(--control-md) - var(--control-sm)) / 2);
-    right: calc((var(--control-md) - var(--control-sm)) / 2);
+    --recuo-direito: var(--control-sm);
   }
 }

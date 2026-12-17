@@ -1,10 +1,10 @@
 import { createContext, useContext } from 'react';
 
 /** Tom do ponto do aviso de status; o texto do aviso diz o status, o ponto só acompanha. */
-export type TomDoPonto = 'warning' | 'accent' | 'success';
+export type TomDoPonto = 'warning' | 'info' | 'accent' | 'success';
 
 export interface Toast {
-  /** neutro: fundo escuro da moldura (status e sucesso). erro: fundo de erro. */
+  /** neutro: o tema oposto ao da página (status e sucesso). erro: fundo de erro. */
   tom: 'neutro' | 'erro';
   titulo: string;
   descricao?: string;

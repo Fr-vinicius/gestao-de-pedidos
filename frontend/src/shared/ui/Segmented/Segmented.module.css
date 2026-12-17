@@ -1,12 +1,7 @@
 /* Mobile-first: no celular cada opção tem o alvo de toque de 44px. */
 .grupo {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  display: flex;
   gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
 }
 
 .opcao {
@@ -17,28 +12,71 @@
   gap: var(--space-2);
   min-width: 0;
   min-height: var(--control-lg);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-badge);
   color: var(--muted);
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
   line-height: var(--leading-label);
   cursor: pointer;
-}
-
-@media (min-width: 768px) {
-  .opcao {
-    min-height: var(--control-sm);
-  }
+  transition:
+    background-color var(--duracao-curta) var(--curva-saida),
+    color var(--duracao-curta) var(--curva-saida);
 }
 
 .opcao:hover {
   color: var(--ink);
 }
 
-.opcao:has(.radio:checked) {
+/* Bandeja: as opções dividem a faixa rebaixada; a marcada sobe para o card. */
+.bandeja {
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+
+.bandeja .opcao {
+  flex: 1;
+}
+
+.bandeja .opcao:has(.radio:checked) {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+
+/* Chips: cada opção é uma peça de 32px com borda; a marcada fica no acento suave. */
+.chips {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chips .opcao {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.chips .opcao:hover {
+  border-color: var(--muted);
+}
+
+.chips .opcao:has(.radio:checked) {
+  border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent-strong);
+}
+
+@media (min-width: 768px) {
+  .opcao {
+    min-height: var(--control-sm);
+  }
+
+  /* Dentro da bandeja, a opção desconta o recuo: a faixa inteira tem a altura de um campo. */
+  .bandeja .opcao {
+    min-height: calc(var(--control-sm) - 2 * var(--space-1));
+  }
 }
 
 /* O rádio fica invisível sobre a opção inteira: o foco e o clique continuam nele. */

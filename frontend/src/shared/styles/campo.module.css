@@ -1,0 +1,81 @@
+/* O visual único de campo do design system: TextField, MoneyField, Select, Combobox e SearchInput
+   compõem estas classes (composes), em vez de repetir cada regra. */
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Rótulo sempre visível acima do campo, discreto: 12px 500 em muted. Sem asterisco. */
+.rotulo {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-caption);
+}
+
+/* No celular, 44px e texto de 16px: abaixo disso o iPhone dá zoom no campo. A partir de 768px, 32px
+   e 14px. Quem compõe muda o recuo pelas variáveis --recuo-esquerdo e --recuo-direito (ícone, R$,
+   botão dentro do campo): a ordem dos arquivos compostos não é garantida, então ninguém redeclara o
+   padding. */
+.entrada {
+  display: block;
+  width: 100%;
+  height: var(--control-lg);
+  padding: 0 var(--recuo-direito, var(--space-3)) 0 var(--recuo-esquerdo, var(--space-3));
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--text-input-mobile);
+  line-height: var(--leading-body);
+  transition:
+    border-color var(--duracao-curta) var(--curva-saida),
+    box-shadow var(--duracao-curta) var(--curva-saida);
+}
+
+.entrada::placeholder {
+  color: var(--muted);
+}
+
+.entrada:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.entrada:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.entrada[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.entrada:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ajuda,
+.erro {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.ajuda {
+  color: var(--muted);
+}
+
+.erro {
+  color: var(--danger);
+}
+
+@media (min-width: 768px) {
+  .entrada {
+    height: var(--control-sm);
+    font-size: var(--text-body);
+  }
+}

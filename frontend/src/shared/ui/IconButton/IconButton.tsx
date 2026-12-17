@@ -26,7 +26,7 @@ export function IconButton({
 
   return (
     <button {...props} type={type} className={classes} aria-label={rotulo} title={rotulo}>
-      <Icone size={tamanho === 'sm' ? 16 : 20} aria-hidden="true" />
+      <Icone size={16} aria-hidden="true" />
     </button>
   );
 }

@@ -1,58 +1,103 @@
-:root {
-  --shell: #0B0F1C; --shell-2: #161B2B;
-  --panel: #F5F7FB; --card: #FFFFFF; --sunken: #EEF1F7; --tray: #E8ECF4;
-  --line: #DDE2EC; --line-strong: #8A93A6;
-  --ink: #0D1220; --muted: #5B6478; --on-accent: #FFFFFF;
-  --accent: #1F51FF; --accent-solid: #1F51FF; --accent-hover: #1846F3;
-  --accent-strong: #1846F3; --accent-soft: #E8EFFF;
-  --success: #12A150; --success-strong: #0E7A3D; --success-soft: #E6F6EC;
-  --warning: #B07800; --warning-strong: #8A5A00; --warning-soft: #FFF4DB;
-  --danger: #C42A1E; --danger-solid: #C0271B; --danger-soft: #FDECEA;
-  --info: #0891B2; --info-strong: #0B6E82; --info-soft: #E3F6FA;
-  --shadow-pop: 0 8px 24px rgba(11, 15, 28, .18);
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
-  --destaque-de-linha: color-mix(in srgb, var(--accent) 24%, var(--card));
+/* Cor por tema. A casca (menu lateral) é cinza-escuro neutro nos dois temas; o acento azul só aparece
+   em ação, foco, seleção e item ativo do menu. O [data-theme="light"] repete o tema claro para uma
+   peça clara dentro da página escura (o toast usa o tema oposto ao da página). */
+:root,
+[data-theme="light"] {
+  --shell: #1c1b1f; --shell-2: #28272c;
+  --panel: #f9f9f9; --card: #ffffff; --sunken: #f1f1f1;
+  --line: #eaeaea; --line-strong: #cfcfd4;
+  --ink: #1a1a1a; --muted: #62686b; --on-accent: #ffffff;
+  --accent: #053bce; --accent-solid: #053bce; --accent-hover: #0431ad;
+  --accent-strong: #053bce; --accent-soft: #e3eafb;
+  --success: #067a42; --success-strong: #067a42; --success-soft: #e6f9ef;
+  --warning: #8a5a00; --warning-strong: #8a5a00; --warning-soft: #fef3c7;
+  --info: #0b4a8a; --info-strong: #0b4a8a; --info-soft: #dceeff;
+  --danger: #c2410c; --danger-solid: #c2410c; --danger-soft: #fff0ea;
+  --row-hover: #eeeef2; --row-alt: #f6f6f8;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .06);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .12);
+  --shadow-fab: 0 8px 24px rgba(5, 59, 206, .32);
+  --shadow-chat: 0 20px 60px rgba(0, 0, 0, .25);
+  --focus-ring: 0 0 0 3px var(--accent-soft);
+  --destaque-de-linha: color-mix(in srgb, var(--accent-solid) 16%, var(--card));
+  --veu: color-mix(in srgb, var(--shell) 40%, transparent);
+
+  /* A casca é a mesma nos dois temas: texto e ícones sobre o cinza-escuro. */
+  --shell-ink: #ffffff; --shell-text: rgba(255, 255, 255, .72);
+  --shell-icon: rgba(255, 255, 255, .5); --shell-icon-active: #6f8fff;
+  --shell-line: rgba(255, 255, 255, .08); --shell-sunken: #141417;
 }
 [data-theme="dark"] {
-  --panel: #0E1220; --card: #151A2A; --sunken: #1D2335; --tray: #0A0D18;
-  --line: #262D42; --line-strong: #5E6888;
-  --ink: #EEF1F8; --muted: #9BA3B8;
-  --accent: #4F78FF; --accent-strong: #8DAAFF; --accent-soft: #16224F;
-  --success: #22C55E; --success-strong: #4ADE80; --success-soft: #0F2A1B;
-  --warning: #F5B400; --warning-strong: #F5C451; --warning-soft: #2E2410;
-  --danger: #FF7A6B; --danger-soft: #3A1512;
-  --info: #22B8D6; --info-strong: #5CD3EA; --info-soft: #0E2830;
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .5);
+  --panel: #1b1a1e; --card: #232227; --sunken: #2c2b31;
+  --line: #38373e; --line-strong: #4a4950;
+  --ink: #f0f0f2; --muted: #9696a0;
+  --accent: #8aa6ff; --accent-strong: #8aa6ff; --accent-soft: #0c1a40;
+  --success: #3fdd78; --success-strong: #3fdd78; --success-soft: #0d2a1b;
+  --warning: #f5c451; --warning-strong: #f5c451; --warning-soft: #3a2c06;
+  --info: #8cc4ff; --info-strong: #8cc4ff; --info-soft: #0f2440;
+  --danger: #ff8a5c; --danger-soft: #3a1609;
+  --row-hover: #323138; --row-alt: #1f1e23;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);
 }
 
 :root {
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
 
-  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+  --radius-sm: 4px; --radius-badge: 6px; --radius-md: 8px; --radius-lg: 12px;
+  --radius-xl: 16px; --radius-2xl: 20px; --radius-full: 999px;
 
+  /* Campo, select, busca, chip e botão pequeno; botão padrão; alvo de toque no celular. */
   --control-sm: 32px; --control-md: 36px; --control-lg: 44px;
 
-  --icon-sm: 16px; --dot: 8px;
-  --menu-closed: 64px; --menu-open: 248px; --bottom-bar: 56px; --topbar: 56px;
+  --icon-sm: 16px; --icon-logo: 28px; --dot: 8px; --badge: 22px;
+  --menu-closed: 64px; --menu-open: 232px; --bottom-bar: 56px; --topbar: 56px;
   --avatar: 32px;
-  --form-max: 400px; --form-field-min: 280px;
-  --detail-panel: 480px; --modal: 640px; --table-row: 48px; --list-max-height: 320px;
+  --form-max: 400px;
+  --detail-panel: 480px; --modal: 440px; --table-head: 40px; --table-row: 48px;
+  --list-max-height: 320px;
+
+  /* Camadas, de baixo para cima. O toast fica acima de tudo, inclusive do assistente e dos
+     diálogos, para nenhum aviso ficar escondido. */
+  --camada-fixa: 1;          /* cabeçalho fixo da tabela */
+  --camada-flutuante: 10;    /* lista do seletor */
+  --camada-painel: 20;       /* painel lateral de detalhe e painel da conta no celular */
+  --camada-modal: 30;        /* modal de formulário */
+  --camada-confirmacao: 40;  /* confirmação, que pode abrir por cima de um modal */
+  --camada-assistente: 50;   /* botão e painel do assistente flutuante */
+  --camada-toast: 60;        /* avisos */
+
+  /* Assistente flutuante: botão redondo no canto inferior direito. No celular ele sobe acima da
+     barra inferior. O toast se posiciona acima do botão, para não ser coberto por ele. */
+  --assistente-botao: 56px;
+  --assistente-lado: var(--space-4);
+  --assistente-base: calc(var(--bottom-bar) + var(--space-4) + env(safe-area-inset-bottom));
+  --assistente-largura: 400px;
+  --assistente-altura: min(600px, 80vh);
 
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --text-num-lg: 28px; --leading-num-lg: 36px;
   --text-title-page: 20px; --leading-title-page: 28px;
+  --text-title-panel: 18px; --leading-title-panel: 26px;
   --text-title-section: 16px; --leading-title-section: 24px;
+  --text-title-card: 15px; --leading-title-card: 22px;
   --text-body: 14px; --leading-body: 20px;
   --text-label: 13px; --leading-label: 18px;
   --text-caption: 12px; --leading-caption: 16px;
   --text-input-mobile: 16px;
-  --weight-regular: 400; --weight-medium: 500; --weight-strong: 600;
+  --weight-light: 300; --weight-regular: 400; --weight-medium: 500; --weight-strong: 600;
 
   /* Movimento: a entrada desacelera (curva de saída, o ease-out) e a saída acelera (curva de
      entrada, o ease-in), mais rápida. Com prefers-reduced-motion, o base.css zera as durações. */
   --duracao-curta: 180ms; --duracao-media: 220ms; --duracao-destaque: 1500ms;
   --curva-saida: cubic-bezier(0.22, 1, 0.36, 1); --curva-entrada: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --assistente-lado: var(--space-6);
+    --assistente-base: var(--space-6);
+  }
 }
 
 body {
