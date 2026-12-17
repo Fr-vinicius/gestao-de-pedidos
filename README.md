@@ -122,7 +122,7 @@ Para ligar, preencher `ANTHROPIC_API_KEY` no `.env` com uma chave da Claude API 
 docker compose up -d
 ```
 
-O modelo sai de `IA_MODELO` (padrão `claude-opus-5-5`). A chave fica só no `.env`, que não é
+O modelo sai de `IA_MODELO`: `claude-haiku-5-5` (padrão), `claude-sonnet-5-5` ou `claude-opus-5-5`. A chave fica só no `.env`, que não é
 versionado.
 
 Sem a chave, o módulo fica desligado: `GET /analytics/ask/status` responde `{"ativo": false}`,
@@ -145,9 +145,11 @@ Como funciona:
   linha recolhível no balão da resposta, para a resposta poder ser conferida.
 - O texto da pergunta e o da resposta não vão para o log.
 
-Situação: o módulo foi validado com um modelo falso de roteiro fixo (testes de aplicação e golden) e com
-respostas gravadas no formato da Claude API. A chamada à API de verdade depende de uma chave e ainda não
-foi feita; o que falta conferir com ela está em `docs/CLAUDE-API.md` ("O que validar na prática").
+Situação: os testes usam um modelo falso de roteiro fixo e respostas gravadas no formato da Claude API,
+sem chamar a API. Com a chave real, em 17/12/2026, 18 perguntas com resposta conhecida rodaram nos três
+modelos: todos acertaram as 18, sem nenhum número inventado. O Haiku 5.5 virou o padrão por responder
+mais rápido (p90 de 3,3 s) e custar menos (cerca de US$ 0,84 por mil perguntas). O detalhe está em
+`docs/CLAUDE-API.md` ("O que validar na prática").
 
 ---
 
@@ -354,7 +356,7 @@ broker em `docs/RABBITMQ.md` e a integração com a IA em `docs/CLAUDE-API.md`.
 | Testes de integração com dependências reais, isoladas e descartáveis | feito | `backend/tests/Pedidos.IntegrationTests`, com Postgres e RabbitMQ do Testcontainers |
 | Tracing ponta a ponta | feito | Aspire Dashboard, um trace do `POST orders` ao Finalizado passando pela fila (passo 5 do roteiro) |
 | Golden tests | feito | `backend/tests/Pedidos.GoldenTests`, arquivos `*.verified.json` e `*.verified.txt` |
-| Módulo de IA com LLM | feito, validado com modelo falso | **assistente** flutuante e `POST /analytics/ask`; ligar com `ANTHROPIC_API_KEY` (ver "Módulo de perguntas") |
+| Módulo de IA com LLM | feito, validado com a chave real | **assistente** flutuante e `POST /analytics/ask`; ligar com `ANTHROPIC_API_KEY` (ver "Módulo de perguntas") |
 
 ---
 
@@ -423,7 +425,6 @@ conexão de serviço com o GitHub). Até essa ligação, o gate roda pelo `npm r
 - Os avisos de status são só de tela. Se o broker reinicia, um aviso publicado antes de a fila da API
   ser recriada se perde, e a tela acerta o status na consulta seguinte.
 - Os pedidos de demonstração nascem Finalizado e não passam pelo outbox nem pelo worker.
-- O módulo de perguntas não foi exercitado contra a Claude API de verdade (ver "Módulo de perguntas").
 - O pipeline ainda precisa ser ligado no Azure DevOps (ver "Pipeline").
 - Os valores do `.env.example` são de desenvolvimento local. Fora da própria máquina, trocar todas as
   senhas e a `JWT_SIGNING_KEY`.

@@ -214,7 +214,7 @@ Excluir pede confirmação dentro da página (`ConfirmDialog`): "Excluir cliente
 Assistente (as perguntas não têm tela nem rota): botão redondo de 56px no canto inferior direito de toda tela com sessão, em accent com ícone de conversa branco e `--shadow-fab`, que cresce 5% no hover e mostra a dica "Perguntar sobre os pedidos" (pílula card acima dele) no hover e no foco. Clicar troca o botão pelo painel de conversa no mesmo canto: 400×min(600px, 80vh), raio 20, borda line, `--shadow-chat`, entrando de baixo em 220ms; abaixo de 768px, tela cheia.
 
 - Cabeçalho: círculo accent-soft com o ícone, "Assistente" em 14px 600 e o botão de ícone "Fechar assistente". Esc também fecha, e o foco volta ao botão redondo. Ao abrir, o foco vai para o campo.
-- Falas presas ao fim da área (coluna invertida: a mais nova sempre à vista), 14px, até 82% da largura, raio 16 com o canto de quem fala reto (4px): a pergunta à direita em accent-soft; a resposta à esquerda em sunken com borda line. A primeira fala é a saudação "Perguntas sobre os pedidos desta conta, respondidas com os dados dela." e, enquanto a conversa está vazia, as quatro perguntas do enunciado aparecem embaixo como sugestões (botões de borda line-strong, 13px, 32px; 44px no celular) que enviam na hora.
+- Falas presas ao fim da área (coluna invertida: a mais nova sempre à vista), 14px, até 82% da largura, raio 16 com o canto de quem fala reto (4px): a pergunta à direita em accent-soft; a resposta à esquerda em sunken com borda line. A primeira fala é a saudação "Posso responder perguntas sobre os pedidos desta conta." e, enquanto a conversa está vazia, as quatro perguntas do enunciado aparecem embaixo como sugestões (botões de borda line-strong, 13px, 32px; 44px no celular) que enviam na hora.
 - Resposta: os números (R$, quantidades, tempos, porcentagens, datas) em accent-strong e 600; embaixo, em 12px muted, a linha recolhível "Consultas: Contagem de pedidos, Soma do valor", que abre cada consulta com os argumentos numa linha e o resultado em JSON, num bloco card que rola de lado dentro do balão.
 - Pensando: balão do assistente com três pontos de 6px pulando em sequência (parados com movimento reduzido); o leitor de tela ouve "Consultando os pedidos…". A região das falas é `role="log"` com `aria-live="polite"`.
 - Campo: o campo do design system, uma linha que cresce até cinco, "Digitar pergunta", até 300 caracteres, com o botão quadrado accent "Enviar pergunta" ao lado (36px; 44px no celular), desativado com o campo vazio ou com uma pergunta em andamento. Enter envia, Shift+Enter quebra a linha.
@@ -251,6 +251,7 @@ Alinhado ao produto: direto, objetivo e impessoal. A interface descreve o estado
 Regras:
 
 - Sem "você", "seu", "sua" e sem primeira pessoa ("nós", "vamos").
+- Exceção: as falas do assistente (a saudação e as respostas do modelo) podem usar primeira pessoa e tratar a pessoa por "você"; decisão do dono, 17/12/2026.
 - Botão no infinitivo, com o objeto: "Criar pedido", "Salvar cliente", "Entrar".
 - Sucesso no particípio: "Pedido criado", "Produto atualizado".
 - Erro diz o que houve e como corrigir, em uma frase: "Valor deve ser maior que zero."

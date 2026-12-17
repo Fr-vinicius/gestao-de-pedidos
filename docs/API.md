@@ -16,7 +16,7 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Clientes e produtos | 16/12/2026 (rotas e exclusão); 17/12/2026 (ordem das listas); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato, ordem e paginação |
 | Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio, e a limpeza das chaves vencidas pelo worker, de hora em hora |
 | Tempo real | 15/12/2026; o detalhe está em "Decidido por padrão" | lado do servidor: `GET /orders/stream` com o evento `status`, keep-alive, fim pelo token vencido, limite de conexões e fila limitada por conexão. No navegador: leitura por `fetch` com o token, reconexão com espera crescente, aviso e consulta a cada 3 segundos enquanto o stream está fora |
-| Perguntas sobre os pedidos | 15/12/2026; o detalhe está em "Decidido por padrão" | `POST /analytics/ask` com as seis ferramentas de leitura, o laço escrito à mão (8 rodadas de ferramenta, 20 segundos), o limite de 10 perguntas por minuto por usuário, o 503 sem a chave e `GET /analytics/ask/status` para o assistente saber antes da primeira pergunta. Testado com o modelo falso e com respostas gravadas da Claude API; a chamada de verdade ainda não foi feita (`docs/CLAUDE-API.md`, "O que validar na prática") |
+| Perguntas sobre os pedidos | 15/12/2026; o detalhe está em "Decidido por padrão" | `POST /analytics/ask` com as seis ferramentas de leitura, o laço escrito à mão (8 rodadas de ferramenta, 20 segundos), o limite de 10 perguntas por minuto por usuário, o 503 sem a chave e `GET /analytics/ask/status` para o assistente saber antes da primeira pergunta. Testado com o modelo falso e com respostas gravadas da Claude API; validado com a chave real em 17/12/2026 nos três modelos aceitos (`docs/CLAUDE-API.md`, "O que validar na prática") |
 | Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` é consumida pela API, numa fila exclusiva de cada instância, e repassada por SSE |
 
 Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API, e o acrescenta de volta no `Location` das respostas). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
@@ -632,6 +632,9 @@ Decidido por padrão no frontend:
 - Timeout na chamada ao provedor e teto de 20 segundos para a pergunta inteira, contados pelo relógio do servidor. Cada chamada recebe o que sobra do teto.
 - Todas as ferramentas são só de leitura.
 - Os resultados de todas as ferramentas pedidas numa volta voltam ao modelo numa mensagem só, inclusive os recusados, marcados como erro.
+- Chamada igual a uma já feita na mesma pergunta (mesma ferramenta, mesmos argumentos comparados como JSON) não roda de novo: volta o erro anterior, avisando que é repetição, ou o resultado anterior com o campo `nota` "Mesma consulta já feita nesta pergunta; resultado anterior repetido.". A consulta repetida não entra de novo em `consultas`, e a rodada conta para o limite.
+- No schema de cada ferramenta, os campos obrigatórios vêm antes dos opcionais: com `strict`, o opcional declarado antes do obrigatório não chega à ferramenta (`docs/CLAUDE-API.md`).
+- O modelo recebe a data de hoje na loja num bloco de sistema separado do prompt fixo ("Hoje é 17/12/2026 (quinta-feira), fuso America/Sao_Paulo."), para montar o período personalizado com o ano certo.
 
 ### Rotas
 
@@ -677,16 +680,16 @@ Resposta:
 | ranking_produtos | `periodo`, `criterio` (`quantidade` ou `valor`), `limite` (opcional, 1 a 10, padrão 5) | `produtos`, cada um com `nome`, `quantidade`, `valor` e `valor_formatado` |
 | ranking_clientes | `periodo`, `criterio`, `limite` (opcional, 1 a 10, padrão 5) | `clientes`, no mesmo formato |
 
-- `periodo` é um enum: `hoje`, `ontem`, `ultimos_7_dias`, `este_mes`, `mes_passado`, `tudo` ou `personalizado` com `de` e `ate` em data (`AAAA-MM-DD`). O servidor calcula o intervalo no fuso America/Sao_Paulo, pela data de criação do pedido. O modelo não faz conta de data.
-- `status` usa a grafia exata: `Pendente`, `Processando`, `Finalizado`. `ordem`: `mais_recentes` (padrão), `mais_antigos`, `maior_valor`, `menor_valor`.
+- `periodo` é um enum: `hoje`, `ontem`, `ultimos_7_dias`, `este_mes`, `mes_passado`, `tudo` ou `personalizado` com `de` e `ate` em data (`AAAA-MM-DD`). O servidor calcula o intervalo no fuso America/Sao_Paulo, pela data de criação do pedido. O modelo não faz conta de data. Pergunta sem período usa `tudo`. Com outro período que não o personalizado, `de` e `ate` enviados junto são ignorados.
+- `status` usa a grafia exata: `Pendente`, `Processando`, `Finalizado`, e a descrição do campo liga a pergunta ao valor ("pendentes" é `Pendente`). `ordem`: `mais_recentes` (padrão), `mais_antigos`, `maior_valor`, `menor_valor`.
 - "Tempo de aprovação" é o tempo entre o Pendente e o Finalizado, calculado pelo histórico. Essa interpretação vai para o README.
-- O servidor confere os argumentos contra o schema: campo que não existe, valor fora do enum, data fora do formato e `de` ou `ate` sem o período personalizado voltam ao modelo como resultado com erro (`is_error`), com a mensagem, e nunca como exceção.
+- O servidor confere os argumentos contra o schema: campo que não existe, valor fora do enum, data fora do formato e personalizado sem `de` e `ate` voltam ao modelo como resultado com erro (`is_error`), nunca como exceção. A mensagem diz o campo, os valores aceitos e um exemplo, para o modelo corrigir a chamada: "Valor inválido em periodo. Use hoje, ontem, ultimos_7_dias, este_mes, mes_passado, tudo, personalizado. Exemplo: {"periodo":"hoje"}."
 - Os resultados já vêm com os valores formatados em pt-BR, para o modelo só repetir.
 - Todas as ferramentas são consultas do CQRS leve, passam pelo isolamento da "Isolamento entre contas" e são só de leitura. O modelo nunca escreve SQL.
 
 ### Proteções
 
-- O prompt de sistema é fixo no servidor (`PromptDoSistema`). Ele restringe o assunto aos pedidos da conta e pede respostas curtas, impessoais e com números em pt-BR.
+- O prompt de sistema é fixo no servidor (`PromptDoSistema`). Ele restringe o assunto aos pedidos da conta, proíbe inventar, estimar ou completar valor (sem ferramenta que responda exatamente a pergunta, a resposta diz que não conseguiu obter o dado, sem número) e pede respostas diretas em pt-BR, com o número pedido logo no início e uma linha por item em listas e rankings. As regras estão em `docs/CLAUDE-API.md`. As respostas do assistente podem usar primeira pessoa e tratar a pessoa por "você"; decisão do dono, 17/12/2026.
 - A pergunta é tratada como dado não confiável. Mesmo que alguém tente desviar o modelo, as ferramentas só leem a própria conta e só leem.
 - Pergunta fora do assunto recebe uma resposta fixa, que cita exemplos válidos: "Pergunta fora do escopo dos pedidos. Exemplos: pedidos de hoje, valor finalizado no mês." A recusa do provedor (`stop_reason` `refusal`) e a resposta vazia recebem a mesma.
 - Rate limit de 10 perguntas por minuto por usuário (`LimitesDeRequisicao:PerguntasPorMinuto`), somado ao limite geral.
@@ -696,8 +699,8 @@ Resposta:
 ### Provedor
 
 - Fica atrás de uma interface (`IModeloDeLinguagem`), na aplicação; a implementação (`ModeloClaude`, `ConversaComClaude`) fica na infraestrutura, e só ela conhece o SDK. O teste de arquitetura recusa o SDK no domínio, na aplicação, na API e no worker.
-- Provedor: Claude API, pelo SDK oficial `Anthropic` para C# (13.22.0), com o laço de tool use escrito à mão para manter o controle de limites, tempo e log. Modelo padrão `claude-opus-5-5`, configurável por `IA_MODELO` (`IA__Modelo` no compose). Decisão do dono em 15/12/2026, justificada no README.
-- Cada chamada vai pelo endpoint beta de mensagens, com `output_config.effort` `low`, ferramentas estritas, `tool_choice` automático (o padrão) e o modelo de reserva do servidor para recusas (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). O conteúdo de cada resposta do modelo, com os blocos de raciocínio, volta inteiro na chamada seguinte.
+- Provedor: Claude API, pelo SDK oficial `Anthropic` para C# (13.22.0), com o laço de tool use escrito à mão para manter o controle de limites, tempo e log. Modelo padrão `claude-haiku-5-5` (decisão do dono em 17/12/2026, depois da validação com a chave real em `docs/CLAUDE-API.md`), configurável por `IA_MODELO` (`IA__Modelo` no compose) entre `claude-haiku-5-5`, `claude-sonnet-5-5` e `claude-opus-5-5`; outro valor impede a API de subir. Decisão do dono em 15/12/2026, justificada no README.
+- Cada chamada vai pelo endpoint beta de mensagens, com `output_config.effort` `low`, ferramentas estritas e `tool_choice` automático (o padrão). O raciocínio e o modelo de reserva do servidor dependem do modelo, conforme `docs/CLAUDE-API.md`: o Opus 5.5 e o Haiku 5.5 vão com raciocínio adaptativo e o Sonnet 5.5 com `between_tools`; só o Opus 5.5 e o Sonnet 5.5 levam a reserva (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). O conteúdo de cada resposta do modelo, com os blocos de raciocínio, volta inteiro na chamada seguinte.
 - Sem chave de API configurada (`ANTHROPIC_API_KEY` vazia), o módulo fica desligado. `GET /analytics/ask/status` responde `{ "ativo": false }`, e o painel do assistente já abre com o aviso de módulo desativado e o campo travado, com a mesma explicação do 503 que `POST /analytics/ask` responde: "Módulo de perguntas desativado. Configurar a chave do provedor no .env." O resto do sistema funciona normalmente sem a chave.
 - Os testes usam um modelo falso com roteiro fixo (pergunta → ferramentas → resposta), o que permite golden test do fluxo sem chamar o provedor.
 
@@ -714,6 +717,10 @@ Resposta:
 | `ultimos_7_dias` são hoje e os 6 dias anteriores; `este_mes` vai do dia 1 até hoje; `de` depois de hoje é cortado em hoje | 7 dias sem contar hoje; o mês inteiro |
 | Os rankings agrupam pelo cadastro (o id guardado no pedido), com o nome do pedido; homônimos aparecem separados | agrupar pelo nome |
 | Sem retry no código: as novas tentativas são as do SDK, dentro do prazo da pergunta | laço de retry próprio |
+| Fora do personalizado, `de` e `ate` são ignorados, nem conferidos | recusar as datas (o que fez o modelo repetir a chamada em 17/12/2026) |
+| Chamada igual a uma já feita não roda e devolve o erro ou o resultado anterior marcado como repetição, contando para o limite de rodadas | executar de novo; encerrar a pergunta na primeira repetição |
+| A data de hoje vai num segundo bloco de sistema, depois do prompt fixo | aceitar dia e mês sem ano no período personalizado; a data dentro do prompt fixo |
+| `IA_MODELO` fora dos três modelos aceitos impede a API de subir | desligar só o módulo de perguntas; mandar a chamada sem perfil |
 
 ---
 
