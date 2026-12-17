@@ -23,6 +23,7 @@ public sealed class ConversaComClaudeTests
 
     private static readonly InstrucoesDaConversa Instrucoes = new(
         "Instruções fixas.",
+        "Hoje é 17/12/2026 (quinta-feira), fuso America/Sao_Paulo.",
         [new DefinicaoDeFerramenta("contar_pedidos", "Conta os pedidos.", CamposDeArgumento.Esquema([CamposDeArgumento.Periodo], CamposDeArgumento.CamposDoPeriodo()))],
         Pergunta);
 
@@ -74,7 +75,12 @@ public sealed class ConversaComClaudeTests
         corpo.GetProperty("fallbacks").GetString().ShouldBe("default");
         corpo.TryGetProperty("tool_choice", out _).ShouldBeFalse();
         corpo.TryGetProperty("thinking", out _).ShouldBeFalse();
-        Texto(corpo.GetProperty("system")).ShouldBe("Instruções fixas.");
+        // O prompt fixo e a data de hoje vão em blocos separados: o primeiro fica igual entre requisições.
+        corpo.GetProperty("system").EnumerateArray().Select(bloco => (bloco.GetProperty("type").GetString(), bloco.GetProperty("text").GetString())).ShouldBe(
+        [
+            ("text", "Instruções fixas."),
+            ("text", "Hoje é 17/12/2026 (quinta-feira), fuso America/Sao_Paulo."),
+        ]);
         var ferramenta = corpo.GetProperty("tools").EnumerateArray().ShouldHaveSingleItem();
         ferramenta.GetProperty("name").GetString().ShouldBe("contar_pedidos");
         ferramenta.GetProperty("strict").GetBoolean().ShouldBeTrue();
@@ -82,6 +88,35 @@ public sealed class ConversaComClaudeTests
         var mensagem = corpo.GetProperty("messages").EnumerateArray().ShouldHaveSingleItem();
         mensagem.GetProperty("role").GetString().ShouldBe("user");
         Texto(mensagem.GetProperty("content")).ShouldBe(Pergunta);
+    }
+
+    // A configuração de cada modelo (docs/CLAUDE-API.md): o Opus 5.5 e o Haiku 5.5 com raciocínio
+    // adaptativo, o Sonnet 5.5 desligado com between_tools, e o Haiku 5.5 sem modelo de reserva.
+    [Theory]
+    [InlineData("claude-opus-5-5", null, true)]
+    [InlineData("claude-sonnet-5-5", "between_tools", true)]
+    [InlineData("claude-haiku-5-5", null, false)]
+    public async Task Cada_modelo_vai_com_o_proprio_raciocinio_e_so_os_que_aceitam_levam_a_reserva(string modelo, string? raciocinio, bool comReserva)
+    {
+        var provedor = new ProvedorGravado((HttpStatusCode.OK, RespostaFinal));
+
+        await NovaConversa(provedor, modelo).EnviarAsync([], Prazo, CancellationToken.None);
+
+        var requisicao = provedor.Requisicoes.ShouldHaveSingleItem();
+        var corpo = requisicao.Corpo;
+        corpo.GetProperty("model").GetString().ShouldBe(modelo);
+        corpo.GetProperty("output_config").GetProperty("effort").GetString().ShouldBe("low");
+        if (raciocinio is null)
+        {
+            corpo.TryGetProperty("thinking", out _).ShouldBeFalse();
+        }
+        else
+        {
+            corpo.GetProperty("thinking").GetRawText().ShouldBe($$"""{"type":"{{raciocinio}}"}""");
+        }
+
+        corpo.TryGetProperty("fallbacks", out _).ShouldBe(comReserva);
+        requisicao.Beta.Contains("server-side-fallback-2026-07-01").ShouldBe(comReserva);
     }
 
     [Fact]
@@ -169,10 +204,10 @@ public sealed class ConversaComClaudeTests
         volta.Erro.ShouldBe(ErrosDePerguntas.TempoEsgotado);
     }
 
-    private static ConversaComClaude NovaConversa(ProvedorGravado provedor) =>
+    private static ConversaComClaude NovaConversa(ProvedorGravado provedor, string modelo = Modelo) =>
         new(
             new AnthropicClient { ApiKey = "chave-falsa-de-teste", HttpClient = new HttpClient(provedor), MaxRetries = 0 },
-            Modelo,
+            modelo,
             Instrucoes,
             NullLogger.Instance);
 

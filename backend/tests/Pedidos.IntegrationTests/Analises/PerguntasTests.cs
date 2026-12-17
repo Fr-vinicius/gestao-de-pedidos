@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Pedidos.Application.Analises;
 using Pedidos.Domain.Comum;
 using Pedidos.IntegrationTests.Suporte;
 using Shouldly;
@@ -98,6 +101,61 @@ public sealed class PerguntasTests(BancoFixture banco, ApiFactory fabrica) : ICl
             """[{"nome":"Maria Souza","quantidade":2,"valor":400.00,"valor_formatado":"R$ 400,00"}]""");
     }
 
+    // A falha real de 17/12/2026: "Quantos pedidos estão pendentes?" com periodo tudo, as datas junto e o
+    // status. As datas são ignoradas, o status filtra, e o número sai do banco na primeira consulta.
+    [Fact]
+    public async Task Periodo_tudo_com_datas_conta_os_pendentes_da_conta()
+    {
+        var modelo = new ModeloDeRoteiro().Quando(
+            Pendentes,
+            PassoDoRoteiro.PedirFerramentas(("contar_pedidos", new { periodo = "tudo", status = "Pendente", de = "2020-01-01", ate = "2020-01-31" })),
+            PassoDoRoteiro.Responder(resultados => $"Há {resultados[0].GetProperty("quantidade").GetInt32()} pedidos pendentes."));
+        await using var api = fabrica.ComModelo(modelo);
+        using var cliente = api.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+        var outraConta = await cliente.AbrirSessaoAsync();
+        await cliente.CriarPedidoEmTextoAsync(sessao);
+        await cliente.CriarPedidoEmTextoAsync(sessao);
+        var processando = await cliente.CriarPedidoEmTextoAsync(sessao);
+        await banco.AvancarPedidoAsync(sessao.Conta(), processando.Id(), finalizar: false);
+        await cliente.CriarPedidoEmTextoAsync(outraConta);
+
+        var resposta = await PerguntarComSucessoAsync(cliente, sessao, Pendentes);
+
+        resposta.GetProperty("resposta").GetString().ShouldBe("Há 2 pedidos pendentes.");
+        var consulta = resposta.GetProperty("consultas").EnumerateArray().ShouldHaveSingleItem();
+        consulta.GetProperty("resultado").GetRawText().ShouldBe("""{"quantidade":2}""");
+        modelo.Conversas.Single().Voltas.Count.ShouldBe(2);
+    }
+
+    // O modelo que repete a chamada recusada recebe o erro que ensina, dizendo que é repetição, e a
+    // chamada corrigida responde com o número da conta.
+    [Fact]
+    public async Task Chamada_recusada_repetida_recebe_o_erro_que_ensina_e_a_corrigida_responde()
+    {
+        var recusada = ("contar_pedidos", (object)new { periodo = "personalizado", status = "Pendente" });
+        var modelo = new ModeloDeRoteiro().Quando(
+            Pendentes,
+            PassoDoRoteiro.PedirFerramentas(recusada),
+            PassoDoRoteiro.PedirFerramentas(recusada),
+            PassoDoRoteiro.PedirFerramentas(("contar_pedidos", new { periodo = "tudo", status = "Pendente" })),
+            PassoDoRoteiro.Responder(resultados => $"Há {resultados[0].GetProperty("quantidade").GetInt32()} pedidos pendentes."));
+        await using var api = fabrica.ComModelo(modelo);
+        using var cliente = api.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+        await cliente.CriarPedidoEmTextoAsync(sessao);
+
+        var resposta = await PerguntarComSucessoAsync(cliente, sessao, Pendentes);
+
+        resposta.GetProperty("resposta").GetString().ShouldBe("Há 1 pedidos pendentes.");
+        resposta.GetProperty("consultas").GetArrayLength().ShouldBe(1);
+        var voltas = modelo.Conversas.Single().Voltas;
+        var erros = voltas.Skip(1).Take(2).Select(volta => volta.Recebido.ShouldHaveSingleItem()).ToList();
+        erros.ShouldAllBe(recebido => recebido.ComErro);
+        Erro(erros[0]).ShouldStartWith("Período personalizado exige de e ate, no formato AAAA-MM-DD. Exemplo:");
+        Erro(erros[1]).ShouldBe($"Chamada igual a uma já recusada nesta pergunta, não executada. {Erro(erros[0])} Corrigir os argumentos antes de chamar de novo.");
+    }
+
     [Fact]
     public async Task Pergunta_fora_do_assunto_recebe_a_resposta_fixa()
     {
@@ -126,6 +184,20 @@ public sealed class PerguntasTests(BancoFixture banco, ApiFactory fabrica) : ICl
         await cliente.CriarPedidoEmTextoAsync(sessao);
         using var pedidos = await cliente.ObterAsync(ApiDePedidosExtensions.Pedidos, sessao.AccessToken);
         pedidos.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    // Modelo fora da lista é erro de configuração: a API não sobe, com ou sem chave, em vez de chamar o
+    // provedor com parâmetros que o modelo pode recusar.
+    [Theory]
+    [InlineData("claude-opus-5")]
+    [InlineData("claude-haiku-4-5")]
+    [InlineData("")]
+    public void Api_nao_sobe_com_modelo_fora_da_lista(string modelo)
+    {
+        using var comModeloDesconhecido = fabrica.WithWebHostBuilder(api => api.UseSetting("IA:Modelo", modelo));
+
+        Should.Throw<OptionsValidationException>(() => comModeloDesconhecido.CreateClient())
+            .Message.ShouldBe("IA:Modelo (IA_MODELO) aceita claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5.");
     }
 
     [Fact]
@@ -234,6 +306,9 @@ public sealed class PerguntasTests(BancoFixture banco, ApiFactory fabrica) : ICl
 
         return await resposta.LerJsonAsync();
     }
+
+    private static string Erro(ResultadoDeFerramenta resultado) =>
+        JsonSerializer.Deserialize<JsonElement>(resultado.Conteudo).GetProperty("erro").GetString() ?? string.Empty;
 
     // O histórico fica com o Pendente na criação e o Finalizado a uma distância conhecida, pelo próprio
     // agregado: a média de aprovação tem valor exato para conferir.
