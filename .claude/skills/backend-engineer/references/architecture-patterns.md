@@ -79,6 +79,7 @@ escolhe status: devolve o erro, e o conversor único em `Middlewares` olha o `Ti
 | `NaoEncontrado` | 404 |
 | `Conflito` | 409 |
 | `RegraDeNegocio` | 422 |
+| `Indisponivel` | 503 |
 
 | situação | status | corpo |
 |---|---|---|

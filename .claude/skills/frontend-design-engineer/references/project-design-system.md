@@ -190,7 +190,13 @@ Modal de cliente e de produto (`Modal`): o formulário em seções, com uma seç
 
 Excluir pede confirmação dentro da página (`ConfirmDialog`): "Excluir cliente Maria Souza?", "A exclusão não pode ser desfeita.", "Cancelar" e "Excluir cliente" em danger, com "Excluindo…" durante o envio. Excluído, o diálogo fecha, o toast diz "Cliente excluído" e a lista se atualiza. Cadastro que tem pedido não é excluído: o texto da API ("Cliente com pedidos não pode ser excluído.") aparece dentro do diálogo, que continua aberto. Cadastro que já não existe fecha o diálogo, atualiza a lista e mostra o toast de erro "Cliente não encontrado." com "A lista foi atualizada.". Pedido não tem edição nem exclusão.
 
-Pergunte sobre os pedidos: painel com campo de pergunta, três exemplos clicáveis e a resposta com os números destacados.
+Perguntas (`/perguntas`): cabeçalho só com o título e, abaixo, cards empilhados que vão até a borda do painel.
+
+- Card da pergunta: campo "Pergunta" (até 300 caracteres, com a ajuda "Até 300 caracteres.") e o botão "Enviar pergunta" ao lado a partir de 768px, embaixo no celular; Enter envia. Embaixo, separados por uma linha, os "Exemplos": as quatro perguntas do enunciado como botões de borda fina (44px no celular), que preenchem o campo e enviam na hora.
+- Enviando: o botão mostra "Consultando…" com spinner, o botão e os exemplos ficam desativados, e no lugar da resposta aparece o esqueleto do card.
+- Resposta: card "Resposta" com o texto em 16px e os números (R$, quantidades, tempos, porcentagens, datas) em accent-strong e negrito. Embaixo, recolhido, "Consultas usadas (n)": cada consulta com o nome ("Contagem de pedidos"), os argumentos numa linha ("periodo: hoje · status: Pendente") e o resultado em JSON, em bloco sunken que rola de lado dentro dele.
+- Erro: alerta danger com o texto da API (com o tempo de espera no 429), e a pergunta pode ser enviada de novo.
+- Desligado (503 com `perguntas.desativado`): painel em warning-soft no topo, com o ícone e o texto da API ("Módulo de perguntas desativado. Configurar a chave do provedor no .env."), e o campo, o botão e os exemplos desativados. A tela só sabe que o módulo está desligado depois da primeira pergunta.
 
 Estados obrigatórios em toda tela: primeira carga com esqueleto no formato do conteúdo; atualizando com o conteúdo antigo a 55% e "Atualizando…"; vazio com título, uma frase e a ação; erro dizendo o que houve e o que fazer, só no bloco que falhou. Abaixo de 300ms não aparece carregamento.
 
