@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Pedidos.IntegrationTests.Suporte;
 using Shouldly;
@@ -29,6 +31,9 @@ public sealed class SaudeEndpointsTests(ApiFactory fabrica) : IClassFixture<ApiF
         using var resposta = await cliente.GetAsync("/health/ready");
 
         resposta.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var corpo = await resposta.Content.ReadFromJsonAsync<JsonElement>();
+        corpo.GetProperty("status").GetString().ShouldBe("Healthy");
+        EstadosDe(corpo).ShouldBe(new Dictionary<string, string> { ["postgres"] = "Healthy", ["rabbitmq"] = "Healthy" });
     }
 
     [Fact]
@@ -42,6 +47,11 @@ public sealed class SaudeEndpointsTests(ApiFactory fabrica) : IClassFixture<ApiF
 
         prontidao.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         vida.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var corpo = await prontidao.Content.ReadFromJsonAsync<JsonElement>();
+        corpo.GetProperty("status").GetString().ShouldBe("Unhealthy");
+        EstadosDe(corpo).ShouldBe(new Dictionary<string, string> { ["postgres"] = "Unhealthy", ["rabbitmq"] = "Healthy" });
+        // A rota é pública: a resposta não repete a mensagem da falha, que traz o endereço do banco.
+        (await prontidao.Content.ReadAsStringAsync()).ShouldNotContain("127.0.0.1");
     }
 
     // Obrigatório 14: um broker só deste teste, derrubado com a API de pé.
@@ -71,7 +81,17 @@ public sealed class SaudeEndpointsTests(ApiFactory fabrica) : IClassFixture<ApiF
             using var prontidao = await cliente.GetAsync("/health/ready");
             return prontidao.StatusCode == HttpStatusCode.ServiceUnavailable;
         });
+        using (var foraDoAr = await cliente.GetAsync("/health/ready"))
+        {
+            var corpo = await foraDoAr.Content.ReadFromJsonAsync<JsonElement>();
+            EstadosDe(corpo).ShouldBe(new Dictionary<string, string> { ["postgres"] = "Healthy", ["rabbitmq"] = "Unhealthy" });
+        }
+
         using var vida = await cliente.GetAsync("/health/live");
         vida.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    private static Dictionary<string, string> EstadosDe(JsonElement corpo) =>
+        corpo.GetProperty("verificacoes").EnumerateArray()
+            .ToDictionary(verificacao => verificacao.GetProperty("nome").GetString()!, verificacao => verificacao.GetProperty("status").GetString()!);
 }

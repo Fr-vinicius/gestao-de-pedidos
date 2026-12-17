@@ -31,7 +31,7 @@ Os três endpoints do enunciado são `POST /orders`, `GET /orders` e `GET /order
 - JSON em snake_case, como o enunciado (`data_criacao`).
 - Datas em ISO 8601 UTC, com milissegundos e terminadas em `Z` (`2026-12-17T14:32:05.000Z`). Dinheiro como número com duas casas.
 - Erros em ProblemDetails. Erro de validação com `errors` por campo, nos mesmos nomes do JSON.
-- OpenAPI gerado pelo próprio .NET em `/openapi/v1.json`, com interface de leitura só em desenvolvimento. O header `Idempotency-Key` aparece como obrigatório nos POSTs que criam.
+- OpenAPI gerado pelo próprio .NET em `/openapi/v1.json`, só o documento, sem interface de leitura. O header `Idempotency-Key` aparece como obrigatório nos POSTs que criam.
 - Todas as rotas exigem autenticação, menos `/auth/register`, `/auth/login`, `/auth/refresh` e `/health/*`.
 - `GET /orders` devolve um array JSON com os pedidos da conta, como o enunciado descreve. A paginação é opcional por query (`pagina` e `tamanho`, com teto de 100), e os totais vão nos headers `X-Total-Count`, `X-Pagina` e `X-Tamanho`. Sem os parâmetros, a resposta traz os 100 pedidos mais recentes. As outras listas seguem o mesmo formato.
 
@@ -86,6 +86,12 @@ Decidido por padrão:
 | GET | /analytics/ask/status | se o módulo de perguntas está ligado | 200, 401 |
 | GET | /health/live | o processo está de pé | 200 |
 | GET | /health/ready | Postgres e RabbitMQ respondendo | 200, 503 |
+
+`GET /health/ready` traz o resultado somado e o de cada dependência, só com o nome e o estado. A mensagem da falha fica fora, porque a rota é pública e a mensagem pode trazer o endereço do banco ou do broker. Com o banco fora do ar:
+
+```json
+{ "status": "Unhealthy", "verificacoes": [ { "nome": "postgres", "status": "Unhealthy" }, { "nome": "rabbitmq", "status": "Healthy" } ] }
+```
 
 ---
 
