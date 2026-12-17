@@ -8,6 +8,9 @@ namespace Pedidos.Application.Analises;
 /// </summary>
 public interface IModeloDeLinguagem
 {
+    /// <summary>Se o provedor está configurado. Responde sem chamar o provedor.</summary>
+    bool Ativo { get; }
+
     /// <summary>Abre a conversa de uma pergunta. Sem o provedor configurado, o módulo está desligado.</summary>
     Resultado<IConversaComModelo> IniciarConversa(InstrucoesDaConversa instrucoes);
 }

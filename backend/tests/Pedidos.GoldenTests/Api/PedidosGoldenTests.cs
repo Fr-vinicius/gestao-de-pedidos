@@ -6,7 +6,7 @@ namespace Pedidos.GoldenTests.Api;
 
 /// <summary>
 /// As respostas de /orders: os três endpoints do enunciado com os seis atributos do pedido, e o que o
-/// contrato acrescenta (criação por id, nome ambíguo, resumo, idempotência).
+/// contrato acrescenta (criação por id, resumo, idempotência).
 /// </summary>
 [Collection(ColecaoDeBanco.Nome)]
 public sealed class PedidosGoldenTests(ApiFactory fabrica) : IClassFixture<ApiFactory>
@@ -51,16 +51,8 @@ public sealed class PedidosGoldenTests(ApiFactory fabrica) : IClassFixture<ApiFa
         await using var api = fabrica.ComRelogio(relogio);
         using var cliente = api.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
-        await cliente.CadastrarClienteAsync(sessao, "Maria Souza", "maria@exemplo.com");
-        relogio.Advance(UmSegundo);
-        await cliente.CadastrarClienteAsync(sessao, "maria souza");
         var chave = NovaChave();
 
-        using var nomeAmbiguo = await cliente.CriarAsync(
-            Pedidos,
-            sessao.AccessToken,
-            new { cliente = "Maria  Souza ", produto = "Curso de Excel", valor = 249.90m },
-            NovaChave());
         using var invalido = await cliente.CriarAsync(
             Pedidos,
             sessao.AccessToken,
@@ -90,7 +82,6 @@ public sealed class PedidosGoldenTests(ApiFactory fabrica) : IClassFixture<ApiFa
 
         await Verify(new
         {
-            nome_de_cliente_com_mais_de_um_cadastro = await nomeAmbiguo.GravarAsync(),
             duas_formas_do_cliente_e_valor_invalido = await invalido.GravarAsync(),
             corpo_vazio = await vazio.GravarAsync(),
             produto_que_nao_existe = await produtoQueNaoExiste.GravarAsync(),

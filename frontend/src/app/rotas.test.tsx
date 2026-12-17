@@ -93,10 +93,10 @@ describe('rotas do app', () => {
     expect(screen.queryByRole('heading', { name: 'Entrar' })).not.toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Clientes' })).toBeInTheDocument();
-    expect(await screen.findByText('Loja da Maria')).toBeInTheDocument();
-    // O nome de quem entrou aparece no bloco da conta e no cartão do usuário.
-    expect(screen.getAllByText('Maria Souza')).toHaveLength(2);
-    expect(screen.getByText('maria@exemplo.com')).toBeInTheDocument();
+    // O nome de quem entrou aparece só no cartão do usuário: a moldura não mostra a conta.
+    expect(await screen.findByText('maria@exemplo.com')).toBeInTheDocument();
+    expect(screen.getAllByText('Maria Souza')).toHaveLength(1);
+    expect(screen.queryByText('Loja da Maria')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/clientes');
   });
 
@@ -104,7 +104,7 @@ describe('rotas do app', () => {
     const contagem = comSessaoNoCookie();
     renderizarApp('/pedidos');
 
-    await screen.findByText('Loja da Maria');
+    await screen.findByText('maria@exemplo.com');
     expect(contagem.renovacoes).toBe(1);
   });
 
@@ -141,12 +141,25 @@ describe('rotas do app', () => {
     await screen.findByRole('heading', { level: 1, name: 'Pedidos' });
     const menu = screen.getByRole('navigation', { name: 'Menu principal' });
 
-    for (const pagina of ['Clientes', 'Produtos', 'Perguntas', 'Pedidos']) {
+    const acoes: Record<string, string | null> = {
+      Clientes: 'Novo cliente',
+      Produtos: 'Novo produto',
+      Perguntas: null,
+      Pedidos: 'Novo pedido',
+    };
+    for (const [pagina, acao] of Object.entries(acoes)) {
       await usuario.click(within(menu).getByRole('link', { name: pagina }));
-      expect(await screen.findByRole('heading', { level: 1, name: pagina })).toBeInTheDocument();
+      const titulo = await screen.findByRole('heading', { level: 1, name: pagina });
       // O <header> do cabeçalho da página também conta como banner no jsdom; a topbar é a do botão Conta.
       const topbar = screen.getByRole('button', { name: 'Conta' }).closest('header');
       expect(topbar).toHaveTextContent(pagina);
+      // A ação de criar mora na linha do título da página, não na topbar.
+      expect(within(topbar!).getAllByRole('button')).toHaveLength(1);
+      if (acao) {
+        expect(
+          within(titulo.closest('header')!).getByRole('button', { name: acao }),
+        ).toBeInTheDocument();
+      }
       expect(within(menu).getByRole('link', { name: pagina })).toHaveAttribute(
         'aria-current',
         'page',
@@ -189,7 +202,7 @@ describe('rotas do app', () => {
     );
     const usuario = userEvent.setup();
     const { router, clienteDeConsultas } = renderizarApp('/clientes');
-    await screen.findByText('Loja da Maria');
+    await screen.findByText('maria@exemplo.com');
 
     await usuario.click(screen.getByRole('button', { name: 'Sair' }));
 
@@ -208,7 +221,7 @@ describe('rotas do app', () => {
     servidor.use(rede.post('/api/auth/logout', () => HttpResponse.error()));
     const usuario = userEvent.setup();
     renderizarApp('/pedidos');
-    await screen.findByText('Loja da Maria');
+    await screen.findByText('maria@exemplo.com');
 
     await usuario.click(screen.getByRole('button', { name: 'Sair' }));
 

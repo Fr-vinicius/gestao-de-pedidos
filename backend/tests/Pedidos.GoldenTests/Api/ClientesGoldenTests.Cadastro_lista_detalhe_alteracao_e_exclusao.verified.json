@@ -100,7 +100,7 @@
       "title": "Cliente com pedidos não pode ser excluído.",
       "status": 409,
       "codigo": "cliente.com_pedidos",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "exclusao": {

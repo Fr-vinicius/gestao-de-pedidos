@@ -70,23 +70,4 @@ public sealed class NomesTests
     {
         NomeDoCliente.Criar("Maria Souza").Valor.ShouldBe(NomeDoCliente.Criar(" Maria Souza ").Valor);
     }
-
-    // É como o pedido em texto procura o cadastro: o nome digitado de qualquer jeito encontra o mesmo.
-    [Theory]
-    [InlineData("Maria Souza")]
-    [InlineData("  maria souza ")]
-    [InlineData("MARIA   SOUZA")]
-    [InlineData("Maria\tSouza")]
-    public void Nomes_que_so_diferem_em_maiusculas_e_espacos_sao_comparados_como_o_mesmo(string nome)
-    {
-        TextoDeNome.ParaComparar(nome).ShouldBe("maria souza");
-    }
-
-    [Fact]
-    public void Nomes_com_outras_letras_nao_sao_o_mesmo()
-    {
-        TextoDeNome.ParaComparar("Maria Sousa").ShouldNotBe(TextoDeNome.ParaComparar("Maria Souza"));
-        TextoDeNome.ParaComparar("MariaSouza").ShouldNotBe(TextoDeNome.ParaComparar("Maria Souza"));
-        TextoDeNome.ParaComparar("João").ShouldNotBe(TextoDeNome.ParaComparar("Joao"));
-    }
 }

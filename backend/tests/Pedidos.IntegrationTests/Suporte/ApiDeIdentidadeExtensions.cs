@@ -103,7 +103,7 @@ internal static class ApiDeIdentidadeExtensions
         var problema = await resposta.LerJsonAsync();
         problema.GetProperty("status").GetInt32().ShouldBe((int)status);
         problema.GetProperty("title").GetString().ShouldBe(titulo);
-        problema.GetProperty("trace_id").GetString().ShouldNotBeNullOrWhiteSpace();
+        problema.GetProperty("trace_id").GetString().ShouldNotBeNull().ShouldMatch("^[0-9a-f]{32}$");
         problema.TryGetProperty("traceId", out _).ShouldBeFalse();
 
         if (codigo is null)

@@ -10,7 +10,6 @@ interface MoneyFieldProps {
   valor: number | null;
   aoMudar: (valor: number | null) => void;
   obrigatorio?: boolean;
-  ajuda?: string;
   erro?: string;
   aoSair?: () => void;
   ref?: Ref<HTMLInputElement>;
@@ -25,26 +24,18 @@ export function MoneyField({
   valor,
   aoMudar,
   obrigatorio = false,
-  ajuda,
   erro,
   aoSair,
   ref,
 }: MoneyFieldProps) {
   const id = useId();
-  const idDaAjuda = `${id}-ajuda`;
   const idDoErro = `${id}-erro`;
-  const descricoes = [ajuda ? idDaAjuda : '', erro ? idDoErro : ''].filter(Boolean).join(' ');
 
   return (
     <div className={estilos.campo}>
-      <div className={estilos.rotulo}>
-        <label htmlFor={id}>{rotulo}</label>
-        {obrigatorio && (
-          <span className={estilos.obrigatorio} aria-hidden="true">
-            {' *'}
-          </span>
-        )}
-      </div>
+      <label htmlFor={id} className={estilos.rotulo}>
+        {rotulo}
+      </label>
       <div className={estilos.caixa}>
         <span className={estilos.moeda} aria-hidden="true">
           R$
@@ -60,7 +51,7 @@ export function MoneyField({
           value={valor === null ? '' : formatarDecimal(valor)}
           aria-required={obrigatorio || undefined}
           aria-invalid={erro ? true : undefined}
-          aria-describedby={descricoes || undefined}
+          aria-describedby={erro ? idDoErro : undefined}
           onChange={(evento) => {
             const novo = valorDosDigitos(evento.target.value);
             if (novo !== undefined) {
@@ -77,11 +68,6 @@ export function MoneyField({
           onBlur={aoSair}
         />
       </div>
-      {ajuda && (
-        <p id={idDaAjuda} className={estilos.ajuda}>
-          {ajuda}
-        </p>
-      )}
       {erro && (
         <p id={idDoErro} className={estilos.erro}>
           {erro}

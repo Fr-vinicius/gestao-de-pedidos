@@ -223,8 +223,8 @@ Decidido por padrão na implementação do domínio:
 - Um repositório por agregado (IPedidoRepository, IClienteRepository, IProdutoRepository, IContaRepository). Interface na aplicação, implementação com EF Core na infraestrutura. Sem repositório genérico.
 - CQRS leve. Comandos (CriarPedido, ProcessarPedido, CadastrarCliente, CadastrarProduto) passam pelo agregado. Consultas (ListarPedidos, ObterPedido, ferramentas da IA) leem direto em DTO, com AsNoTracking.
 - A regra que envolve mais de um agregado (cliente e produto da mesma conta) fica no caso de uso CriarPedido. A chave estrangeira composta garante a mesma coisa no banco.
-- O CriarPedido recebe cliente e produto em texto ou por id, nunca as duas formas do mesmo campo. Em texto, ele procura o cadastro pelo nome na conta: sem nenhum, cadastra na mesma transação do pedido; com um, usa esse; com mais de um, recusa com erro de domínio de nome ambíguo, que leva os candidatos, e o pedido precisa vir com o id. A busca e o cadastro por nome rodam sob uma trava consultiva do Postgres por conta e nome (`pg_advisory_xact_lock`), dentro da transação, para dois pedidos simultâneos com o mesmo nome novo criarem um cadastro só. A trava fica atrás da porta do repositório, e o caso de uso não conhece o Postgres. As chaves são `clientes:nome:<conta>:<nome>` e `catalogo:nome:<conta>:<nome>`, com o nome em minúsculas e os espaços repetidos reduzidos a um. Cadastro novo só entra na gravação depois que o pedido inteiro foi aceito. O contrato está em `docs/API.md` ("Exemplos de pedidos").
-- Alterar e excluir um cliente ou um produto, e conferir se ele tem pedido, rodam sob a trava do cadastro, a mesma trava consultiva presa à transação. A criação de pedidos pede a mesma trava ao usar o cadastro, por id ou pelo nome: ou o pedido chega antes e a exclusão é recusada com conflito, ou chega depois e já não encontra o cadastro. O pedido pede as travas sempre na mesma ordem, cliente antes de produto, para dois pedidos não se travarem um ao outro. Ninguém esbarra na chave estrangeira. A trava fica atrás das portas `IClienteRepository` e `IProdutoRepository`, e as chaves são `clientes:cliente:<id>` e `catalogo:produto:<id>`, com o id em 32 dígitos hexadecimais, sem hífens.
+- O CriarPedido recebe cliente e produto em texto ou por id, nunca as duas formas do mesmo campo. Por id, usa o cadastro da conta. Em texto, sempre cadastra um novo, na mesma transação do pedido, mesmo que a conta já tenha outro com o mesmo nome: quem não escolhe um cadastro existente está cadastrando um novo. Cadastro novo só entra na gravação depois que o pedido inteiro foi aceito. O contrato está em `docs/API.md` ("Exemplos de pedidos").
+- Alterar e excluir um cliente ou um produto, e conferir se ele tem pedido, rodam sob a trava do cadastro, a mesma trava consultiva presa à transação. A criação de pedidos pede a mesma trava ao usar o cadastro pelo id: ou o pedido chega antes e a exclusão é recusada com conflito, ou chega depois e já não encontra o cadastro. O pedido pede as travas sempre na mesma ordem, cliente antes de produto, para dois pedidos não se travarem um ao outro. Ninguém esbarra na chave estrangeira. A trava fica atrás das portas `IClienteRepository` e `IProdutoRepository`, e as chaves são `clientes:cliente:<id>` e `catalogo:produto:<id>`, com o id em 32 dígitos hexadecimais, sem hífens.
 - As listas de cadastro leem direto em DTO e comparam e ordenam por `lower(nome)`, a expressão do índice `(conta_id, lower(nome))`.
 - A paginação é uma regra só (`Paginacao`, em `Application/Comum`), usada por toda lista.
 - O tempo vem do TimeProvider do .NET, injetado. Testes controlam o relógio, inclusive a espera de 5 segundos.
@@ -265,7 +265,7 @@ Pontos de destaque:
 - O `UNIQUE (pedido_id, status_novo)` do histórico é uma trava no banco contra transição duplicada, além da regra do agregado.
 - O `CHECK` de status e de valor repete no banco as invariantes do domínio.
 - `pedidos` guarda a cópia do nome do cliente, do nome do produto e do preço do produto no momento da venda.
-- O nome não é único em clientes nem em produtos: a conta pode ter homônimos. O índice por `lower(nome)` serve à busca do pedido em texto, que só segue sozinha quando o nome tem um cadastro ou nenhum.
+- O nome não é único em clientes nem em produtos: a conta pode ter homônimos. O índice por `lower(nome)` serve aos filtros e à ordem das listas de cadastro.
 - `pedidos` usa token de concorrência (`xmin` do Postgres no EF Core). Duas escritas simultâneas no mesmo pedido geram conflito em vez de uma sobrescrever a outra.
 
 Migrations: EF Core, aplicadas automaticamente na subida por um serviço `migrator` no compose, que roda com o usuário dono das tabelas e termina. A API e o worker só sobem depois que ele termina com sucesso. As políticas de RLS e os GRANTs entram na própria migration, em SQL.
@@ -323,7 +323,7 @@ O canal de tempo real e as ferramentas da IA passam pelas mesmas camadas.
 
 ### Identidade
 
-Cadastro e login do mesmo e-mail, e renovação e saída da mesma sessão, rodam em fila pela mesma trava consultiva do Postgres usada no cadastro por nome dos pedidos (`pg_advisory_xact_lock`, presa à transação). A trava fica atrás das portas dos repositórios de usuário e de refresh token, e quem confirma a transação é a unidade de trabalho. A exceção é a requisição com `Idempotency-Key`, em que quem confirma é a idempotência (ver "Idempotência").
+Cadastro e login do mesmo e-mail, e renovação e saída da mesma sessão, rodam em fila pela mesma trava consultiva do Postgres usada nos cadastros de clientes e produtos (`pg_advisory_xact_lock`, presa à transação). A trava fica atrás das portas dos repositórios de usuário e de refresh token, e quem confirma a transação é a unidade de trabalho. A exceção é a requisição com `Idempotency-Key`, em que quem confirma é a idempotência (ver "Idempotência").
 
 contas, usuarios e refresh_tokens não têm RLS, porque o login precisa achar o usuário pelo e-mail antes de saber a conta. Essas tabelas só são acessadas pelos casos de uso de Identidade, e o teste de arquitetura garante que nenhum outro contexto as use.
 
@@ -337,7 +337,7 @@ O contrato está em `docs/API.md` ("Idempotência na API"). Aqui fica como ele �
 
 - Um filtro de endpoint, escrito uma vez só e aplicado aos POSTs que criam, sobre a porta `IRegistroDeIdempotencia`, implementada na infraestrutura com a tabela `chaves_idempotencia`.
 - O filtro reserva a chave, roda o caso de uso e guarda a resposta de sucesso. Qualquer outra resposta desfaz a transação.
-- Uma transação só. Ao reservar a chave, a idempotência abre a transação da requisição e fica com a confirmação. O caso de uso chama a unidade de trabalho como sempre: ela grava, mas não confirma. No fim, a idempotência grava a resposta e confirma tudo junto: a chave, o que o caso de uso gravou (com as mensagens do outbox) e a resposta. Sem `Idempotency-Key`, nada muda: quem confirma é a unidade de trabalho.
+- Uma transação só. Ao reservar a chave, a idempotência abre a transação da requisição e fica com a confirmação. O caso de uso chama a unidade de trabalho como sempre: ela grava, mas não confirma. No fim, a idempotência grava a resposta e confirma tudo junto: a chave, o que o caso de uso gravou (com as mensagens do outbox) e a resposta. O que o caso de uso deixou para depois da confirmação (`IUnidadeDeTrabalho.DepoisDeConfirmar`, como a métrica `pedidos.criados`) roda só nesse commit, e é descartado se a transação for desfeita. Sem `Idempotency-Key`, nada muda: quem confirma é a unidade de trabalho.
 - A requisição paralela com a mesma chave é reconhecida por uma trava consultiva tentada sem esperar (`pg_try_advisory_xact_lock`), com a chave `idempotencia:<conta>:<chave>`, e não por uma linha já confirmada. Se o processo cair no meio, o banco desfaz a transação e solta a trava.
 - A chave vale por conta (a conta faz parte da chave primária e da trava, e a tabela tem RLS) e por 24 horas, contadas pelo TimeProvider. Chave vencida é apagada e gravada de novo na mesma transação.
 - O hash da requisição é o SHA-256 do corpo já lido, escrito de volta com as opções de JSON da API.
@@ -530,7 +530,7 @@ OpenTelemetry na API e no worker, com traces, métricas e logs exportados por OT
 | span | onde | pai |
 |---|---|---|
 | requisição HTTP | ASP.NET Core, na API, menos `/health/live` e `/health/ready` | o `traceparent` de entrada, se houver |
-| comandos SQL | Npgsql, na API e no worker | o span em andamento. Comando sem span em andamento não vira span |
+| comandos SQL | Npgsql, na API e no worker, com o servidor, a porta e o banco, sem o usuário do banco | o span em andamento. Comando sem span em andamento não vira span |
 | `publicar OrderCreated`, `publicar OrderStatusChanged` | publicador do outbox, com a marcação de enviada dentro | o `traceparent` guardado na linha do outbox |
 | `consumir OrderCreated` | worker | o `traceparent` do header |
 | `iniciar processamento`, `esperar processamento`, `finalizar pedido` | caso de uso `ProcessarPedido` | o consumo |
@@ -553,7 +553,7 @@ Os atributos levam ids (`conta_id`, `pedido_id`, `messaging.message.id`, `messag
 |---|---|---|
 | as do ASP.NET Core (`http.server.request.duration` e as demais nativas) | | API |
 | as do runtime (medidor `System.Runtime`: GC, memória, threads) | | API e worker |
-| `pedidos.criados` | contador | `CriarPedido`, depois da gravação |
+| `pedidos.criados` | contador | `CriarPedido`, depois do commit |
 | `pedidos.finalizados` | contador | `ProcessarPedido`, depois da gravação do Finalizado |
 | `pedidos.tempo_de_processamento` | histograma, em segundos | de `data_criacao` ao Finalizado |
 | `outbox.mensagens_pendentes` | gauge | publicador do outbox, no começo de cada ciclo |
@@ -570,12 +570,12 @@ As métricas dos pedidos ficam na aplicação (`MetricasDePedidos`, medidor `Ped
 
 ### Erros
 
-Toda resposta de erro leva `trace_id` com o traceparent da requisição (`00-<trace id>-<span id>-<flags>`). O segundo bloco é o trace id que se procura no painel.
+Toda resposta de erro leva `trace_id` com o trace id da requisição (32 caracteres hexadecimais), o que se procura no painel.
 
 ### Abrir um trace no painel
 
 1. Com o compose de pé, criar um pedido pela tela ou pela API.
-2. Abrir `http://localhost:18888`, em Traces. O trace do pedido é o `POST orders` do recurso `pedidos-api`, com os spans de `pedidos-worker` dentro. Para um erro, buscar pelo trace id do `trace_id`.
+2. Abrir `http://localhost:18888`, em Traces. O trace do pedido é o `POST orders` do recurso `pedidos-api`, com os spans de `pedidos-worker` dentro. Para um erro, buscar pelo `trace_id`.
 3. Em Metrics, escolher o recurso e o medidor (`Pedidos.Application`, `Pedidos.Mensageria`, `System.Runtime`, `Microsoft.AspNetCore.Hosting`).
 4. Em Structured logs, filtrar por `conta_id` ou `pedido_id`, ou abrir os logs a partir de um span.
 
@@ -588,7 +588,7 @@ Decidido por padrão:
 | `/health/live` e `/health/ready` fora dos traces | um trace a cada consulta do compose |
 | Métricas do runtime pelo medidor nativo `System.Runtime` | o pacote `OpenTelemetry.Instrumentation.Runtime`, que no .NET 9 em diante só registra esse medidor |
 | A instrumentação do ASP.NET Core entra pelo `Program` da API, porque o pacote traz o ASP.NET Core junto e o worker roda numa imagem sem ele | tudo em `AddObservabilidade`, com o worker na imagem do ASP.NET Core |
-| `pedidos.criados` soma depois da gravação do caso de uso. Com `Idempotency-Key`, quem confirma é o filtro, e uma falha nessa confirmação conta um pedido que não ficou | somar no filtro de idempotência, depois do commit |
+| `pedidos.criados` soma depois do commit: o caso de uso entrega a soma à unidade de trabalho (`DepoisDeConfirmar`), que a roda quando a transação é confirmada e a descarta quando é desfeita. Com `Idempotency-Key`, o commit é o da idempotência, e a requisição que cai antes dele e é refeita com a mesma chave conta uma vez só | somar no filtro de idempotência, que teria de saber de pedidos |
 | O gauge de pendentes é um `count(*)` no índice parcial do outbox, no começo de cada ciclo | contar no fim do ciclo |
 | Nomes de spans e métricas em português | os nomes em inglês das convenções do OpenTelemetry |
 | Exportação só com `OTEL_EXPORTER_OTLP_ENDPOINT` definido | exportar sempre, para o endereço padrão (`localhost:4317`) |
@@ -652,13 +652,13 @@ O `.env` real está no `.gitignore`. O README explica como copiar o `.env.exampl
 | tipo | ferramenta | o que cobre |
 |---|---|---|
 | Unidade do domínio | xUnit e Shouldly | todas as transições válidas, as inválidas e a repetida, eventos gerados, objetos de valor (Dinheiro, Email, nomes) |
-| Aplicação | xUnit com repositórios falsos e TimeProvider falso | casos de uso, regra de cliente e produto da mesma conta, pedido em texto que encontra o cadastro, que cria o cadastro, que esbarra em nome com mais de um cadastro, e as duas formas no mesmo campo recusadas; no módulo de perguntas, cada ferramenta (argumento recusado, limite cortado, datas no fuso de São Paulo) e o laço com o modelo falso (8 rodadas, tempo esgotado, recusa, resposta cortada, falha do provedor) |
+| Aplicação | xUnit com repositórios falsos e TimeProvider falso | casos de uso, regra de cliente e produto da mesma conta, pedido em texto que sempre cria o cadastro, mesmo com o nome repetido, pedido por id que usa o existente, e as duas formas no mesmo campo recusadas; no módulo de perguntas, cada ferramenta (argumento recusado, limite cortado, datas no fuso de São Paulo) e o laço com o modelo falso (8 rodadas, tempo esgotado, recusa, resposta cortada, falha do provedor) |
 | Integração (+1) | Testcontainers com Postgres e RabbitMQ reais | ver a lista abaixo |
 | Arquitetura | NetArchTest | direção das dependências e isolamento entre contextos |
 | Golden (+2) | Verify | respostas JSON da API, sequência do histórico com as mensagens publicadas, evento do stream, fluxo da IA com modelo falso (ver "Golden tests") |
 | Frontend: model e shared | Vitest, sem DOM | regras de status, schemas de validação com as mensagens, formatadores pt-BR, Dinheiro |
 | Frontend: api | Vitest com MSW | mappers de DTO para modelo e de volta, envio da Idempotency-Key, renovação do token com chamadas paralelas, ProblemDetails virando erro de campo |
-| Frontend: componentes | Vitest e Testing Library, com MSW simulando a API | componentes do `shared/ui` (estados, teclado, acessibilidade) e formulário de pedido (validação, seções completas, botão desativado, mesma Idempotency-Key no reenvio), fila de toasts (máximo 3, pausa no hover), selo de status, formatadores |
+| Frontend: componentes | Vitest e Testing Library, com MSW simulando a API | componentes do `shared/ui` (estados, teclado, acessibilidade) e formulário de pedido (validação, botão desativado até o formulário completo, texto digitado sem escolher a sugestão indo em texto, mesma Idempotency-Key no reenvio), fila de toasts (máximo 3, pausa no hover), selo de status, formatadores |
 | Ponta a ponta | Playwright com o compose de pé | cadastro, login, criar pedido, ver o toast de Finalizado, segunda conta sem ver o pedido |
 
 Testes de integração obrigatórios:
@@ -678,7 +678,7 @@ Testes de integração obrigatórios:
 13. Refresh token reutilizado derruba a família inteira.
 14. O health check fica indisponível quando o RabbitMQ cai.
 
-A telemetria é conferida em memória, com `ActivityListener` e `MeterListener`, sem coletor de verdade: a publicação filha do traceparent do outbox e com o próprio span no header, o consumo no worker e na API filho do span do header, as três etapas do processamento filhas do consumo, o `trace_id` do erro igual ao span da requisição, o valor de cada métrica própria, e a API que cria pedido e para sem erro com o coletor fora do ar.
+A telemetria é conferida em memória, com `ActivityListener` e `MeterListener`, sem coletor de verdade: a publicação filha do traceparent do outbox e com o próprio span no header, o consumo no worker e na API filho do span do header, as três etapas do processamento filhas do consumo, o `trace_id` do erro igual ao trace da requisição, os spans do banco sem o usuário do banco, o valor de cada métrica própria, e a API que cria pedido e para sem erro com o coletor fora do ar.
 
 Nos testes da mensageria nada espera o tempo de verdade. O worker roda com um `FakeTimeProvider`, que o teste adianta 5 segundos a cada consulta da condição, e as filas de retry do broker de teste esperam 100, 200 e 300 ms (`RabbitMQ:EsperasDeRetry`, que só os testes mudam). O worker de teste é montado pelo mesmo registro do `Program` (`WorkerDeTeste`), e o publicador de teste é a mesma classe da API, rodando um ciclo por chamada (`PublicadorDeTeste`). O teste que derruba o broker usa um contêiner só dele. O broker de teste é dado por pronto quando aceita uma conexão AMQP pela porta do host (`BrokerAceitaConexao`), e não pela linha "Server startup complete" do log: num reinício logo depois da subida, a espera padrão do Testcontainers acha a linha da subida anterior e libera o teste com o broker ainda no boot.
 
@@ -721,9 +721,9 @@ Ficam em `backend/tests/Pedidos.GoldenTests`, com o mesmo suporte da integraçã
 |---|---|
 | `Api/IdentidadeGoldenTests` | cadastro, login e `/auth/me`, com o cookie e o `Cache-Control`; os erros de validação, e-mail repetido, o 401 genérico do login e o 401 sem token |
 | `Api/ClientesGoldenTests`, `Api/ProdutosGoldenTests` | POST com `Location`, a resposta repetida pela idempotência, lista com os headers de paginação, detalhe, PUT, o 409 da exclusão com pedido, o 204, e os erros de validação, idempotência e 404 |
-| `Api/PedidosGoldenTests` | POST em texto e por id, a repetição, o 422 de nome ambíguo com os candidatos, os 400 de validação, o 404 de cadastro, a lista com filtros, o detalhe com o histórico e o resumo |
+| `Api/PedidosGoldenTests` | POST em texto e por id, a repetição, os 400 de validação, o 404 de cadastro, a lista com filtros, o detalhe com o histórico e o resumo |
 | `Api/RespostasDoFrameworkGoldenTests` | rota que não existe (404 com sessão, 401 sem), id que não é UUID e corpo que não é JSON |
-| `Api/PerguntasGoldenTests` | o fluxo de `POST /analytics/ask` com o modelo falso: as instruções e as ferramentas com os schemas, o que o modelo recebe em cada volta (inclusive o argumento recusado) e a resposta; e os erros (desligado, validação, 401, provedor fora, tempo esgotado) |
+| `Api/PerguntasGoldenTests` | o fluxo de `POST /analytics/ask` com o modelo falso: as instruções e as ferramentas com os schemas, o que o modelo recebe em cada volta (inclusive o argumento recusado) e a resposta; os erros (desligado, validação, 401, provedor fora, tempo esgotado); e `GET /analytics/ask/status` ligado, desligado e sem token |
 | `Mensageria/HistoricoDoPedidoGoldenTests` | um pedido levado pelo worker até Finalizado: o detalhe com as três linhas do histórico e as três mensagens publicadas (propriedades AMQP, headers e corpo) |
 | `TempoReal/EventoDeStatusGoldenTests` | `GET /orders/stream` como texto: os headers, um evento `status` e o keep-alive |
 
@@ -731,6 +731,6 @@ O que varia a cada execução não entra no arquivo:
 
 - As datas saem de relógios falsos parados em 17/12/2026 14:32:05 UTC (`RelogioDaApi`, `RelogioDoWorker`), e o teste anda o relógio quando precisa de dois instantes. Por isso as datas ficam no arquivo como a API escreve, e o formato do contrato fica à vista. Como o token é emitido nesse dia, só nos golden a validade do access token é conferida pelo mesmo relógio falso; emissor, audiência e assinatura continuam conferidos. O worker só anda os 5 segundos depois que a espera começou, e o histórico sai sempre com 14:32:05, 14:32:06 e 14:32:11.
 - Ids viram `Guid_1`, `Guid_2`..., inclusive dentro de um texto como o `Location`, e o mesmo id ganha o mesmo número no arquivo inteiro.
-- `trace_id` e o header `traceparent` viram `{traceparent}`; o access token, `{access_token}`; o valor do cookie, `refresh_token={refresh_token}`.
+- `trace_id` vira `{trace_id}`, e o header `traceparent`, `{traceparent}`; o access token, `{access_token}`; o valor do cookie, `refresh_token={refresh_token}`.
 
 Quando um golden falha, o Verify grava `<Classe>.<Teste>.received.json` ao lado do aprovado. Ler a diferença inteira. Se a mudança foi pedida, o `.received` substitui o `.verified` (renomear o arquivo), e a diferença entra no relatório como mudança de contrato, com o `docs/API.md` junto. Se não foi, o código está errado. O `.received` nunca é versionado (`.gitignore`), e o `.editorconfig` impede o editor de mexer no `.verified`.

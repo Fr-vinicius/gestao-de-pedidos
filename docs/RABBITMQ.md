@@ -45,6 +45,13 @@ e <https://www.rabbitmq.com/docs/quorum-queues>.
   publisherConfirmationTrackingEnabled: true)`. Com o acompanhamento ligado, `BasicPublishAsync` só
   termina com a confirmação e lança `PublishException` se o broker recusar (nack) ou devolver a
   mensagem (`mandatory` sem fila) (**documentação**).
+- Com o acompanhamento ligado, o cliente acrescenta a toda mensagem publicada o header
+  `x-dotnet-pub-seq-no`, com o número de sequência da publicação no canal. É por ele que o cliente
+  liga um `basic.return` à publicação que o broker devolveu, porque a devolução não traz o delivery
+  tag; o header só sai com o acompanhamento desligado (**código do cliente 7.3.1**,
+  `Channel.BasicPublish.cs` e `Channel.PublisherConfirms.cs`). Fica na mensagem: tirá-lo exigiria
+  refazer à mão o acompanhamento das confirmações e das devoluções, que é o que garante que a
+  `OrderCreated` sem fila falhe a publicação e fique no outbox. O consumidor ignora o header.
 - Concorrência do consumidor: `CreateChannelOptions.ConsumerDispatchConcurrency` (10 no worker).
   Acima de 1, as entregas rodam em paralelo e a ordem não é garantida (**documentação**).
 - O corpo da entrega (`BasicDeliverEventArgs.Body`) só vale dentro do tratador. O worker termina de

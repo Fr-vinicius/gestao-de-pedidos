@@ -6,33 +6,33 @@ using Shouldly;
 namespace Pedidos.IntegrationTests.Pedidos;
 
 /// <summary>
-/// Pedidos que disputam o mesmo nome ou o mesmo cadastro rodam em fila, pela trava consultiva presa
-/// à transação. Nos testes com a trava na mão, quem a segura é o próprio teste.
+/// Pedidos que usam o mesmo cadastro rodam em fila, pela trava consultiva presa à transação. Nos testes
+/// com a trava na mão, quem a segura é o próprio teste.
 /// </summary>
 [Collection(ColecaoDeBanco.Nome)]
 public sealed class ConcorrenciaDePedidosTests(BancoFixture banco, ApiFactory fabrica) : IClassFixture<ApiFactory>
 {
     private const int Simultaneos = 8;
 
+    // Em texto não há cadastro para disputar: cada pedido cadastra o seu, mesmo com o nome repetido.
     [Fact]
-    public async Task Pedidos_simultaneos_com_o_mesmo_nome_novo_criam_um_cliente_e_um_produto_so()
+    public async Task Pedidos_simultaneos_em_texto_com_o_mesmo_nome_cadastram_um_cliente_e_um_produto_para_cada_um()
     {
         using var cliente = fabrica.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
 
-        // Cada um escreve o nome de um jeito: a fila é pelo nome comparado, não pelo texto digitado.
-        var respostas = await Task.WhenAll(Enumerable.Range(0, Simultaneos).Select(i => cliente.CriarAsync(
+        var respostas = await Task.WhenAll(Enumerable.Range(0, Simultaneos).Select(_ => cliente.CriarAsync(
             ApiDePedidosExtensions.Pedidos,
             sessao.AccessToken,
-            new { cliente = i % 2 == 0 ? "Maria Souza" : " maria  SOUZA", produto = i % 2 == 0 ? "Curso de Excel" : "CURSO DE EXCEL ", valor = 10m },
+            new { cliente = "Maria Souza", produto = "Curso de Excel", valor = 10m },
             ApiDeCadastrosExtensions.NovaChave())));
 
         try
         {
             respostas.ShouldAllBe(resposta => resposta.StatusCode == HttpStatusCode.Created);
             var pedidos = await Task.WhenAll(respostas.Select(resposta => resposta.LerJsonAsync()));
-            pedidos.Select(pedido => pedido.ClienteId()).Distinct().ShouldHaveSingleItem();
-            pedidos.Select(pedido => pedido.ProdutoId()).Distinct().ShouldHaveSingleItem();
+            pedidos.Select(pedido => pedido.ClienteId()).Distinct().Count().ShouldBe(Simultaneos);
+            pedidos.Select(pedido => pedido.ProdutoId()).Distinct().Count().ShouldBe(Simultaneos);
         }
         finally
         {
@@ -41,72 +41,8 @@ public sealed class ConcorrenciaDePedidosTests(BancoFixture banco, ApiFactory fa
 
         using var clientes = await cliente.ObterAsync(ApiDeCadastrosExtensions.Clientes, sessao.AccessToken);
         using var produtos = await cliente.ObterAsync(ApiDeCadastrosExtensions.Produtos, sessao.AccessToken);
-        (await clientes.LerJsonAsync()).GetArrayLength().ShouldBe(1);
-        (await produtos.LerJsonAsync()).GetArrayLength().ShouldBe(1);
-    }
-
-    // O cliente cadastrado por outra transação enquanto o pedido esperava a trava do nome é o que o
-    // pedido usa: ele busca de novo depois de passar pela trava.
-    [Fact]
-    public async Task Pedido_em_texto_espera_a_trava_do_nome_do_cliente_e_usa_o_cadastro_feito_enquanto_esperava()
-    {
-        using var cliente = fabrica.CreateClient();
-        var sessao = await cliente.AbrirSessaoAsync();
-        var trava = $"clientes:nome:{sessao.Conta().Valor:N}:maria souza";
-        var cadastradoNaEspera = Guid.CreateVersion7();
-
-        await using var conexao = await banco.AbrirConexaoAsync(banco.ConexaoDaAplicacao, sessao.Conta());
-        await using var transacao = await conexao.BeginTransactionAsync();
-        await SegurarAsync(conexao, trava);
-
-        var pedido = cliente.CriarAsync(
-            ApiDePedidosExtensions.Pedidos,
-            sessao.AccessToken,
-            new { cliente = "MARIA SOUZA", produto = "Curso de Excel", valor = 10m },
-            ApiDeCadastrosExtensions.NovaChave());
-        await banco.EsperarAlguemNaFilaDaTravaAsync(trava);
-        pedido.IsCompleted.ShouldBeFalse();
-
-        await conexao.ExecutarAsync(
-            "insert into clientes.clientes (id, conta_id, nome, criado_em) values (@id, @conta, 'Maria Souza', now())",
-            ("id", cadastradoNaEspera),
-            ("conta", sessao.Conta().Valor));
-        await transacao.CommitAsync();
-
-        using var resposta = await pedido;
-        resposta.StatusCode.ShouldBe(HttpStatusCode.Created);
-        (await resposta.LerJsonAsync()).ClienteId().ShouldBe(cadastradoNaEspera);
-    }
-
-    [Fact]
-    public async Task Pedido_em_texto_espera_a_trava_do_nome_do_produto_e_usa_o_cadastro_feito_enquanto_esperava()
-    {
-        using var cliente = fabrica.CreateClient();
-        var sessao = await cliente.AbrirSessaoAsync();
-        var trava = $"catalogo:nome:{sessao.Conta().Valor:N}:curso de excel";
-        var cadastradoNaEspera = Guid.CreateVersion7();
-
-        await using var conexao = await banco.AbrirConexaoAsync(banco.ConexaoDaAplicacao, sessao.Conta());
-        await using var transacao = await conexao.BeginTransactionAsync();
-        await SegurarAsync(conexao, trava);
-
-        var pedido = cliente.CriarAsync(
-            ApiDePedidosExtensions.Pedidos,
-            sessao.AccessToken,
-            new { cliente = "Maria Souza", produto = "curso de excel", valor = 10m },
-            ApiDeCadastrosExtensions.NovaChave());
-        await banco.EsperarAlguemNaFilaDaTravaAsync(trava);
-        pedido.IsCompleted.ShouldBeFalse();
-
-        await conexao.ExecutarAsync(
-            "insert into catalogo.produtos (id, conta_id, nome, preco, criado_em) values (@id, @conta, 'Curso de Excel', 99, now())",
-            ("id", cadastradoNaEspera),
-            ("conta", sessao.Conta().Valor));
-        await transacao.CommitAsync();
-
-        using var resposta = await pedido;
-        resposta.StatusCode.ShouldBe(HttpStatusCode.Created);
-        (await resposta.LerJsonAsync()).ProdutoId().ShouldBe(cadastradoNaEspera);
+        (await clientes.LerJsonAsync()).GetArrayLength().ShouldBe(Simultaneos);
+        (await produtos.LerJsonAsync()).GetArrayLength().ShouldBe(Simultaneos);
     }
 
     // Usar o cadastro pede a mesma trava da exclusão: excluído enquanto o pedido esperava, ele já não

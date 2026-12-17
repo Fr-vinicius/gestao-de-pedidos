@@ -22,7 +22,7 @@ test('conta nova entra, cria pedido, vê o Finalizado, e outra conta não vê o 
     await cadastrarPelaTela(page, conta);
     await expect(page).toHaveURL(/\/pedidos$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Pedidos' })).toBeVisible();
-    await expect(page.getByText(conta.nomeDaConta, { exact: true })).toBeVisible();
+    await expect(page.getByText(conta.nome, { exact: true })).toBeVisible();
     await expect(page.getByText(conta.email, { exact: true })).toBeVisible();
     await expect(page.getByText('Nenhum pedido ainda.')).toBeVisible();
   });
@@ -32,7 +32,7 @@ test('conta nova entra, cria pedido, vê o Finalizado, e outra conta não vê o 
     await expect(page).toHaveURL(/\/entrar$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Entrar' })).toBeVisible();
     await entrar(page, conta);
-    await expect(page.getByText(conta.nomeDaConta, { exact: true })).toBeVisible();
+    await expect(page.getByText(conta.nome, { exact: true })).toBeVisible();
     await expect(page.getByText(conta.email, { exact: true })).toBeVisible();
   });
 

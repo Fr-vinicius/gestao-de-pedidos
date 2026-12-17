@@ -30,7 +30,7 @@ interface ModalDeClienteProps {
   aoSalvar: (cliente: Cliente) => void;
 }
 
-/** Cadastro e alteração de cliente, no formulário em seções com a seção única Identificação. */
+/** Cadastro e alteração de cliente. */
 export function ModalDeCliente({ cliente, aoFechar, aoSalvar }: ModalDeClienteProps) {
   const salvar = useSalvarCliente(cliente);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
@@ -87,7 +87,7 @@ export function ModalDeCliente({ cliente, aoFechar, aoSalvar }: ModalDeClientePr
               <Alert tom="danger">{erroGeral}</Alert>
             </div>
           )}
-          <FormSection titulo="Identificação" completa={completa}>
+          <FormSection>
             <TextField
               rotulo="Nome"
               obrigatorio
@@ -105,7 +105,7 @@ export function ModalDeCliente({ cliente, aoFechar, aoSalvar }: ModalDeClientePr
               {...register('email')}
             />
           </FormSection>
-          <FormFooter completas={Number(completa)} total={1}>
+          <FormFooter>
             <Button variante="outline" disabled={salvar.enviando} onClick={pedirParaFechar}>
               Cancelar
             </Button>

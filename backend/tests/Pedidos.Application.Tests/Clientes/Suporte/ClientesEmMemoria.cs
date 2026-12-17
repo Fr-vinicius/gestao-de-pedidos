@@ -31,20 +31,6 @@ internal sealed class ClientesEmMemoria(SessaoFalsa sessao, List<string>? travas
         return Task.CompletedTask;
     }
 
-    public Task TravarNomeAsync(ContaId conta, NomeDoCliente nome, CancellationToken cancellationToken)
-    {
-        Travas.Add($"nome de cliente:{TextoDeNome.ParaComparar(nome.Valor)}");
-        return Task.CompletedTask;
-    }
-
-    public Task<IReadOnlyList<Cliente>> ListarPorNomeAsync(NomeDoCliente nome, CancellationToken cancellationToken)
-    {
-        var procurado = TextoDeNome.ParaComparar(nome.Valor);
-
-        return Task.FromResult<IReadOnlyList<Cliente>>(
-            [.. DaContaDaSessao.Where(cliente => TextoDeNome.ParaComparar(cliente.Nome.Valor) == procurado).OrderBy(cliente => cliente.Id.Valor)]);
-    }
-
     public Task<Cliente?> ObterPorIdAsync(ClienteId id, CancellationToken cancellationToken) =>
         Task.FromResult(DaContaDaSessao.SingleOrDefault(cliente => cliente.Id == id));
 

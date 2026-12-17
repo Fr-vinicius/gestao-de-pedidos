@@ -157,7 +157,7 @@ services:
         condition: service_healthy
 
   observabilidade:
-    image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
     environment:
       # Painel local de desenvolvimento, sem dado sensível: acesso sem token.
       DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"

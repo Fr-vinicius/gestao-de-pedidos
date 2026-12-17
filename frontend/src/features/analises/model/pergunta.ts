@@ -46,6 +46,10 @@ export function nomeDaConsulta(ferramenta: string): string {
   return NOMES_DAS_FERRAMENTAS[ferramenta] ?? ferramenta;
 }
 
+/** O mesmo texto do 503 `perguntas.desativado`, para o painel aparecer antes da primeira pergunta. */
+export const TEXTO_DO_MODULO_DESATIVADO =
+  'Módulo de perguntas desativado. Configurar a chave do provedor no .env.';
+
 /** O módulo responde 503 com este código quando a chave do provedor não está no .env. */
 export function moduloDesativado(erro: unknown): erro is ErroDaApi {
   return erro instanceof ErroDaApi && erro.codigo === 'perguntas.desativado';

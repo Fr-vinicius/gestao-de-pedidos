@@ -12,4 +12,6 @@ internal sealed class UnidadeDeTrabalho(PedidosDbContext contexto, TransacaoAtua
         // Com a transação reservada pela idempotência, o commit fica para quem reservou.
         await transacao.ConfirmarSeNaoReservadaAsync(cancellationToken);
     }
+
+    public void DepoisDeConfirmar(Action acao) => transacao.DepoisDeConfirmar(acao);
 }

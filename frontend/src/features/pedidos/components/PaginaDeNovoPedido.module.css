@@ -5,10 +5,6 @@
 }
 
 .cabecalho {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
   padding: var(--space-4);
   border-bottom: 1px solid var(--line);
 }
@@ -17,17 +13,6 @@
   font-size: var(--text-title-page);
   font-weight: var(--weight-strong);
   line-height: var(--leading-title-page);
-}
-
-.legenda {
-  color: var(--muted);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  white-space: nowrap;
-}
-
-.asterisco {
-  color: var(--danger);
 }
 
 .alerta {

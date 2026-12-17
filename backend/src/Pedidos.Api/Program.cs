@@ -34,6 +34,7 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseRespostasSemCache(IdentidadeEndpoints.Rota);
 app.UseTratamentoDeErros();
 app.UseAuthentication();
 app.UseContaNaTelemetria();

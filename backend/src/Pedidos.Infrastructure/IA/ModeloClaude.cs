@@ -29,6 +29,8 @@ internal sealed class ModeloClaude : IModeloDeLinguagem, IDisposable
             : new AnthropicClient { ApiKey = opcoes.Value.ChaveDaApi, Timeout = ResponderPerguntaHandler.TempoLimite };
     }
 
+    public bool Ativo => _cliente is not null;
+
     public Resultado<IConversaComModelo> IniciarConversa(InstrucoesDaConversa instrucoes)
     {
         if (_cliente is null)

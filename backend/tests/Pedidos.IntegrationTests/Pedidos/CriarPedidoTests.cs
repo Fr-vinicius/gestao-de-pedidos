@@ -133,35 +133,59 @@ public sealed class CriarPedidoTests(BancoFixture banco, ApiFactory fabrica) : I
         transacoes.ShouldHaveSingleItem();
     }
 
-    // A busca ignora maiúsculas e espaços, e o pedido guarda o nome do cadastro, não o digitado. O cadastro
-    // já foi guardado com um espaço só entre as palavras.
+    // Quem não escolhe um cadastro está cadastrando um novo: o nome igual ao de um cadastro da conta não
+    // basta para usá-lo. O cadastro existente fica como estava.
     [Fact]
-    public async Task Pedido_em_texto_usa_o_cadastro_que_ja_existe_com_o_nome_e_nao_duplica()
+    public async Task Pedido_em_texto_com_nome_que_ja_existe_cadastra_outro_cliente_e_outro_produto()
     {
         using var cliente = fabrica.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
-        var maria = await cliente.CadastrarClienteAsync(sessao, "Maria  Souza", "maria@exemplo.com");
+        var maria = await cliente.CadastrarClienteAsync(sessao, "Maria Souza", "maria@exemplo.com");
         var excel = await cliente.CadastrarProdutoAsync(sessao, "Curso de Excel", 300m);
 
-        var pedido = await cliente.CriarPedidoEmTextoAsync(sessao, "  maria souza ", "CURSO   DE EXCEL", 249.9m);
+        var pedido = await cliente.CriarPedidoEmTextoAsync(sessao, "Maria Souza", "Curso de Excel", 249.9m);
 
-        pedido.ClienteId().ShouldBe(maria.Id());
-        pedido.ProdutoId().ShouldBe(excel.Id());
+        pedido.ClienteId().ShouldNotBe(maria.Id());
+        pedido.ProdutoId().ShouldNotBe(excel.Id());
         pedido.GetProperty("cliente").GetString().ShouldBe("Maria Souza");
         pedido.GetProperty("produto").GetString().ShouldBe("Curso de Excel");
         pedido.GetProperty("valor").GetRawText().ShouldBe("249.90");
 
         using var clientes = await cliente.ObterAsync(ApiDeCadastrosExtensions.Clientes, sessao.AccessToken);
         using var produtos = await cliente.ObterAsync(ApiDeCadastrosExtensions.Produtos, sessao.AccessToken);
-        (await clientes.LerJsonAsync()).GetArrayLength().ShouldBe(1);
-        (await produtos.LerJsonAsync()).GetArrayLength().ShouldBe(1);
+        (await clientes.LerJsonAsync()).Ids().ShouldBe([maria.Id(), pedido.ClienteId()], ignoreOrder: true);
+        (await produtos.LerJsonAsync()).Ids().ShouldBe([excel.Id(), pedido.ProdutoId()], ignoreOrder: true);
 
-        // O preço do dia da venda fica no pedido, ao lado do valor cobrado.
+        // O produto novo nasce com o preço igual ao valor, e o existente segue com o dele.
         await using var conexao = await banco.AbrirConexaoAsync(banco.ConexaoDoSuperusuario);
         var precos = await conexao.UmAsync<string>(
-            "select produto_preco || '|' || valor from pedidos.pedidos where id = @id",
-            ("id", pedido.Id()));
-        precos.ShouldBe("300.00|249.90");
+            """
+            select (select preco from catalogo.produtos where id = @novo)
+                || '|' || (select preco from catalogo.produtos where id = @existente)
+                || '|' || (select produto_preco from pedidos.pedidos where id = @pedido)
+            """,
+            ("novo", pedido.ProdutoId()),
+            ("existente", excel.Id()),
+            ("pedido", pedido.Id()));
+        precos.ShouldBe("249.90|300.00|249.90");
+    }
+
+    [Fact]
+    public async Task Dois_pedidos_em_texto_com_o_mesmo_nome_geram_dois_clientes_e_dois_produtos()
+    {
+        using var cliente = fabrica.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+
+        var primeiro = await cliente.CriarPedidoEmTextoAsync(sessao, "Maria Souza", "Curso de Excel", 10m);
+        var segundo = await cliente.CriarPedidoEmTextoAsync(sessao, "Maria Souza", "Curso de Excel", 20m);
+
+        segundo.ClienteId().ShouldNotBe(primeiro.ClienteId());
+        segundo.ProdutoId().ShouldNotBe(primeiro.ProdutoId());
+
+        using var clientes = await cliente.ObterAsync(ApiDeCadastrosExtensions.Clientes, sessao.AccessToken);
+        using var produtos = await cliente.ObterAsync(ApiDeCadastrosExtensions.Produtos, sessao.AccessToken);
+        (await clientes.LerJsonAsync()).Ids().ShouldBe([primeiro.ClienteId(), segundo.ClienteId()], ignoreOrder: true);
+        (await produtos.LerJsonAsync()).Ids().ShouldBe([primeiro.ProdutoId(), segundo.ProdutoId()], ignoreOrder: true);
     }
 
     public static TheoryData<bool, bool> Formas => new()
@@ -187,82 +211,16 @@ public sealed class CriarPedidoTests(BancoFixture banco, ApiFactory fabrica) : I
 
         var pedido = await cliente.CriarPedidoAsync(sessao, corpo);
 
-        pedido.ClienteId().ShouldBe(maria.Id());
-        pedido.ProdutoId().ShouldBe(excel.Id());
+        // Por id, o cadastro escolhido. Em texto, um cadastro novo com o mesmo nome.
+        (pedido.ClienteId() == maria.Id()).ShouldBe(clientePorId);
+        (pedido.ProdutoId() == excel.Id()).ShouldBe(produtoPorId);
         pedido.GetProperty("cliente").GetString().ShouldBe("Maria Souza");
         pedido.GetProperty("produto").GetString().ShouldBe("Curso de Excel");
     }
 
+    // Com mais de um cadastro de mesmo nome, quem quer usar um deles manda o id dele.
     [Fact]
-    public async Task Nome_de_cliente_com_mais_de_um_cadastro_devolve_422_com_os_candidatos_da_conta_e_nao_cria_nada()
-    {
-        using var cliente = fabrica.CreateClient();
-        var sessao = await cliente.AbrirSessaoAsync();
-        var outraConta = await cliente.AbrirSessaoAsync();
-        var primeira = await cliente.CadastrarClienteAsync(sessao, "Maria Souza", "maria@exemplo.com");
-        var segunda = await cliente.CadastrarClienteAsync(sessao, "maria souza");
-        await cliente.CadastrarClienteAsync(outraConta, "Maria Souza");
-
-        using var resposta = await cliente.CriarAsync(
-            Pedidos,
-            sessao.AccessToken,
-            new { cliente = "Maria Souza", produto = "Produto novo", valor = 10m },
-            ApiDeCadastrosExtensions.NovaChave());
-
-        var problema = await resposta.DeveSerProblemaAsync(
-            HttpStatusCode.UnprocessableEntity,
-            "Mais de um cliente com esse nome.",
-            codigo: "pedido.cliente_ambiguo");
-        problema.GetProperty("detail").GetString().ShouldBe("Informar cliente_id.");
-        problema.GetProperty("campo").GetString().ShouldBe("cliente");
-
-        var candidatos = problema.GetProperty("candidatos");
-        candidatos.Ids().ShouldBe([primeira.Id(), segunda.Id()]);
-        candidatos[0].EnumerateObject().Select(campo => campo.Name).ShouldBe(["id", "nome", "email", "criado_em"]);
-        candidatos[0].GetProperty("email").GetString().ShouldBe("maria@exemplo.com");
-        candidatos[0].GetProperty("criado_em").GetString().ShouldBe(primeira.GetProperty("criado_em").GetString());
-        candidatos[1].GetProperty("nome").GetString().ShouldBe("maria souza");
-        candidatos[1].GetProperty("email").ValueKind.ShouldBe(JsonValueKind.Null);
-
-        await NadaFoiCriadoAsync(cliente, sessao, clientes: 2, produtos: 0);
-    }
-
-    [Fact]
-    public async Task Nome_de_produto_com_mais_de_um_cadastro_devolve_422_com_os_candidatos_da_conta_e_nao_cria_nada()
-    {
-        using var cliente = fabrica.CreateClient();
-        var sessao = await cliente.AbrirSessaoAsync();
-        var outraConta = await cliente.AbrirSessaoAsync();
-        var primeiro = await cliente.CadastrarProdutoAsync(sessao, "Curso de Excel", 249.9m);
-        var segundo = await cliente.CadastrarProdutoAsync(sessao, "CURSO DE EXCEL", 99m);
-        await cliente.CadastrarProdutoAsync(outraConta, "Curso de Excel");
-
-        using var resposta = await cliente.CriarAsync(
-            Pedidos,
-            sessao.AccessToken,
-            new { cliente = "Cliente novo", produto = "curso de excel", valor = 10m },
-            ApiDeCadastrosExtensions.NovaChave());
-
-        var problema = await resposta.DeveSerProblemaAsync(
-            HttpStatusCode.UnprocessableEntity,
-            "Mais de um produto com esse nome.",
-            codigo: "pedido.produto_ambiguo");
-        problema.GetProperty("detail").GetString().ShouldBe("Informar produto_id.");
-        problema.GetProperty("campo").GetString().ShouldBe("produto");
-
-        var candidatos = problema.GetProperty("candidatos");
-        candidatos.Ids().ShouldBe([primeiro.Id(), segundo.Id()]);
-        candidatos[0].EnumerateObject().Select(campo => campo.Name).ShouldBe(["id", "nome", "preco", "criado_em"]);
-        candidatos[0].GetProperty("preco").GetRawText().ShouldBe("249.90");
-        candidatos[1].GetProperty("preco").GetRawText().ShouldBe("99.00");
-
-        // O cliente novo, que o pedido cadastraria, também não fica.
-        await NadaFoiCriadoAsync(cliente, sessao, clientes: 0, produtos: 2);
-    }
-
-    // Com o nome ambíguo, quem chamou escolhe o id entre os candidatos, e o pedido passa.
-    [Fact]
-    public async Task Nome_ambiguo_e_resolvido_mandando_o_id_de_um_dos_candidatos()
+    public async Task Pedido_por_id_usa_o_cadastro_escolhido_entre_os_de_mesmo_nome()
     {
         using var cliente = fabrica.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
@@ -272,6 +230,9 @@ public sealed class CriarPedidoTests(BancoFixture banco, ApiFactory fabrica) : I
         var pedido = await cliente.CriarPedidoAsync(sessao, new { cliente_id = escolhida.Id(), produto = "Curso de Excel", valor = 10m });
 
         pedido.ClienteId().ShouldBe(escolhida.Id());
+
+        using var clientes = await cliente.ObterAsync(ApiDeCadastrosExtensions.Clientes, sessao.AccessToken);
+        (await clientes.LerJsonAsync()).GetArrayLength().ShouldBe(2);
     }
 
     public static TheoryData<string, string, string> CorposInvalidos => new()

@@ -9,7 +9,7 @@
       "title": "Módulo de perguntas desativado. Configurar a chave do provedor no .env.",
       "status": 503,
       "codigo": "perguntas.desativado",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "pergunta_vazia": {
@@ -26,7 +26,7 @@
           "Campo obrigatório."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "pergunta_com_mais_de_300_caracteres": {
@@ -43,7 +43,7 @@
           "Use no máximo 300 caracteres."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "sem_token": {
@@ -55,7 +55,7 @@
       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
       "title": "Sessão ausente ou expirada. Entrar novamente para continuar.",
       "status": 401,
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "provedor_indisponivel": {
@@ -68,7 +68,7 @@
       "title": "Provedor de IA indisponível. Tentar novamente em instantes.",
       "status": 503,
       "codigo": "perguntas.provedor_indisponivel",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "tempo_esgotado": {
@@ -81,7 +81,7 @@
       "title": "Pergunta sem resposta em 20 segundos. Tentar novamente em instantes.",
       "status": 503,
       "codigo": "perguntas.tempo_esgotado",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   }
 }

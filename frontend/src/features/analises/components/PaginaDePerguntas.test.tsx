@@ -26,12 +26,16 @@ const RESPOSTA = {
   ],
 };
 
-/** A rota de perguntas respondendo sempre o mesmo, com as perguntas recebidas guardadas. */
+/**
+ * O módulo ligado e a rota de perguntas respondendo sempre o mesmo, com as perguntas recebidas
+ * guardadas. O status ligado vale para o teste que chama de novo com o status desligado.
+ */
 function servirPerguntas(
   responder: () => Response | Promise<Response> = () => HttpResponse.json(RESPOSTA),
 ) {
   const perguntas: unknown[] = [];
   servidor.use(
+    rede.get('/api/analytics/ask/status', () => HttpResponse.json({ ativo: true })),
     rede.post('/api/analytics/ask', async ({ request }) => {
       perguntas.push(await request.json());
       return responder();
@@ -163,6 +167,37 @@ describe('PaginaDePerguntas', () => {
     expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Quantos pedidos estão pendentes?' })).toBeDisabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('com o módulo desligado no status, abre com o painel desativado sem esperar a primeira pergunta', async () => {
+    const perguntas = servirPerguntas();
+    servidor.use(rede.get('/api/analytics/ask/status', () => HttpResponse.json({ ativo: false })));
+    renderizar();
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Módulo de perguntas desativado. Configurar a chave do provedor no .env.',
+    );
+    expect(screen.getByRole('textbox', { name: 'Pergunta' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Quantos pedidos temos hoje?' })).toBeDisabled();
+    expect(perguntas).toHaveLength(0);
+  });
+
+  it('com o módulo ligado no status, o campo e os exemplos ficam liberados', async () => {
+    let consultado = false;
+    servirPerguntas();
+    servidor.use(
+      rede.get('/api/analytics/ask/status', () => {
+        consultado = true;
+        return HttpResponse.json({ ativo: true });
+      }),
+    );
+    renderizar();
+
+    await waitFor(() => expect(consultado).toBe(true));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Pergunta' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Quantos pedidos temos hoje?' })).toBeEnabled();
   });
 
   it('provedor fora do ar mostra o erro da API e deixa perguntar de novo', async () => {

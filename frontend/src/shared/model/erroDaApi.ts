@@ -8,8 +8,6 @@ export interface DadosDoErroDaApi {
   erros?: ErrosPorCampo;
   traceId?: string | null;
   esperarSegundos?: number | null;
-  /** O corpo do ProblemDetails como chegou: a funcionalidade lê nele os campos próprios do erro. */
-  corpo?: unknown;
 }
 
 /** Toda falha de uma chamada à API, inclusive a falta de conexão, chega à tela neste formato. */
@@ -19,7 +17,6 @@ export class ErroDaApi extends Error {
   readonly erros: ErrosPorCampo;
   readonly traceId: string | null;
   readonly esperarSegundos: number | null;
-  readonly corpo: unknown;
 
   constructor(dados: DadosDoErroDaApi) {
     super(dados.titulo);
@@ -29,7 +26,6 @@ export class ErroDaApi extends Error {
     this.erros = dados.erros ?? {};
     this.traceId = dados.traceId ?? null;
     this.esperarSegundos = dados.esperarSegundos ?? null;
-    this.corpo = dados.corpo ?? null;
   }
 
   get titulo(): string {
@@ -49,7 +45,6 @@ export class ErroDaApi extends Error {
       erros,
       traceId: this.traceId,
       esperarSegundos: this.esperarSegundos,
-      corpo: this.corpo,
     });
   }
 }

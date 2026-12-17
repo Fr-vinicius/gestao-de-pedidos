@@ -10,13 +10,13 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 |---|---|---|
 | Convenções | 15/12/2026 | JSON em snake_case, ProblemDetails com `trace_id`, validação com `errors` por campo, autenticação, paginação das listas e OpenAPI em `/openapi/v1.json` (sem a interface de leitura) |
 | Rotas | 16/12/2026 (exclusão de clientes e produtos) | `/health/live`, `/health/ready` (Postgres e RabbitMQ), `/auth`, `/customers`, `/products` e `/orders`, com `/orders/stream` |
-| Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id) | `POST /orders`, `GET /orders`, `GET /orders/{id}` e `GET /orders/summary`, com todas as regras; o detalhe está em "Decidido por padrão". A mensagem `OrderCreated` nasce no outbox e é publicada pelo publicador do outbox |
+| Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id); 17/12/2026 (texto sempre cadastra) | `POST /orders`, `GET /orders`, `GET /orders/{id}` e `GET /orders/summary`, com todas as regras; o detalhe está em "Decidido por padrão". A mensagem `OrderCreated` nasce no outbox e é publicada pelo publicador do outbox |
 | Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual`, rate limit e idempotência |
 | Login seguro | 15/12/2026 | as cinco rotas e todas as regras, e o seed das duas contas com clientes, produtos e pedidos |
 | Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
 | Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio, e a limpeza das chaves vencidas pelo worker, de hora em hora |
 | Tempo real | 15/12/2026; o detalhe está em "Decidido por padrão" | lado do servidor: `GET /orders/stream` com o evento `status`, keep-alive, fim pelo token vencido, limite de conexões e fila limitada por conexão. No navegador: leitura por `fetch` com o token, reconexão com espera crescente, aviso e consulta a cada 3 segundos enquanto o stream está fora |
-| Perguntas sobre os pedidos | 15/12/2026; o detalhe está em "Decidido por padrão" | `POST /analytics/ask` com as seis ferramentas de leitura, o laço escrito à mão (8 rodadas de ferramenta, 20 segundos), o limite de 10 perguntas por minuto por usuário e o 503 sem a chave. Testado com o modelo falso e com respostas gravadas da Claude API; a chamada de verdade ainda não foi feita (`docs/CLAUDE-API.md`, "O que validar na prática") |
+| Perguntas sobre os pedidos | 15/12/2026; o detalhe está em "Decidido por padrão" | `POST /analytics/ask` com as seis ferramentas de leitura, o laço escrito à mão (8 rodadas de ferramenta, 20 segundos), o limite de 10 perguntas por minuto por usuário, o 503 sem a chave e `GET /analytics/ask/status` para a tela saber antes da primeira pergunta. Testado com o modelo falso e com respostas gravadas da Claude API; a chamada de verdade ainda não foi feita (`docs/CLAUDE-API.md`, "O que validar na prática") |
 | Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` é consumida pela API, numa fila exclusiva de cada instância, e repassada por SSE |
 
 Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API, e o acrescenta de volta no `Location` das respostas). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
@@ -67,7 +67,7 @@ Decidido por padrão:
 
 | método | rota | descrição | respostas |
 |---|---|---|---|
-| POST | /orders | cria pedido com cliente e produto em texto ou por id (Idempotency-Key obrigatório) | 201, 400, 401, 404 (id de cliente ou de produto), 409, 422 (inclui nome com mais de um cadastro) |
+| POST | /orders | cria pedido com cliente e produto em texto ou por id (Idempotency-Key obrigatório) | 201, 400, 401, 404 (id de cliente ou de produto), 409, 422 |
 | GET | /orders | lista os pedidos em array, com os filtros opcionais `pagina`, `tamanho`, `status`, `busca` e `ordem` (ex.: `data_criacao:desc`) | 200 |
 | GET | /orders/{id} | detalhe com o histórico | 200, 404 |
 | GET | /orders/summary | contagem por status para os cards | 200 |
@@ -83,6 +83,7 @@ Decidido por padrão:
 | PUT | /products/{id} | altera | 200, 400, 404 |
 | DELETE | /products/{id} | exclui; recusa produto que tem pedido | 204, 404, 409 |
 | POST | /analytics/ask | pergunta sobre os pedidos | 200, 400, 401, 429, 503 |
+| GET | /analytics/ask/status | se o módulo de perguntas está ligado | 200, 401 |
 | GET | /health/live | o processo está de pé | 200 |
 | GET | /health/ready | Postgres e RabbitMQ respondendo | 200, 503 |
 
@@ -106,7 +107,7 @@ O corpo leva `cliente`, `produto` e `valor`, como o enunciado descreve o pedido.
 
 | forma | campos | quando |
 |---|---|---|
-| texto | `cliente`, `produto` | o nome. A API procura o cadastro pelo nome dentro da conta e, se não existir, cadastra |
+| texto | `cliente`, `produto` | o nome de um cadastro novo. A API sempre cadastra, na mesma transação do pedido |
 | id | `cliente_id`, `produto_id` | o cadastro já é conhecido |
 
 ```json
@@ -121,39 +122,12 @@ Regras:
 
 - Enviar as duas formas do mesmo campo (`cliente` com `cliente_id`, ou `produto` com `produto_id`) devolve 400. A API nunca escolhe uma em silêncio, para um nome não ser gravado com o id de outro cadastro. Não enviar nenhuma também devolve 400.
 - As formas são independentes por campo: `cliente` em texto com `produto_id` é válido.
-- A busca por texto ignora maiúsculas, minúsculas e espaços nas pontas ou repetidos, e depende de quantos cadastros da conta têm aquele nome:
-
-| cadastros com o nome | resultado |
-|---|---|
-| nenhum | cadastra na mesma transação do pedido e usa o cadastro novo |
-| um | usa esse cadastro |
-| mais de um | 422. O nome não basta: o pedido precisa vir com `cliente_id` ou `produto_id` |
-
-- O nome **não** é único. A conta pode ter dois clientes ou dois produtos com o mesmo nome, criados pelo cadastro (`POST /customers`, `POST /products` ou as telas de cadastro). O pedido em texto nunca cria homônimo: se o nome já existe uma vez, ele reaproveita.
-- O 422 de nome ambíguo traz os candidatos da própria conta, para quem chamou escolher o id:
-
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
-  "title": "Mais de um cliente com esse nome.",
-  "status": 422,
-  "detail": "Informar cliente_id.",
-  "codigo": "pedido.cliente_ambiguo",
-  "campo": "cliente",
-  "candidatos": [
-    { "id": "0193f6a3-...", "nome": "Maria Souza", "email": "maria@exemplo.com", "criado_em": "2026-12-10T13:00:00.000Z" },
-    { "id": "0193f6b7-...", "nome": "Maria Souza", "email": null, "criado_em": "2026-12-15T09:20:00.000Z" }
-  ],
-  "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-}
-```
-
-  Para produto, cada candidato traz `id`, `nome`, `preco` e `criado_em`.
+- Em texto, o pedido sempre cadastra um cliente ou um produto novo, mesmo que a conta já tenha outro com o mesmo nome. Nome não identifica cadastro: quem quer usar um cadastro existente manda o id dele.
+- O nome **não** é único. A conta pode ter dois clientes ou dois produtos com o mesmo nome, criados pelo pedido em texto ou pelo cadastro (`POST /customers`, `POST /products` ou as telas de cadastro).
 - Cadastro criado pelo pedido nasce na mesma transação do pedido. O cliente nasce sem e-mail. O produto nasce com o preço igual ao `valor` do pedido.
-- Dois pedidos simultâneos com o mesmo nome novo criam um cadastro só: a busca e o cadastro por nome rodam sob uma trava por conta e nome dentro da transação.
 - Id inexistente ou de outra conta devolve 404.
 
-Decisão do dono em 16/12/2026: nome não é único; com mais de um cadastro de mesmo nome, a tela mostra a lista para escolher e a API exige o id.
+Decisão do dono em 17/12/2026: nome não é único, e quem não escolhe um cadastro existente está cadastrando um novo. A tela sugere os cadastros pelo nome; o texto digitado sem escolher a sugestão vai em texto e vira cadastro novo.
 
 201 Created, com `Location: /orders/{id}` (pelo Nginx, `/api/orders/{id}`)
 
@@ -190,7 +164,7 @@ Erro de validação (400):
   "title": "Dados inválidos.",
   "status": 400,
   "errors": { "valor": ["Valor deve ser maior que zero."] },
-  "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
 }
 ```
 
@@ -224,8 +198,6 @@ A contagem de pedidos da conta por status, sempre com os três, zero quando não
 | POST | 400, 409, 422 | `idempotencia.*` | ver "Idempotência na API" |
 | POST | 404 | `cliente.nao_encontrado` | "Cliente não encontrado." (`cliente_id` que não existe ou de outra conta) |
 | POST | 404 | `produto.nao_encontrado` | "Produto não encontrado." (`produto_id` que não existe ou de outra conta) |
-| POST | 422 | `pedido.cliente_ambiguo` | "Mais de um cliente com esse nome.", com `detail`, `campo` e `candidatos` |
-| POST | 422 | `pedido.produto_ambiguo` | "Mais de um produto com esse nome.", com `detail`, `campo` e `candidatos` |
 | GET da lista | 400 | | "Dados inválidos.", com `errors` em `status`, `ordem`, `pagina` ou `tamanho` |
 | GET com id | 404 | `pedido.nao_encontrado` | "Pedido não encontrado." (id que não existe ou de outra conta) |
 | GET com id | 404 | | "Recurso não encontrado." (id que não é UUID) |
@@ -237,10 +209,9 @@ Mensagens de validação do POST: "Cliente informado de duas formas. Enviar só 
 
 | disputa | fila por | resultado |
 |---|---|---|
-| pedidos com o mesmo nome novo | conta e nome comparado | o primeiro cadastra, os outros usam o mesmo cadastro |
 | pedido e exclusão do mesmo cadastro | cadastro | ou o pedido responde 201 e a exclusão 409, ou a exclusão responde 204 e o pedido 404 |
 
-O pedido pede as travas sempre na mesma ordem, cliente antes de produto.
+O pedido em texto não pede trava: só cadastra. Por id, pede as travas sempre na mesma ordem, cliente antes de produto.
 
 ### Decidido por padrão
 
@@ -248,8 +219,7 @@ O pedido pede as travas sempre na mesma ordem, cliente antes de produto.
 |---|---|
 | Os erros de forma (as duas ou nenhuma) saem no campo de texto, `cliente` ou `produto` | erro no campo de id, ou sem campo |
 | A forma de cliente e produto é conferida junto com as regras de cada campo: um corpo vazio responde os erros de `valor`, `cliente` e `produto` de uma vez | conferir a forma só depois que os campos passam |
-| Todo nome é guardado com os espaços repetidos reduzidos a um, e comparado em minúsculas; a comparação diferencia acento | guardar como foi digitado; busca que ignora acento |
-| Os candidatos do 422 saem em ordem de cadastro | ordem por nome |
+| Todo nome é guardado sem espaços nas pontas e com os espaços repetidos reduzidos a um | guardar como foi digitado |
 | O produto cadastrado pelo pedido guarda o `valor` como preço; o pedido guarda o preço do produto existente na hora da venda, que pode ser diferente do `valor` | recusar `valor` diferente do preço cadastrado |
 | `ordem` aceita só `data_criacao`, `valor`, `cliente` e `produto` | ordenar também por `status` e `id` |
 | `status` com outra grafia (`pendente`) responde 400 | aceitar sem diferenciar maiúsculas |
@@ -263,7 +233,7 @@ Tratamento de erro (exceção vira ProblemDetails, sem stack trace fora do desen
 
 ### Formato dos erros
 
-Todo erro sai em `application/problem+json`, com `type`, `title`, `status` e `trace_id`. São três origens, e a tela lê as três do mesmo jeito:
+Todo erro sai em `application/problem+json`, com `type`, `title`, `status` e `trace_id`. O `trace_id` é o trace id W3C da requisição (32 caracteres hexadecimais), o mesmo que se procura no painel de observabilidade. O `type` aponta para a seção do status na RFC 9110, inclusive no 422. São três origens, e a tela lê as três do mesmo jeito:
 
 | origem | `title` | campos a mais |
 |---|---|---|
@@ -277,7 +247,7 @@ Todo erro sai em `application/problem+json`, com `type`, `title`, `status` e `tr
   "title": "E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos.",
   "status": 401,
   "codigo": "usuario.credenciais_invalidas",
-  "trace_id": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
 }
 ```
 
@@ -323,7 +293,7 @@ Decidido por padrão:
 
 ### Requisições e respostas
 
-Todas as respostas de `/auth` levam `Cache-Control: no-store`.
+Todas as respostas de `/auth` levam `Cache-Control: no-store`, inclusive as que a requisição não chega ao endpoint para gerar (corpo ilegível, validação, sessão ausente e limite estourado).
 
 `POST /auth/register`
 
@@ -659,7 +629,7 @@ Decidido por padrão no frontend:
 - Todas as ferramentas são só de leitura.
 - Os resultados de todas as ferramentas pedidas numa volta voltam ao modelo numa mensagem só, inclusive os recusados, marcados como erro.
 
-### Rota
+### Rotas
 
 `POST /analytics/ask` com `{ "pergunta": "..." }`, até 300 caracteres. Exige sessão.
 
@@ -676,6 +646,8 @@ Resposta:
 ```
 
 `consultas` traz as ferramentas que rodaram, na ordem, com os argumentos como o modelo os escreveu e o resultado como o servidor devolveu a ele. Pedido de ferramenta recusado não entra. O frontend mostra as consultas usadas num bloco recolhível "Consultas usadas", para a resposta poder ser conferida.
+
+`GET /analytics/ask/status` diz se o módulo está ligado, sem chamar o provedor. Exige sessão. Responde 200 com `{ "ativo": true }` quando `ANTHROPIC_API_KEY` está configurada e `{ "ativo": false }` quando não está; sem sessão, 401. A tela de perguntas consulta ao abrir.
 
 ### Erros
 
@@ -722,7 +694,7 @@ Resposta:
 - Fica atrás de uma interface (`IModeloDeLinguagem`), na aplicação; a implementação (`ModeloClaude`, `ConversaComClaude`) fica na infraestrutura, e só ela conhece o SDK. O teste de arquitetura recusa o SDK no domínio, na aplicação, na API e no worker.
 - Provedor: Claude API, pelo SDK oficial `Anthropic` para C# (13.22.0), com o laço de tool use escrito à mão para manter o controle de limites, tempo e log. Modelo padrão `claude-opus-5-5`, configurável por `IA_MODELO` (`IA__Modelo` no compose). Decisão do dono em 15/12/2026, justificada no README.
 - Cada chamada vai pelo endpoint beta de mensagens, com `output_config.effort` `low`, ferramentas estritas, `tool_choice` automático (o padrão) e o modelo de reserva do servidor para recusas (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). O conteúdo de cada resposta do modelo, com os blocos de raciocínio, volta inteiro na chamada seguinte.
-- Sem chave de API configurada (`ANTHROPIC_API_KEY` vazia), o módulo fica desligado. A rota responde 503 com "Módulo de perguntas desativado. Configurar a chave do provedor no .env.", e o frontend mostra o painel desativado com a mesma explicação. O resto do sistema funciona normalmente sem a chave.
+- Sem chave de API configurada (`ANTHROPIC_API_KEY` vazia), o módulo fica desligado. `GET /analytics/ask/status` responde `{ "ativo": false }`, e a tela já abre com o painel desativado, com a mesma explicação do 503 que `POST /analytics/ask` responde: "Módulo de perguntas desativado. Configurar a chave do provedor no .env." O resto do sistema funciona normalmente sem a chave.
 - Os testes usam um modelo falso com roteiro fixo (pergunta → ferramentas → resposta), o que permite golden test do fluxo sem chamar o provedor.
 
 ### Decidido por padrão
@@ -732,7 +704,7 @@ Resposta:
 | Tudo o que deixa a pergunta sem resposta responde 503 (`TipoDeErro.Indisponivel`, tipo novo), cada caso com o próprio `codigo`: desligado, provedor fora, tempo esgotado, limite de rodadas e resposta cortada | 422 para o limite de rodadas e para a resposta cortada; 504 para o tempo esgotado |
 | O limite do provedor (429 da Claude API) também responde 503, e não 429: o 429 da rota é o limite de perguntas do usuário | repassar o 429 do provedor |
 | "8 iterações" são 8 rodadas de ferramenta: o modelo é chamado até 9 vezes, e a nona volta só pode responder | 8 chamadas ao modelo no total |
-| A tela só descobre que o módulo está desligado ao perguntar: o painel desativado aparece com o primeiro 503 | rota de situação do módulo, consultada ao abrir a tela |
+| A tela consulta `GET /analytics/ask/status` ao abrir e mostra o painel desativado sem esperar a primeira pergunta; o 503 da pergunta continua valendo | descobrir só com o primeiro 503 |
 | `consultas` traz só as ferramentas que rodaram; o pedido recusado vai ao modelo, mas não à resposta | listar também os recusados, com o erro |
 | Os períodos contam pela data de criação do pedido, também na média de aprovação | média pelos pedidos finalizados no período |
 | `ultimos_7_dias` são hoje e os 6 dias anteriores; `este_mes` vai do dia 1 até hoje; `de` depois de hoje é cortado em hoje | 7 dias sem contar hoje; o mês inteiro |
@@ -758,7 +730,7 @@ Propriedades AMQP:
 | type | OrderCreated |
 | content_type | application/json |
 | delivery_mode | persistente (2) |
-| headers | `conta_id` (texto), `versao` = 1, `tentativas` = 0 e, quando houver, `traceparent` (W3C, o do span de publicação, para o consumo continuar o mesmo trace) |
+| headers | `conta_id` (texto), `versao` = 1, `tentativas` = 0 e, quando houver, `traceparent` (W3C, o do span de publicação, para o consumo continuar o mesmo trace). O cliente do RabbitMQ acrescenta `x-dotnet-pub-seq-no`, de uso dele na confirmação da publicação (`docs/RABBITMQ.md`) |
 
 Corpo:
 

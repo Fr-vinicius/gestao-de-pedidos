@@ -6,7 +6,6 @@ import { useBuscaNaUrl } from '@/shared/hooks/useBuscaNaUrl';
 import { formatarNumero } from '@/shared/lib/formatadores';
 import { textoDoErro } from '@/shared/model/erroDaApi';
 import { Alert } from '@/shared/ui/Alert/Alert';
-import { AcaoDaPagina } from '@/shared/ui/AppShell/AcaoDaPagina';
 import { Button } from '@/shared/ui/Button/Button';
 import { EmptyState } from '@/shared/ui/EmptyState/EmptyState';
 import { ListaPaginada } from '@/shared/ui/ListaPaginada/ListaPaginada';
@@ -101,12 +100,14 @@ export function PaginaDePedidos() {
 
   return (
     <>
-      <PageHeader titulo="Pedidos" />
-      <AcaoDaPagina>
-        <Button icone={Plus} onClick={() => navegar('novo', { state: { lista: search } })}>
-          Novo pedido
-        </Button>
-      </AcaoDaPagina>
+      <PageHeader
+        titulo="Pedidos"
+        acao={
+          <Button icone={Plus} onClick={() => navegar('novo', { state: { lista: search } })}>
+            Novo pedido
+          </Button>
+        }
+      />
 
       <div className={estilos.conteudo}>
         {situacao === 'pausado' && (

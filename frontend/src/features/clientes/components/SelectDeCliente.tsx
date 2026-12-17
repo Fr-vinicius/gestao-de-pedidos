@@ -14,11 +14,6 @@ interface SelectDeClienteProps {
   aoMudar: (valor: EscolhaDeCadastro | null) => void;
   erro?: string;
   aoSair?: () => void;
-  /**
-   * Os clientes de mesmo nome que a API devolveu num 422: o seletor abre com eles para a pessoa
-   * escolher qual é. Mudam a cada resposta: quem usa remonta o seletor.
-   */
-  candidatos?: readonly Cliente[];
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -28,37 +23,17 @@ function detalheDoCliente(cliente: Cliente): string {
 
 /**
  * Cliente do pedido: escolher um da lista envia o id; o texto digitado sem escolher vai como nome, e
- * a API usa o cliente com esse nome ou cadastra um novo.
+ * a API cadastra um cliente novo, mesmo que já exista outro com esse nome.
  */
-export function SelectDeCliente({
-  valor,
-  aoMudar,
-  erro,
-  aoSair,
-  candidatos,
-  ref,
-}: SelectDeClienteProps) {
-  const comCandidatos = (candidatos?.length ?? 0) > 0;
-  const campo = useCampoDeEscolha({
-    valor,
-    aoMudar,
-    textoInicial: candidatos?.[0]?.nome,
-    abertoInicial: comCandidatos,
-  });
-  const usarCandidatos = comCandidatos && !campo.digitou;
-  const busca = useBuscaDeClientes(
-    campo.termo,
-    !usarCandidatos && (campo.aberto || campo.texto !== ''),
-  );
-  const clientes = usarCandidatos ? (candidatos ?? []) : busca.clientes;
+export function SelectDeCliente({ valor, aoMudar, erro, aoSair, ref }: SelectDeClienteProps) {
+  const campo = useCampoDeEscolha({ valor, aoMudar });
+  const busca = useBuscaDeClientes(campo.termo, campo.aberto || campo.texto !== '');
 
-  const situacao: SituacaoDaBusca = usarCandidatos
-    ? { tipo: 'pronta' }
-    : busca.erro
-      ? { tipo: 'erro', mensagem: textoDoErro(busca.erro) }
-      : busca.buscando || !campo.termoEmDia
-        ? { tipo: 'buscando' }
-        : { tipo: 'pronta' };
+  const situacao: SituacaoDaBusca = busca.erro
+    ? { tipo: 'erro', mensagem: textoDoErro(busca.erro) }
+    : busca.buscando || !campo.termoEmDia
+      ? { tipo: 'buscando' }
+      : { tipo: 'pronta' };
 
   return (
     <Combobox
@@ -71,8 +46,7 @@ export function SelectDeCliente({
       aoMudarTexto={campo.digitar}
       aberto={campo.aberto}
       aoMudarAberto={campo.setAberto}
-      autoFocus={comCandidatos}
-      opcoes={clientes.map((cliente) => ({
+      opcoes={busca.clientes.map((cliente) => ({
         id: cliente.id,
         rotulo: cliente.nome,
         detalhe: detalheDoCliente(cliente),
@@ -82,9 +56,6 @@ export function SelectDeCliente({
         campo.mostrarEscolhido(opcao.rotulo);
         aoMudar({ tipo: 'existente', id: opcao.id, nome: opcao.rotulo });
       }}
-      semResultado={
-        campo.termo === '' ? undefined : 'Cliente novo. Cadastro feito ao criar o pedido.'
-      }
       situacao={situacao}
       aoSair={aoSair}
     />

@@ -31,20 +31,6 @@ internal sealed class ProdutosEmMemoria(SessaoFalsa sessao, List<string>? travas
         return Task.CompletedTask;
     }
 
-    public Task TravarNomeAsync(ContaId conta, NomeDoProduto nome, CancellationToken cancellationToken)
-    {
-        Travas.Add($"nome de produto:{TextoDeNome.ParaComparar(nome.Valor)}");
-        return Task.CompletedTask;
-    }
-
-    public Task<IReadOnlyList<Produto>> ListarPorNomeAsync(NomeDoProduto nome, CancellationToken cancellationToken)
-    {
-        var procurado = TextoDeNome.ParaComparar(nome.Valor);
-
-        return Task.FromResult<IReadOnlyList<Produto>>(
-            [.. DaContaDaSessao.Where(produto => TextoDeNome.ParaComparar(produto.Nome.Valor) == procurado).OrderBy(produto => produto.Id.Valor)]);
-    }
-
     public Task<Produto?> ObterPorIdAsync(ProdutoId id, CancellationToken cancellationToken) =>
         Task.FromResult(DaContaDaSessao.SingleOrDefault(produto => produto.Id == id));
 

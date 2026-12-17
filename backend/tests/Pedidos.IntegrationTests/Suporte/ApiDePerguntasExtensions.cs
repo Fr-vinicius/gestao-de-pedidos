@@ -3,10 +3,11 @@ using static Pedidos.IntegrationTests.Suporte.PassoDoRoteiro;
 
 namespace Pedidos.IntegrationTests.Suporte;
 
-/// <summary>A rota de perguntas chamada como um cliente de fora chama, e o roteiro do modelo falso para as perguntas do enunciado.</summary>
+/// <summary>As rotas de perguntas chamadas como um cliente de fora chama, e o roteiro do modelo falso para as perguntas do enunciado.</summary>
 internal static class ApiDePerguntasExtensions
 {
     public const string Perguntas = "/analytics/ask";
+    public const string StatusDoModulo = "/analytics/ask/status";
 
     public const string PedidosDeHoje = "Quantos pedidos temos hoje?";
     public const string TempoParaAprovar = "Qual o tempo médio para aprovar os pedidos?";

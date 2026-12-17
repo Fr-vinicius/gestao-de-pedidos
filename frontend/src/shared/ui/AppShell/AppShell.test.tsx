@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aplicarTema, CHAVE_DO_TEMA } from '@/shared/lib/tema';
 import { simularLarguraDaTela } from '@/shared/testes/tela';
 
-import { AcaoDaPagina } from './AcaoDaPagina';
 import {
   type AcaoDeSair,
   AppShell,
@@ -22,7 +21,6 @@ const NAVEGACAO: ItemDeNavegacao[] = [
 
 const PRONTA: IdentidadeDaMoldura = {
   estado: 'pronta',
-  conta: 'Loja da Maria',
   usuario: 'Maria Souza',
   email: 'maria@exemplo.com',
 };
@@ -55,17 +53,6 @@ function renderizar({
         children: [
           { path: '/pedidos', element: <h1>Tela de pedidos</h1> },
           { path: '/clientes', element: <h1>Tela de clientes</h1> },
-          {
-            path: '/com-acao',
-            element: (
-              <>
-                <h1>Tela com ação</h1>
-                <AcaoDaPagina>
-                  <button type="button">Criar pedido</button>
-                </AcaoDaPagina>
-              </>
-            ),
-          },
         ],
       },
     ],
@@ -111,27 +98,28 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Pedidos' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('mostra o bloco da conta e o cartão do usuário com os dados recebidos', () => {
+  it('mostra só o cartão do usuário com os dados recebidos, sem bloco da conta no alto', () => {
     renderizar();
 
     const menu = within(menuLateral());
-    expect(menu.getByText('LM')).toBeInTheDocument();
-    expect(menu.getByText('Loja da Maria')).toBeInTheDocument();
-    expect(menu.getAllByText('Maria Souza')).toHaveLength(2);
+    expect(menu.getAllByText('Maria Souza')).toHaveLength(1);
     expect(menu.getByText('M')).toBeInTheDocument();
     expect(menu.getByText('maria@exemplo.com')).toHaveAttribute('title', 'maria@exemplo.com');
+    expect(menuLateral().firstElementChild?.nextElementSibling).toBe(
+      screen.getByRole('navigation', { name: 'Menu principal' }),
+    );
   });
 
-  it('enquanto a conta carrega, anuncia o carregamento; se falhar, diz que está indisponível', () => {
+  it('enquanto o usuário carrega, anuncia o carregamento', () => {
     renderizar({ identidade: { estado: 'carregando' } });
-    expect(within(menuLateral()).getByText('Carregando conta…')).toBeInTheDocument();
+    expect(within(menuLateral()).getByText('Carregando usuário…')).toBeInTheDocument();
     expect(screen.queryByText('maria@exemplo.com')).not.toBeInTheDocument();
   });
 
-  it('com a conta indisponível, avisa no lugar do bloco da conta', () => {
+  it('com o usuário indisponível, avisa no lugar do cartão', () => {
     renderizar({ identidade: { estado: 'indisponivel' } });
 
-    expect(within(menuLateral()).getByText('Dados da conta indisponíveis.')).toBeInTheDocument();
+    expect(within(menuLateral()).getByText('Dados do usuário indisponíveis.')).toBeInTheDocument();
   });
 
   it('no desktop o menu começa aberto, recolhe só com os ícones e expande de novo', async () => {
@@ -150,7 +138,7 @@ describe('AppShell', () => {
     expect(expandir).toHaveAttribute('aria-expanded', 'false');
     expect(expandir).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Pedidos' })).toHaveAttribute('title', 'Pedidos');
-    expect(within(menuLateral()).getByTitle('Loja da Maria')).toBeInTheDocument();
+    expect(within(menuLateral()).getByTitle('Maria Souza')).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Usar tema/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sair' })).toHaveAttribute('title', 'Sair');
@@ -208,13 +196,12 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: 'Saindo…' })).toBeDisabled();
   });
 
-  it('a ação que a página declara aparece na topbar', async () => {
-    renderizar({ caminho: '/com-acao' });
+  it('a topbar tem só o caminho e o botão Conta, sem ação de página', () => {
+    renderizar();
 
-    expect(
-      await within(screen.getByRole('banner')).findByRole('button', { name: 'Criar pedido' }),
-    ).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getAllByRole('button')).toEqual([
+      screen.getByRole('button', { name: 'Conta' }),
+    ]);
   });
 
   describe('no celular', () => {
@@ -225,7 +212,7 @@ describe('AppShell', () => {
       return { usuario, ...resultado };
     }
 
-    it('o botão Conta abre o painel com a conta, o usuário, o tema e o sair', async () => {
+    it('o botão Conta abre o painel com o usuário, o tema e o sair', async () => {
       const { usuario } = abrirConta();
       const conta = screen.getByRole('button', { name: 'Conta' });
       expect(conta).toHaveAttribute('aria-expanded', 'false');
@@ -237,7 +224,6 @@ describe('AppShell', () => {
       expect(painel).toHaveAttribute('aria-modal', 'true');
       expect(conta).toHaveAttribute('aria-expanded', 'true');
       expect(conta).toHaveAttribute('aria-controls', painel.id);
-      expect(within(painel).getByText('Loja da Maria')).toBeInTheDocument();
       expect(within(painel).getByText('maria@exemplo.com')).toBeInTheDocument();
       expect(within(painel).getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
       expect(within(painel).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
@@ -278,7 +264,7 @@ describe('AppShell', () => {
       await usuario.click(screen.getByRole('button', { name: 'Conta' }));
       const painel = screen.getByRole('dialog');
 
-      await usuario.click(within(painel).getByText('Loja da Maria'));
+      await usuario.click(within(painel).getByText('maria@exemplo.com'));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
 
       await usuario.click(painel.parentElement!);

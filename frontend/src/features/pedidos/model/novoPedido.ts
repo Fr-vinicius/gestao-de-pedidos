@@ -23,46 +23,13 @@ export const FORMULARIO_VAZIO: FormularioDoNovoPedido = {
   valor: null,
 };
 
-/** As seções obrigatórias e se cada uma está completa: o ponto verde e a contagem do rodapé. */
-export function secoesCompletas(valores: FormularioDoNovoPedido): {
-  cliente: boolean;
-  produtoEValor: boolean;
-} {
-  return {
-    cliente: novoPedidoSchema.shape.cliente.safeParse(valores.cliente).success,
-    produtoEValor:
-      novoPedidoSchema.shape.produto.safeParse(valores.produto).success &&
-      novoPedidoSchema.shape.valor.safeParse(valores.valor).success,
-  };
+/** O formulário está pronto para enviar: o botão de criar só habilita com tudo válido. */
+export function formularioCompleto(valores: FormularioDoNovoPedido): boolean {
+  return novoPedidoSchema.safeParse(valores).success;
 }
 
-export interface CandidatoDeCliente {
-  id: string;
-  nome: string;
-  email: string | null;
-  criadoEm: Date;
-}
-
-export interface CandidatoDeProduto {
-  id: string;
-  nome: string;
-  preco: number;
-  criadoEm: Date;
-}
-
-/** O 422 de nome com mais de um cadastro: o campo e os cadastros da conta para escolher. */
-export type Ambiguidade =
-  | { campo: 'cliente'; candidatos: CandidatoDeCliente[] }
-  | { campo: 'produto'; candidatos: CandidatoDeProduto[] };
-
-export const MENSAGEM_DE_AMBIGUIDADE = {
-  cliente: 'Mais de um cliente com esse nome. Selecionar o cliente na lista.',
-  produto: 'Mais de um produto com esse nome. Selecionar o produto na lista.',
-} as const;
-
-/** Por que a criação falhou, já no formato da tela: erro em cada campo, candidatos e erro geral. */
+/** Por que a criação falhou, já no formato da tela: erro em cada campo e erro geral. */
 export interface FalhaAoCriarPedido {
   erros: Partial<Record<CampoDoNovoPedido, string>>;
-  ambiguidade: Ambiguidade | null;
   geral: string | null;
 }

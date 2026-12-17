@@ -6,4 +6,11 @@ namespace Pedidos.Application.Comum;
 public interface IUnidadeDeTrabalho
 {
     Task SalvarAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// O que só pode acontecer com a gravação confirmada, como contar uma métrica. Roda uma vez, logo
+    /// depois do commit, e é descartado se a gravação for desfeita. Chamar antes de <see cref="SalvarAsync"/>:
+    /// sem transação reservada, é ali que o commit acontece.
+    /// </summary>
+    void DepoisDeConfirmar(Action acao);
 }

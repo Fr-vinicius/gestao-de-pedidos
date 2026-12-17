@@ -9,8 +9,8 @@ using static Pedidos.IntegrationTests.Suporte.ApiDePerguntasExtensions;
 namespace Pedidos.IntegrationTests.Analises;
 
 /// <summary>
-/// POST /analytics/ask pela API, com o Postgres de verdade e o modelo falso de roteiro fixo: as quatro
-/// perguntas do enunciado respondidas com os dados da conta, e só dela.
+/// POST /analytics/ask e GET /analytics/ask/status pela API, com o Postgres de verdade e o modelo falso de
+/// roteiro fixo: as quatro perguntas do enunciado respondidas com os dados da conta, e só dela.
 /// </summary>
 [Collection(ColecaoDeBanco.Nome)]
 public sealed class PerguntasTests(BancoFixture banco, ApiFactory fabrica) : IClassFixture<ApiFactory>
@@ -81,8 +81,8 @@ public sealed class PerguntasTests(BancoFixture banco, ApiFactory fabrica) : ICl
         using var cliente = api.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
         var outraConta = await cliente.AbrirSessaoAsync();
-        await cliente.CriarPedidoEmTextoAsync(sessao, "Maria Souza", "Curso de Excel", 100m);
-        await cliente.CriarPedidoEmTextoAsync(sessao, "Maria Souza", "Curso de Excel", 300m);
+        var primeiro = await cliente.CriarPedidoEmTextoAsync(sessao, "Maria Souza", "Curso de Excel", 100m);
+        await cliente.CriarPedidoAsync(sessao, new { cliente_id = primeiro.ClienteId(), produto_id = primeiro.ProdutoId(), valor = 300m });
         await cliente.CriarPedidoEmTextoAsync(sessao, "Ana Lima", "Curso de SQL", 250m);
         await cliente.CriarPedidoEmTextoAsync(outraConta, "Ana Lima", "Curso de SQL", 9000m);
 
@@ -126,6 +126,35 @@ public sealed class PerguntasTests(BancoFixture banco, ApiFactory fabrica) : ICl
         await cliente.CriarPedidoEmTextoAsync(sessao);
         using var pedidos = await cliente.ObterAsync(ApiDePedidosExtensions.Pedidos, sessao.AccessToken);
         pedidos.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task O_status_diz_se_o_modulo_esta_ligado_sem_chamar_o_modelo()
+    {
+        var modelo = new ModeloDeRoteiro();
+        await using var ligada = fabrica.ComModelo(modelo);
+        using var comChave = ligada.CreateClient();
+        using var semChave = fabrica.CreateClient();
+        var sessao = await comChave.AbrirSessaoAsync();
+
+        using var ativo = await comChave.ObterAsync(StatusDoModulo, sessao.AccessToken);
+        using var desligado = await semChave.ObterAsync(StatusDoModulo, sessao.AccessToken);
+
+        ativo.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ativo.LerJsonAsync()).GetRawText().ShouldBe("""{"ativo":true}""");
+        desligado.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await desligado.LerJsonAsync()).GetRawText().ShouldBe("""{"ativo":false}""");
+        modelo.Conversas.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task O_status_sem_token_responde_401()
+    {
+        using var cliente = fabrica.CreateClient();
+
+        using var resposta = await cliente.ObterAsync(StatusDoModulo, accessToken: null);
+
+        await resposta.DeveSerProblemaAsync(HttpStatusCode.Unauthorized, "Sessão ausente ou expirada. Entrar novamente para continuar.");
     }
 
     [Fact]

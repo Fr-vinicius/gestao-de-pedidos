@@ -85,7 +85,8 @@ sobe o Vite em http://localhost:5173, com proxy de `/api` para a API. O worker c
 ## Roteiro para conferir
 
 1. Entrar com a conta 1 em http://localhost:8080 e criar um pedido em **Novo pedido**. Cliente e produto
-   podem ser digitados (o cadastro é criado se o nome não existir) ou escolhidos da lista.
+   podem ser escolhidos da lista (usa o cadastro existente) ou digitados (cria um cadastro novo, mesmo
+   com nome igual ao de outro).
 2. Na lista, o pedido aparece como Pendente, passa a Processando e, 5 segundos depois, a Finalizado,
    sem recarregar a página, com um aviso a cada mudança e os cards de resumo atualizados.
 3. Abrir o pedido: o painel mostra o histórico Pendente, Processando e Finalizado, com data e hora.
@@ -123,9 +124,10 @@ docker compose up -d
 O modelo sai de `IA_MODELO` (padrão `claude-opus-5-5`). A chave fica só no `.env`, que não é
 versionado.
 
-Sem a chave, o módulo fica desligado: `POST /analytics/ask` responde 503 com "Módulo de perguntas
-desativado. Configurar a chave do provedor no .env.", a tela mostra o painel desativado com a mesma
-explicação, e o resto do sistema funciona normalmente.
+Sem a chave, o módulo fica desligado: `GET /analytics/ask/status` responde `{"ativo": false}`,
+`POST /analytics/ask` responde 503 com "Módulo de perguntas desativado. Configurar a chave do provedor
+no .env.", a tela já abre com o painel desativado e a mesma explicação, e o resto do sistema funciona
+normalmente.
 
 Como funciona:
 
@@ -371,15 +373,15 @@ fim imprime "Gate verde." ou os passos que falharam.
 
 | tipo | ferramenta | o que cobre | testes |
 |---|---|---|---|
-| Domínio | xUnit e Shouldly | transições válidas, inválidas e repetidas, eventos, objetos de valor | 131 |
-| Aplicação | xUnit com repositórios e relógio falsos | casos de uso, pedido por nome ou por id, ferramentas e laço da IA com o modelo falso | 317 |
+| Domínio | xUnit e Shouldly | transições válidas, inválidas e repetidas, eventos, objetos de valor | 125 |
+| Aplicação | xUnit com repositórios e relógio falsos | casos de uso, pedido por nome ou por id, ferramentas e laço da IA com o modelo falso | 316 |
 | Arquitetura | NetArchTest | direção das dependências e isolamento entre contextos | 35 |
-| Integração | Testcontainers com Postgres e RabbitMQ reais | outbox na mesma transação, mensagem com CorrelationId e EventType, Pendente → Processando → Finalizado, mensagem duplicada, worker interrompido na espera, retry até a DLQ, idempotência da API, isolamento pela API, pelo RLS e pelo pool de conexões, login, refresh token, health checks com o broker fora, SSE e telemetria | 395 |
-| Golden | Verify | respostas JSON da API, histórico com as três mensagens publicadas, evento do stream e fluxo da IA com o modelo falso | 14 |
+| Integração | Testcontainers com Postgres e RabbitMQ reais | outbox na mesma transação, mensagem com CorrelationId e EventType, Pendente → Processando → Finalizado, mensagem duplicada, worker interrompido na espera, retry até a DLQ, idempotência da API, isolamento pela API, pelo RLS e pelo pool de conexões, login, refresh token, health checks com o broker fora, SSE e telemetria | 399 |
+| Golden | Verify | respostas JSON da API, histórico com as três mensagens publicadas, evento do stream e fluxo da IA com o modelo falso | 15 |
 | Frontend | Vitest, Testing Library e MSW | regras de status, schemas, formatadores, cliente HTTP com renovação do token, SSE e fallback, telas e componentes | 366 |
 | Ponta a ponta | Playwright | cadastro, login, pedido até Finalizado com aviso e histórico, segunda conta sem ver o pedido; em 1440 px e em 390 px | 2 |
 
-Contagens da execução de 16/12/2026, com o gate verde. Nos testes da mensageria nada espera o tempo de
+Contagens da execução de 17/12/2026, com o gate verde. Nos testes da mensageria nada espera o tempo de
 verdade: o worker roda com um relógio falso, e as filas de retry do broker de teste esperam
 milissegundos.
 
@@ -410,9 +412,9 @@ conexão de serviço com o GitHub). Até essa ligação, o gate roda pelo `npm r
 
 - O pedido não é editado nem excluído: depois de criado, só o worker muda o status. Clientes e
   produtos podem ser alterados e excluídos; cadastro com pedido não é excluído (409).
-- Cliente e produto do pedido entram por nome ou por id. Pelo nome, a API reaproveita o cadastro
-  existente ou cria um novo na mesma transação; com mais de um cadastro de mesmo nome, responde 422 com
-  os candidatos.
+- Cliente e produto do pedido entram por nome ou por id. Por id, o pedido usa o cadastro escolhido.
+  Pelo nome, a API sempre cadastra um novo na mesma transação, mesmo que já exista outro com o mesmo
+  nome.
 - `GET /orders` devolve um array de pedidos. A paginação é opcional por query, com os
   totais em `X-Total-Count`, `X-Pagina` e `X-Tamanho`; sem parâmetros, vêm os 100 mais recentes.
 - Mensagem na DLQ não é reprocessada sozinha: o caminho é publicá-la de novo na exchange `pedidos`

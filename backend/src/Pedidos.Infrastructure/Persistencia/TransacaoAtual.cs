@@ -7,6 +7,7 @@ namespace Pedidos.Infrastructure.Persistencia;
 /// </summary>
 internal sealed class TransacaoAtual(PedidosDbContext contexto)
 {
+    private readonly List<Action> _depoisDeConfirmar = [];
     private bool _reservada;
 
     /// <summary>Sem gravação confirmada, a transação é desfeita quando a requisição termina.</summary>
@@ -25,6 +26,12 @@ internal sealed class TransacaoAtual(PedidosDbContext contexto)
         _reservada = true;
     }
 
+    /// <summary>
+    /// Fica guardado até o commit. Com a transação reservada, o caso de uso termina antes de a gravação
+    /// valer: o que ele conta ali seria contado de novo no reenvio de uma requisição que caiu antes do commit.
+    /// </summary>
+    public void DepoisDeConfirmar(Action acao) => _depoisDeConfirmar.Add(acao);
+
     /// <summary>A confirmação da unidade de trabalho: não faz nada enquanto a transação está reservada.</summary>
     public Task ConfirmarSeNaoReservadaAsync(CancellationToken cancellationToken) =>
         _reservada ? Task.CompletedTask : ConfirmarAsync(cancellationToken);
@@ -38,10 +45,19 @@ internal sealed class TransacaoAtual(PedidosDbContext contexto)
         }
 
         _reservada = false;
+
+        Action[] confirmadas = [.. _depoisDeConfirmar];
+        _depoisDeConfirmar.Clear();
+        foreach (var acao in confirmadas)
+        {
+            acao();
+        }
     }
 
     public async Task DesfazerAsync(CancellationToken cancellationToken)
     {
+        _depoisDeConfirmar.Clear();
+
         if (contexto.Database.CurrentTransaction is { } transacao)
         {
             await transacao.RollbackAsync(cancellationToken);

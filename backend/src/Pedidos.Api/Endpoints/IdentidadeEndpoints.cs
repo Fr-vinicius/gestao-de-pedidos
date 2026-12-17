@@ -10,11 +10,11 @@ namespace Pedidos.Api.Endpoints;
 
 public static class IdentidadeEndpoints
 {
+    public const string Rota = "/auth";
+
     public static IEndpointRouteBuilder MapIdentidade(this IEndpointRouteBuilder rotas)
     {
-        var grupo = rotas.MapGroup("/auth")
-            .WithTags("Identidade")
-            .AddEndpointFilter(NaoGuardarEmCacheAsync);
+        var grupo = rotas.MapGroup(Rota).WithTags("Identidade");
 
         grupo.MapPost("/register", RegistrarAsync)
             .AllowAnonymous()
@@ -127,15 +127,6 @@ public static class IdentidadeEndpoints
         var resultado = await handler.ExecutarAsync(cancellationToken);
 
         return resultado.ParaResposta(sessao => TypedResults.Ok(SessaoAtualResponse.De(sessao)));
-    }
-
-    // Resposta com token nunca fica guardada em cache, nem do navegador nem de proxy.
-    private static async ValueTask<object?> NaoGuardarEmCacheAsync(
-        EndpointFilterInvocationContext contexto,
-        EndpointFilterDelegate proximo)
-    {
-        contexto.HttpContext.Response.Headers.CacheControl = "no-store";
-        return await proximo(contexto);
     }
 
     private static ILogger LoggerDe(ILoggerFactory logs) => logs.CreateLogger(typeof(IdentidadeEndpoints));

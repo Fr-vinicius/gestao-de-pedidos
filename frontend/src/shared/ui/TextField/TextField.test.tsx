@@ -14,12 +14,12 @@ describe('TextField', () => {
     expect(campo).toHaveValue('Maria Souza');
   });
 
-  it('obrigatório mostra o asterisco só na tela e avisa o leitor de tela pelo aria-required', () => {
+  it('obrigatório avisa o leitor de tela pelo aria-required, sem asterisco na tela', () => {
     render(<TextField rotulo="Nome" obrigatorio />);
 
     const campo = screen.getByRole('textbox', { name: 'Nome' });
     expect(campo).toHaveAttribute('aria-required', 'true');
-    expect(screen.getByText('*')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByText('*')).not.toBeInTheDocument();
   });
 
   it('liga a ajuda ao campo', () => {

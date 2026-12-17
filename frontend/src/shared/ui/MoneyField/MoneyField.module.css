@@ -12,10 +12,6 @@
   line-height: var(--leading-label);
 }
 
-.obrigatorio {
-  color: var(--danger);
-}
-
 .caixa {
   position: relative;
 }
@@ -63,18 +59,10 @@
   border-color: var(--danger);
 }
 
-.ajuda,
-.erro {
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
-.ajuda {
-  color: var(--muted);
-}
-
 .erro {
   color: var(--danger);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
 }
 
 @media (min-width: 768px) {

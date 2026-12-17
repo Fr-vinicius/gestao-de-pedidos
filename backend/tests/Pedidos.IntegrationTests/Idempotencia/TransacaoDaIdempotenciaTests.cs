@@ -7,8 +7,9 @@ using Shouldly;
 namespace Pedidos.IntegrationTests.Idempotencia;
 
 /// <summary>
-/// A chave, o que o caso de uso grava e a resposta guardada são confirmados juntos, ou nada é. Aqui as
-/// portas são chamadas como o filtro e o caso de uso chamam, e o banco é conferido por outra conexão.
+/// A chave, o que o caso de uso grava e a resposta guardada são confirmados juntos, ou nada é, e o que
+/// espera a confirmação só roda quando ela acontece. Aqui as portas são chamadas como o filtro e o caso
+/// de uso chamam, e o banco é conferido por outra conexão.
 /// </summary>
 [Collection(ColecaoDeBanco.Nome)]
 public sealed class TransacaoDaIdempotenciaTests(BancoFixture banco)
@@ -142,10 +143,69 @@ public sealed class TransacaoDaIdempotenciaTests(BancoFixture banco)
         reserva.Erro.ShouldBe(ErrosDeSessao.Invalida);
     }
 
-    private static async Task CadastrarClienteAsync(SessaoDeBanco sessao, ContaId conta)
+    // Contar ao gravar contaria duas vezes o pedido da requisição que caiu antes do commit e foi refeita
+    // com a mesma chave. O que espera a confirmação roda uma vez, e só na tentativa que vale.
+    [Fact]
+    public async Task O_que_espera_a_confirmacao_so_roda_quando_a_resposta_e_guardada()
     {
+        var conta = Dados.NovaConta();
+        var chave = Guid.NewGuid();
+        var confirmacoes = 0;
+
+        // A primeira tentativa cai depois de gravar, sem guardar a resposta nem liberar.
+        await using (var queCaiu = banco.AbrirSessao(conta))
+        {
+            await queCaiu.Porta<IRegistroDeIdempotencia>().ReservarAsync(chave, Rota, Hash, CancellationToken.None);
+            await CadastrarClienteAsync(queCaiu, conta, () => confirmacoes++);
+        }
+
+        // A segunda termina em erro e libera a chave.
+        await using (var liberada = banco.AbrirSessao(conta))
+        {
+            var registro = liberada.Porta<IRegistroDeIdempotencia>();
+            await registro.ReservarAsync(chave, Rota, Hash, CancellationToken.None);
+            await CadastrarClienteAsync(liberada, conta, () => confirmacoes++);
+            await registro.LiberarAsync(CancellationToken.None);
+        }
+
+        confirmacoes.ShouldBe(0);
+
+        await using var reenvio = banco.AbrirSessao(conta);
+        var doReenvio = reenvio.Porta<IRegistroDeIdempotencia>();
+        await doReenvio.ReservarAsync(chave, Rota, Hash, CancellationToken.None);
+        await CadastrarClienteAsync(reenvio, conta, () => confirmacoes++);
+        confirmacoes.ShouldBe(0);
+
+        await doReenvio.GuardarRespostaAsync(Resposta, CancellationToken.None);
+
+        confirmacoes.ShouldBe(1);
+        (await LinhasConfirmadasAsync(conta)).ShouldBe((Chaves: 1, Clientes: 1));
+    }
+
+    [Fact]
+    public async Task Sem_chave_reservada_o_que_espera_a_confirmacao_roda_ao_gravar()
+    {
+        var conta = Dados.NovaConta();
+        var confirmacoes = 0;
+        await using var sessao = banco.AbrirSessao(conta);
+
+        await CadastrarClienteAsync(sessao, conta, () => confirmacoes++);
+
+        confirmacoes.ShouldBe(1);
+        (await LinhasConfirmadasAsync(conta)).ShouldBe((Chaves: 0, Clientes: 1));
+    }
+
+    private static async Task CadastrarClienteAsync(SessaoDeBanco sessao, ContaId conta, Action? depoisDeConfirmar = null)
+    {
+        var unidadeDeTrabalho = sessao.Porta<IUnidadeDeTrabalho>();
         sessao.Porta<IClienteRepository>().Adicionar(Dados.Cliente(conta));
-        await sessao.Porta<IUnidadeDeTrabalho>().SalvarAsync(CancellationToken.None);
+
+        if (depoisDeConfirmar is not null)
+        {
+            unidadeDeTrabalho.DepoisDeConfirmar(depoisDeConfirmar);
+        }
+
+        await unidadeDeTrabalho.SalvarAsync(CancellationToken.None);
     }
 
     private async Task<(int Chaves, int Clientes)> LinhasConfirmadasAsync(ContaId conta)

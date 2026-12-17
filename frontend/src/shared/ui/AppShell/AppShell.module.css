@@ -20,9 +20,8 @@
   color: var(--ink);
 }
 
-/* No celular, a conta, o tema e o sair moram no painel da conta, aberto pela topbar. */
+/* No celular, o usuário, o tema e o sair moram no painel da conta, aberto pela topbar. */
 .marca,
-.conta,
 .pe {
   display: none;
 }
@@ -95,17 +94,6 @@
 
 .parteDoCaminho:last-child {
   color: var(--ink);
-}
-
-.acao {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.acao:empty {
-  display: none;
 }
 
 .botaoDaConta {
@@ -192,12 +180,6 @@
     color: var(--accent);
   }
 
-  .conta {
-    display: block;
-    flex: none;
-    padding: 0 var(--space-3) var(--space-2);
-  }
-
   .navegacao {
     flex: 1;
     min-height: 0;
@@ -262,10 +244,6 @@
 
   .moldura[data-recolhido] .nomeDaMarca {
     display: none;
-  }
-
-  .moldura[data-recolhido] .conta {
-    padding: 0 var(--space-2) var(--space-2);
   }
 
   .moldura[data-recolhido] .lista {

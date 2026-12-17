@@ -49,8 +49,8 @@ src/shared/
     Combobox/                 dropdown com busca
     Checkbox/, Switch/, Segmented/
     SearchInput/
-    FormSection/              a linha do formulário em seções (título com o ponto verde, campos)
-    FormFooter/               "1 de 2 seções completas", Cancelar, ação principal
+    FormSection/              o bloco de campos do formulário (um embaixo do outro; lado a lado a partir de 1200px)
+    FormFooter/               as ações: Cancelar e a ação principal
     Modal/                    diálogo de formulário curto: foco preso, Esc e clique fora fecham (menos durante o envio), foco devolvido
     ConfirmDialog/            confirmação dentro da página, com o erro da ação dentro dele e o estado confirmando
     DetailPanel/
@@ -63,7 +63,7 @@ src/shared/
     Alert/, EmptyState/, ErrorState/, Skeleton/, Spinner/
     PageHeader/               só o título da página, sem legenda
     KpiCard/
-    AppShell/                 menu lateral recolhível, topbar com caminho e AcaoDaPagina, painel de conteúdo; no celular, barra inferior e painel da conta
+    AppShell/                 menu lateral recolhível, topbar com o caminho, painel de conteúdo; no celular, barra inferior e painel da conta
   model/
     dinheiro.ts               a máscara do campo de R$ (dígitos como centavos, texto colado)
     escolhaDeCadastro.ts      a união { tipo: 'existente', id, nome } | { tipo: 'texto', nome } e a comparação de nomes da API
@@ -144,7 +144,7 @@ export function useCriarPedido() {
     mutationFn: (dados: NovoPedido) => pedidosApi.criar(dados, chave),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['pedidos'] }),
   });
-  // A falha chega à tela já traduzida pela api/: erro por campo, candidatos do 422 e erro geral.
+  // A falha chega à tela já traduzida pela api/: erro por campo e erro geral.
   return {
     enviando: mutacao.isPending,
     enviar: (dados: NovoPedido, { aoCriar, aoFalhar }) =>

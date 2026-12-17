@@ -10,20 +10,20 @@ import { Skeleton } from '../Skeleton/Skeleton';
 import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import estilos from './BlocosDaSessao.module.css';
 
-/** Quem está na sessão, como a moldura mostra: a conta, o nome e o e-mail de quem entrou. */
+/** Quem está na sessão, como a moldura mostra: o nome e o e-mail de quem entrou. */
 export type IdentidadeDaMoldura =
   | { estado: 'carregando' }
   | { estado: 'indisponivel' }
-  | { estado: 'pronta'; conta: string; usuario: string; email: string };
+  | { estado: 'pronta'; usuario: string; email: string };
 
 export interface AcaoDeSair {
   aoSair: () => void;
   saindo: boolean;
 }
 
-interface BlocoProps {
+interface CartaoProps {
   identidade: IdentidadeDaMoldura;
-  /** Menu recolhido: só o quadrado ou o círculo aparece; o texto continua para o leitor de tela. */
+  /** Menu recolhido: só o círculo aparece; o texto continua para o leitor de tela. */
   recolhido: boolean;
 }
 
@@ -32,36 +32,36 @@ const OPCOES_DE_TEMA: readonly OpcaoDoSegmented<Tema>[] = [
   { valor: 'dark', rotulo: 'Escuro', icone: Moon },
 ];
 
-/** "Loja da Maria" vira "LM" com duas letras e "L" com uma. */
-function iniciais(nome: string, letras: 1 | 2): string {
-  const palavras = nome.trim().split(/\s+/).filter(Boolean);
-  const escolhidas =
-    letras === 2 && palavras.length > 1 ? [palavras[0], palavras.at(-1)] : palavras;
-  return escolhidas
-    .slice(0, letras)
-    .map((palavra) => Array.from(palavra ?? '')[0] ?? '')
-    .join('')
-    .toLocaleUpperCase('pt-BR');
+function primeiraLetra(nome: string): string {
+  return (Array.from(nome.trim())[0] ?? '').toLocaleUpperCase('pt-BR');
 }
 
 function classes(...nomes: (string | false | undefined)[]): string {
   return nomes.filter(Boolean).join(' ');
 }
 
-export function BlocoDaConta({ identidade, recolhido }: BlocoProps) {
+export function AvatarDoUsuario({ identidade }: { identidade: IdentidadeDaMoldura }) {
+  return (
+    <span className={estilos.avatar} aria-hidden="true">
+      {identidade.estado === 'pronta' ? primeiraLetra(identidade.usuario) : <User size={16} />}
+    </span>
+  );
+}
+
+export function CartaoDoUsuario({ identidade, recolhido }: CartaoProps) {
   if (identidade.estado === 'indisponivel') {
     return (
       <p className={recolhido ? 'visualmente-oculto' : estilos.indisponivel}>
-        Dados da conta indisponíveis.
+        Dados do usuário indisponíveis.
       </p>
     );
   }
 
   if (identidade.estado === 'carregando') {
     return (
-      <div className={classes(estilos.conta, recolhido && estilos.recolhido)} aria-busy="true">
-        <span className="visualmente-oculto">Carregando conta…</span>
-        <span className={classes(estilos.iniciais, estilos.vazio)} aria-hidden="true" />
+      <div className={classes(estilos.usuario, recolhido && estilos.recolhido)} aria-busy="true">
+        <span className="visualmente-oculto">Carregando usuário…</span>
+        <span className={classes(estilos.avatar, estilos.vazio)} aria-hidden="true" />
         {!recolhido && (
           <span className={estilos.textos}>
             <Skeleton largura="70%" />
@@ -70,39 +70,6 @@ export function BlocoDaConta({ identidade, recolhido }: BlocoProps) {
         )}
       </div>
     );
-  }
-
-  return (
-    <div
-      className={classes(estilos.conta, recolhido && estilos.recolhido)}
-      title={recolhido ? identidade.conta : undefined}
-    >
-      <span className={estilos.iniciais} aria-hidden="true">
-        {iniciais(identidade.conta, 2)}
-      </span>
-      <span className={recolhido ? 'visualmente-oculto' : estilos.textos}>
-        <span className={estilos.nome} title={recolhido ? undefined : identidade.conta}>
-          {identidade.conta}
-        </span>
-        <span className={estilos.detalhe} title={recolhido ? undefined : identidade.usuario}>
-          {identidade.usuario}
-        </span>
-      </span>
-    </div>
-  );
-}
-
-export function AvatarDoUsuario({ identidade }: { identidade: IdentidadeDaMoldura }) {
-  return (
-    <span className={estilos.avatar} aria-hidden="true">
-      {identidade.estado === 'pronta' ? iniciais(identidade.usuario, 1) : <User size={16} />}
-    </span>
-  );
-}
-
-export function CartaoDoUsuario({ identidade, recolhido }: BlocoProps) {
-  if (identidade.estado !== 'pronta') {
-    return null;
   }
 
   return (

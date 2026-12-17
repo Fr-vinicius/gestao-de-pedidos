@@ -309,14 +309,6 @@ describe('http', () => {
     expect(resposta.cabecalhos.get('X-Total-Count')).toBe('54');
   });
 
-  it('guarda o corpo do ProblemDetails no erro, com os campos próprios dele', async () => {
-    const problema = { title: 'Mais de um cliente com esse nome.', status: 422, campo: 'cliente' };
-    servidor.use(rede.post('/api/orders', () => HttpResponse.json(problema, { status: 422 })));
-    iniciarSessao({ access_token: 'abc' });
-
-    await expect(http.post('/orders', {})).rejects.toMatchObject({ status: 422, corpo: problema });
-  });
-
   it('tokenDaSessao mostra o token da memória, para o leitor de SSE', () => {
     expect(tokenDaSessao()).toBeNull();
     iniciarSessao({ access_token: 'abc' });

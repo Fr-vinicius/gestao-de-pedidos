@@ -36,7 +36,7 @@
   --icon-sm: 16px; --dot: 8px;
   --menu-closed: 64px; --menu-open: 248px; --bottom-bar: 56px; --topbar: 56px;
   --avatar: 32px;
-  --form-max: 400px; --form-section-side: 240px; --form-field-min: 280px;
+  --form-max: 400px; --form-field-min: 280px;
   --detail-panel: 480px; --modal: 640px; --table-row: 48px; --list-max-height: 320px;
 
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;

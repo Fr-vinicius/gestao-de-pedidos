@@ -76,18 +76,16 @@ public sealed class IdempotenciaDoPedidoTests(BancoFixture banco, ApiFactory fab
     {
         using var cliente = fabrica.CreateClient();
         var sessao = await cliente.AbrirSessaoAsync();
-        await cliente.CadastrarClienteAsync(sessao, "Maria Souza");
-        await cliente.CadastrarClienteAsync(sessao, "Maria Souza");
         var chave = ApiDeCadastrosExtensions.NovaChave();
 
-        using var ambiguo = await cliente.CriarAsync(Pedidos, sessao.AccessToken, Pedido, chave);
-        using var corrigido = await cliente.CriarAsync(
+        using var recusado = await cliente.CriarAsync(
             Pedidos,
             sessao.AccessToken,
-            new { cliente = "João Lima", produto = "Curso de Excel", valor = 249.90m },
+            new { cliente_id = Guid.CreateVersion7(), produto = "Curso de Excel", valor = 249.90m },
             chave);
+        using var corrigido = await cliente.CriarAsync(Pedidos, sessao.AccessToken, Pedido, chave);
 
-        ambiguo.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        recusado.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         corrigido.StatusCode.ShouldBe(HttpStatusCode.Created);
         corrigido.Headers.Contains(ApiDeCadastrosExtensions.HeaderDeRepeticao).ShouldBeFalse();
     }

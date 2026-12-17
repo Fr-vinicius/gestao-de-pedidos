@@ -17,6 +17,8 @@ const esquemaDaResposta = z.object({
   ),
 });
 
+const esquemaDoStatus = z.object({ ativo: z.boolean() });
+
 export function respostaDeDto(dto: z.infer<typeof esquemaDaResposta>): RespostaDaPergunta {
   return { texto: dto.resposta, consultas: dto.consultas };
 }
@@ -25,5 +27,9 @@ export const analisesApi = {
   async perguntar(pergunta: string): Promise<RespostaDaPergunta> {
     const corpo: PerguntaRequest = { pergunta };
     return respostaDeDto(esquemaDaResposta.parse(await http.post('/analytics/ask', corpo)));
+  },
+
+  async ativo(): Promise<boolean> {
+    return esquemaDoStatus.parse(await http.get('/analytics/ask/status')).ativo;
   },
 };
