@@ -9,7 +9,8 @@ namespace Pedidos.GoldenTests.Api;
 /// <summary>
 /// O fluxo de POST /analytics/ask com o modelo falso de roteiro fixo: o que o modelo recebe em cada volta
 /// (instruções, ferramentas com os schemas, resultados, inclusive o recusado) e a resposta da API. O
-/// relógio parado faz "hoje" ser sempre 17/12/2026 em São Paulo.
+/// relógio parado faz "hoje" ser sempre 17/12/2026 em São Paulo. E GET /analytics/ask/status, ligado e
+/// desligado.
 /// </summary>
 [Collection(ColecaoDeBanco.Nome)]
 public sealed class PerguntasGoldenTests(ApiFactory fabrica) : IClassFixture<ApiFactory>
@@ -67,6 +68,28 @@ public sealed class PerguntasGoldenTests(ApiFactory fabrica) : IClassFixture<Api
             sem_token = await semToken.GravarAsync(),
             provedor_indisponivel = await provedorFora.GravarAsync(),
             tempo_esgotado = await tempoEsgotado.GravarAsync(),
+        });
+    }
+
+    [Fact]
+    public async Task Status_do_modulo()
+    {
+        var relogio = RelogioDaApi.NovoRelogio();
+        await using var desligada = fabrica.ComRelogio(relogio);
+        await using var ligada = fabrica.ComModelo(new ModeloDeRoteiro()).ComRelogio(relogio);
+        using var semChave = desligada.CreateClient();
+        using var cliente = ligada.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+
+        using var ativo = await cliente.ObterAsync(StatusDoModulo, sessao.AccessToken);
+        using var desligado = await semChave.ObterAsync(StatusDoModulo, sessao.AccessToken);
+        using var semToken = await cliente.ObterAsync(StatusDoModulo, accessToken: null);
+
+        await Verify(new
+        {
+            modulo_ativo = await ativo.GravarAsync(),
+            modulo_desligado = await desligado.GravarAsync(),
+            sem_token = await semToken.GravarAsync(),
         });
     }
 }

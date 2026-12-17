@@ -249,9 +249,4 @@ public sealed class ResponderPerguntaHandlerTests
 
         return handler.ExecutarAsync(new ResponderPerguntaComando(pergunta), CancellationToken.None);
     }
-
-    private sealed class ModeloDesligado : IModeloDeLinguagem
-    {
-        public Resultado<IConversaComModelo> IniciarConversa(InstrucoesDaConversa instrucoes) => ErrosDePerguntas.Desativado;
-    }
 }

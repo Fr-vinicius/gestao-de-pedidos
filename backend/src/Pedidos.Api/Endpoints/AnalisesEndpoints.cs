@@ -1,5 +1,6 @@
 using Pedidos.Api.Endpoints.Analises;
 using Pedidos.Api.Middlewares;
+using Pedidos.Application.Analises.ObterStatusDasPerguntas;
 using Pedidos.Application.Analises.ResponderPergunta;
 
 namespace Pedidos.Api.Endpoints;
@@ -20,8 +21,15 @@ public static class AnalisesEndpoints
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
+        grupo.MapGet("/ask/status", ObterStatus)
+            .Produces<StatusDasPerguntasResponse>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+
         return rotas;
     }
+
+    private static IResult ObterStatus(ObterStatusDasPerguntasHandler handler) =>
+        handler.Executar().ParaResposta(status => TypedResults.Ok(StatusDasPerguntasResponse.De(status)));
 
     private static async Task<IResult> PerguntarAsync(
         PerguntaRequest requisicao,

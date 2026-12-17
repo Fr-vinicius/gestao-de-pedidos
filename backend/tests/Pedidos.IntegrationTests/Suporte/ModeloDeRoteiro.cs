@@ -29,6 +29,8 @@ public sealed class ModeloDeRoteiro(FakeTimeProvider? relogio = null) : IModeloD
         }
     }
 
+    public bool Ativo => true;
+
     public ModeloDeRoteiro Quando(string pergunta, params PassoDoRoteiro[] passos)
     {
         _roteiros[pergunta] = passos;
