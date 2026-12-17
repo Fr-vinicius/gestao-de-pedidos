@@ -28,7 +28,8 @@ Fontes: <https://platform.claude.com/docs> e o repositório do SDK C# da Anthrop
 - Pacote NuGet: `Anthropic` 13.22.0 (SDK oficial, Apache-2.0), só em `Pedidos.Infrastructure`.
   Cliente: `AnthropicClient` (**documentação**).
 - A chave fica só no `.env` (`ANTHROPIC_API_KEY`) e é passada ao cliente pela configuração. Sem a
-  chave, o cliente nem é criado: o módulo fica desligado e a rota responde 503.
+  chave, o cliente nem é criado: o módulo fica desligado, `POST /analytics/ask` responde 503 e
+  `GET /analytics/ask/status` responde `{ "ativo": false }`, sem chamada ao provedor.
 - Timeout padrão do SDK: 10 minutos, com 2 novas tentativas automáticas (**documentação**). Aqui o
   teto total é de 20 segundos por pergunta: o cliente nasce com `Timeout` de 20 segundos, cada
   chamada é cancelada quando o que sobra do teto acaba, e não há laço de retry no código. Tempo
