@@ -95,4 +95,80 @@ public sealed class ListaDeProdutosTests(ApiFactory fabrica) : IClassFixture<Api
         (await filtrada.LerJsonAsync()).Nomes().ShouldBe(["CURSO DE EXCEL AVANÇADO"]);
         filtrada.Header("X-Total-Count").ShouldBe("2");
     }
+
+    [Fact]
+    public async Task Ordem_aceita_cada_campo_da_lista_nas_duas_direcoes()
+    {
+        using var cliente = fabrica.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+        var bia = (await cliente.CadastrarProdutoAsync(sessao, "Bia", 30m)).Id();
+        var ana = (await cliente.CadastrarProdutoAsync(sessao, "ana", 10m)).Id();
+        var caio = (await cliente.CadastrarProdutoAsync(sessao, "Caio", 20m)).Id();
+
+        (await IdsAsync(cliente, sessao, "?ordem=nome:asc")).ShouldBe([ana, bia, caio]);
+        (await IdsAsync(cliente, sessao, "?ordem=nome:desc")).ShouldBe([caio, bia, ana]);
+        (await IdsAsync(cliente, sessao, "?ordem=preco:asc")).ShouldBe([ana, caio, bia]);
+        (await IdsAsync(cliente, sessao, "?ordem=preco:desc")).ShouldBe([bia, caio, ana]);
+        (await IdsAsync(cliente, sessao, "?ordem=criado_em:asc")).ShouldBe([bia, ana, caio]);
+        (await IdsAsync(cliente, sessao, "?ordem=criado_em:desc")).ShouldBe([caio, ana, bia]);
+        (await IdsAsync(cliente, sessao, "?ordem=%20")).ShouldBe([ana, bia, caio]);
+    }
+
+    [Fact]
+    public async Task Em_empate_na_ordem_o_id_desempata_na_mesma_direcao()
+    {
+        using var cliente = fabrica.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+        var primeiro = (await cliente.CadastrarProdutoAsync(sessao, "Teclado", 10m)).Id();
+        var segundo = (await cliente.CadastrarProdutoAsync(sessao, "Mouse", 10m)).Id();
+        var terceiro = (await cliente.CadastrarProdutoAsync(sessao, "Monitor", 10m)).Id();
+
+        (await IdsAsync(cliente, sessao, "?ordem=preco:asc")).ShouldBe([primeiro, segundo, terceiro]);
+        (await IdsAsync(cliente, sessao, "?ordem=preco:desc")).ShouldBe([terceiro, segundo, primeiro]);
+    }
+
+    [Fact]
+    public async Task Ordem_busca_e_paginacao_valem_juntas_e_o_total_conta_o_que_a_busca_encontrou()
+    {
+        using var cliente = fabrica.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+        await cliente.CadastrarProdutoAsync(sessao, "Curso A", 30m);
+        await cliente.CadastrarProdutoAsync(sessao, "Curso B", 10m);
+        await cliente.CadastrarProdutoAsync(sessao, "Curso C", 20m);
+        await cliente.CadastrarProdutoAsync(sessao, "Teclado", 5m);
+
+        using var resposta = await cliente.ObterAsync("/products?busca=curso&ordem=preco:asc&pagina=2&tamanho=2", sessao.AccessToken);
+
+        (await resposta.LerJsonAsync()).Nomes().ShouldBe(["Curso A"]);
+        resposta.Header("X-Total-Count").ShouldBe("3");
+        resposta.Header("X-Pagina").ShouldBe("2");
+    }
+
+    [Theory]
+    [InlineData("ordem=preco")]
+    [InlineData("ordem=preco:DESC")]
+    [InlineData("ordem=id:asc")]
+    [InlineData("ordem=email:asc")]
+    [InlineData("ordem=valor:desc")]
+    public async Task Ordem_invalida_devolve_400_com_o_erro_no_parametro(string query)
+    {
+        using var cliente = fabrica.CreateClient();
+        var sessao = await cliente.AbrirSessaoAsync();
+
+        using var resposta = await cliente.ObterAsync($"/products?{query}", sessao.AccessToken);
+
+        var problema = await resposta.DeveSerProblemaAsync(HttpStatusCode.BadRequest, "Dados inválidos.");
+        var erros = problema.GetProperty("errors");
+        erros.EnumerateObject().Select(erro => erro.Name).ShouldBe(["ordem"]);
+        erros.GetProperty("ordem")[0].GetString()
+            .ShouldBe("Ordem inválida. Use campo:direcao, com nome, preco ou criado_em e asc ou desc.");
+    }
+
+    private static async Task<Guid[]> IdsAsync(HttpClient cliente, SessaoAberta sessao, string query)
+    {
+        using var resposta = await cliente.ObterAsync($"{ApiDeCadastrosExtensions.Produtos}{query}", sessao.AccessToken);
+        resposta.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        return (await resposta.LerJsonAsync()).EnumerateArray().Select(item => item.Id()).ToArray();
+    }
 }

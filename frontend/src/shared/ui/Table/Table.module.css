@@ -17,6 +17,9 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -24,12 +27,13 @@
   opacity: 0.55;
 }
 
+/* Cabeçalho: 40px, 12px 500 em muted, sobre o card. */
 .th {
   position: sticky;
   top: 0;
-  z-index: 1;
-  height: var(--control-md);
-  padding: 0 var(--space-2);
+  z-index: var(--camada-fixa);
+  height: var(--table-head);
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line);
   background: var(--card);
   color: var(--muted);
@@ -40,13 +44,15 @@
   white-space: nowrap;
 }
 
+/* A coluna ordenável é o próprio texto do cabeçalho: a seta só aparece forte na coluna da ordem
+   atual; nas outras, fica apagada e acende no hover e no foco. */
 .ordenar {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--control-lg);
-  margin: 0 calc(-1 * var(--space-2));
-  padding: 0 var(--space-2);
+  margin: 0 calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -66,19 +72,25 @@
 
 .seta {
   flex: none;
+  transition: opacity var(--duracao-curta) var(--curva-saida);
 }
 
 .setaInativa {
-  opacity: 0.6;
+  opacity: 0.35;
 }
 
-/* Até 1200px as células ficam mais justas, para mais colunas caberem antes de a tabela rolar de lado. */
+.ordenar:hover .setaInativa,
+.ordenar:focus-visible .setaInativa {
+  opacity: 1;
+}
+
+/* Linha: 48px, alternada, com hover na linha inteira. */
 .td {
   height: var(--table-row);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line);
-  color: var(--ink);
   white-space: nowrap;
+  transition: background-color var(--duracao-curta) var(--curva-saida);
 }
 
 .linha:last-child .td {
@@ -86,14 +98,17 @@
 }
 
 .linha:nth-child(even) .td {
-  background: color-mix(in srgb, var(--sunken) 40%, var(--card));
+  background: var(--row-alt);
+}
+
+.linha:hover .td {
+  background: var(--row-hover);
 }
 
 .clicavel {
   cursor: pointer;
 }
 
-.clicavel:hover .td,
 .linha[data-selecionada] .td {
   background: var(--accent-soft);
 }
@@ -130,11 +145,9 @@
   .ordenar {
     min-height: var(--control-sm);
   }
-}
 
-@media (min-width: 1200px) {
   .th,
   .td {
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-4);
   }
 }

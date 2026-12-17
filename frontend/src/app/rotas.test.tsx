@@ -134,32 +134,32 @@ describe('rotas do app', () => {
     expect(router.state.location.pathname).toBe('/pedidos');
   });
 
-  it('navega pelo menu, com o item atual marcado, o caminho na topbar e o cabeçalho de cada página', async () => {
+  it('navega pelo menu, com o item atual marcado e o título uma vez só, dentro da página', async () => {
     comSessaoNoCookie();
     const usuario = userEvent.setup();
     renderizarApp('/pedidos');
     await screen.findByRole('heading', { level: 1, name: 'Pedidos' });
     const menu = screen.getByRole('navigation', { name: 'Menu principal' });
+    expect(
+      within(menu)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Pedidos', 'Clientes', 'Produtos']);
 
-    const acoes: Record<string, string | null> = {
+    const acoes: Record<string, string> = {
       Clientes: 'Novo cliente',
       Produtos: 'Novo produto',
-      Perguntas: null,
       Pedidos: 'Novo pedido',
     };
     for (const [pagina, acao] of Object.entries(acoes)) {
       await usuario.click(within(menu).getByRole('link', { name: pagina }));
       const titulo = await screen.findByRole('heading', { level: 1, name: pagina });
-      // O <header> do cabeçalho da página também conta como banner no jsdom; a topbar é a do botão Conta.
-      const topbar = screen.getByRole('button', { name: 'Conta' }).closest('header');
-      expect(topbar).toHaveTextContent(pagina);
-      // A ação de criar mora na linha do título da página, não na topbar.
-      expect(within(topbar!).getAllByRole('button')).toHaveLength(1);
-      if (acao) {
-        expect(
-          within(titulo.closest('header')!).getByRole('button', { name: acao }),
-        ).toBeInTheDocument();
-      }
+      // Sem barra no topo no desktop: o nome da tela não se repete fora da página.
+      expect(screen.queryByRole('button', { name: 'Conta' })).not.toBeInTheDocument();
+      // A ação de criar mora na linha do título da página.
+      expect(
+        within(titulo.closest('header')!).getByRole('button', { name: acao }),
+      ).toBeInTheDocument();
       expect(within(menu).getByRole('link', { name: pagina })).toHaveAttribute(
         'aria-current',
         'page',
@@ -176,7 +176,7 @@ describe('rotas do app', () => {
     expect(aberto?.headers.get('Authorization')).toBe('Bearer token-do-teste');
   });
 
-  it('a rota de novo pedido mostra o caminho completo na topbar', async () => {
+  it('a rota de novo pedido mostra o título dentro da página, sem caminho no topo', async () => {
     comSessaoNoCookie();
     servidor.use(
       rede.get('/api/customers', () => HttpResponse.json([])),
@@ -187,8 +187,7 @@ describe('rotas do app', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Novo pedido' }),
     ).toBeInTheDocument();
-    const topbar = screen.getByRole('button', { name: 'Conta' }).closest('header');
-    expect(topbar).toHaveTextContent('Pedidos › Novo pedido');
+    expect(screen.queryByText('Pedidos › Novo pedido')).not.toBeInTheDocument();
   });
 
   it('sair encerra a sessão no servidor, limpa o cache e volta ao login', async () => {
@@ -258,6 +257,29 @@ describe('rotas do app', () => {
     await usuario.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Pedidos' })).toBeInTheDocument();
+  });
+
+  it('o botão do assistente aparece em toda tela com sessão, e a antiga tela de perguntas não existe', async () => {
+    comSessaoNoCookie();
+    const usuario = userEvent.setup();
+    renderizarApp('/pedidos');
+    await screen.findByRole('heading', { level: 1, name: 'Pedidos' });
+    const menu = screen.getByRole('navigation', { name: 'Menu principal' });
+
+    for (const pagina of ['Pedidos', 'Clientes', 'Produtos']) {
+      await usuario.click(within(menu).getByRole('link', { name: pagina }));
+      await screen.findByRole('heading', { level: 1, name: pagina });
+      expect(screen.getByRole('button', { name: 'Abrir assistente' })).toBeInTheDocument();
+    }
+    expect(within(menu).queryByRole('link', { name: 'Perguntas' })).not.toBeInTheDocument();
+  });
+
+  it('a rota /perguntas, que virou o assistente, mostra a página não encontrada', () => {
+    semSessao();
+    renderizarApp('/perguntas');
+
+    expect(screen.getByRole('heading', { name: 'Página não encontrada' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir assistente' })).not.toBeInTheDocument();
   });
 
   it('rota inexistente mostra a página própria', async () => {

@@ -1,9 +1,6 @@
-import { z } from 'zod';
-
 import { ErroDaApi } from '@/shared/model/erroDaApi';
-import { obrigatorio } from '@/shared/model/validacoes';
 
-/** As perguntas de exemplo do enunciado, clicáveis na tela. */
+/** As perguntas de exemplo do enunciado, sugeridas no assistente enquanto a conversa está vazia. */
 export const EXEMPLOS = [
   'Quantos pedidos temos hoje?',
   'Qual o tempo médio para aprovar os pedidos?',
@@ -11,14 +8,8 @@ export const EXEMPLOS = [
   'Qual o valor total de pedidos finalizados este mês?',
 ] as const;
 
-/** O mesmo limite e o mesmo texto do backend (docs/API.md, "Perguntas sobre os pedidos"). */
+/** O mesmo limite do backend (docs/API.md, "Perguntas sobre os pedidos"). */
 export const TAMANHO_MAXIMO_DA_PERGUNTA = 300;
-
-export const perguntaSchema = z.object({
-  pergunta: obrigatorio.max(TAMANHO_MAXIMO_DA_PERGUNTA, 'Use no máximo 300 caracteres.'),
-});
-
-export type FormularioDaPergunta = z.input<typeof perguntaSchema>;
 
 /** Uma ferramenta que rodou para a resposta: o que o modelo pediu e o que o servidor devolveu. */
 export interface ConsultaUsada {
@@ -46,7 +37,13 @@ export function nomeDaConsulta(ferramenta: string): string {
   return NOMES_DAS_FERRAMENTAS[ferramenta] ?? ferramenta;
 }
 
-/** O mesmo texto do 503 `perguntas.desativado`, para o painel aparecer antes da primeira pergunta. */
+/** Uma fala da conversa: a pergunta enviada, a resposta da API ou o erro que a pergunta recebeu. */
+export type MensagemDaConversa =
+  | { id: number; tipo: 'pergunta'; texto: string }
+  | { id: number; tipo: 'resposta'; resposta: RespostaDaPergunta }
+  | { id: number; tipo: 'erro'; texto: string };
+
+/** O mesmo texto do 503 `perguntas.desativado`, para o aviso aparecer antes da primeira pergunta. */
 export const TEXTO_DO_MODULO_DESATIVADO =
   'Módulo de perguntas desativado. Configurar a chave do provedor no .env.';
 
@@ -74,7 +71,7 @@ const NUMEROS = new RegExp(
   'g',
 );
 
-/** A resposta em trechos, com os números separados para a tela destacar. */
+/** A resposta em trechos, com os números separados para o balão destacar. */
 export function trechosDaResposta(texto: string): Trecho[] {
   const trechos: Trecho[] = [];
   let inicio = 0;

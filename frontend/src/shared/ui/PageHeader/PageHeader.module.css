@@ -1,11 +1,13 @@
-/* Título à esquerda e a ação à direita na mesma linha; se não couberem, a ação desce. */
+/* Título à esquerda e a ação à direita na mesma linha; se não couberem, a ação desce. O título da
+   página é o maior texto da tela (20px 600) e não tem legenda. */
 .cabecalho {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  min-height: var(--control-md);
+  margin-bottom: var(--space-5);
 }
 
 .titulo {

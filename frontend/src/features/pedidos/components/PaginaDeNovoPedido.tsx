@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useBlocker, useLocation, useNavigate } from 'react-router';
@@ -10,6 +11,7 @@ import { Button } from '@/shared/ui/Button/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog/ConfirmDialog';
 import { FormFooter } from '@/shared/ui/FormFooter/FormFooter';
 import { FormSection } from '@/shared/ui/FormSection/FormSection';
+import { IconButton } from '@/shared/ui/IconButton/IconButton';
 import { MoneyField } from '@/shared/ui/MoneyField/MoneyField';
 import { useToast } from '@/shared/ui/Toast/useToast';
 
@@ -24,11 +26,12 @@ import {
   novoPedidoSchema,
 } from '../model/novoPedido';
 import estilos from './PaginaDeNovoPedido.module.css';
+import { ResumoDoNovoPedido } from './ResumoDoNovoPedido';
 
 /**
  * Novo pedido. O cliente e o produto vêm de um seletor com busca: o id do cadastro escolhido na
  * lista, ou o texto digitado, que vira um cadastro novo. O valor começa com o preço do produto
- * escolhido na lista.
+ * escolhido na lista. Ao lado do formulário, o resumo repete o que já foi preenchido.
  */
 export function PaginaDeNovoPedido() {
   const navegar = useNavigate();
@@ -88,90 +91,95 @@ export function PaginaDeNovoPedido() {
     });
   });
 
+  const voltar = () => void navegar({ pathname: '..', search: daLista ?? '' });
+
   return (
-    <form className={estilos.cartao} onSubmit={enviar} noValidate>
-      <div className={estilos.cabecalho}>
-        <h1 className={estilos.titulo}>Novo pedido</h1>
-      </div>
-
-      {erroGeral && (
-        <div className={estilos.alerta}>
-          <Alert tom="danger">{erroGeral}</Alert>
+    <div className={estilos.grade}>
+      <form className={estilos.cartao} onSubmit={enviar} noValidate>
+        <div className={estilos.cabecalho}>
+          <h1 className={estilos.titulo}>Novo pedido</h1>
+          <IconButton rotulo="Fechar" icone={X} tamanho="sm" onClick={voltar} />
         </div>
-      )}
 
-      <FormSection>
-        <Controller
-          control={control}
-          name="cliente"
-          render={({ field, fieldState }) => (
-            <SelectDeCliente
-              ref={field.ref}
-              valor={field.value}
-              aoMudar={field.onChange}
-              aoSair={field.onBlur}
-              erro={fieldState.error?.message}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="produto"
-          render={({ field, fieldState }) => (
-            <SelectDeProduto
-              ref={field.ref}
-              valor={field.value}
-              aoMudar={(escolha, preco) => {
-                field.onChange(escolha);
-                // Só a escolha na lista preenche o valor; o texto digitado deixa o valor como está.
-                if (preco !== null) {
-                  setValue('valor', preco, { shouldDirty: true, shouldValidate: true });
-                }
-              }}
-              aoSair={field.onBlur}
-              erro={fieldState.error?.message}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="valor"
-          render={({ field, fieldState }) => (
-            <MoneyField
-              ref={field.ref}
-              rotulo="Valor"
-              obrigatorio
-              valor={field.value}
-              aoMudar={field.onChange}
-              aoSair={field.onBlur}
-              erro={fieldState.error?.message}
-            />
-          )}
-        />
-      </FormSection>
+        {erroGeral && (
+          <div className={estilos.alerta}>
+            <Alert tom="danger">{erroGeral}</Alert>
+          </div>
+        )}
 
-      <FormFooter>
-        <Button
-          variante="outline"
-          onClick={() => void navegar({ pathname: '..', search: daLista ?? '' })}
-        >
-          Cancelar
-        </Button>
-        <Button type="submit" carregando={criar.enviando} disabled={!completo}>
-          {criar.enviando ? 'Criando…' : 'Criar pedido'}
-        </Button>
-      </FormFooter>
+        <FormSection>
+          <Controller
+            control={control}
+            name="cliente"
+            render={({ field, fieldState }) => (
+              <SelectDeCliente
+                ref={field.ref}
+                valor={field.value}
+                aoMudar={field.onChange}
+                aoSair={field.onBlur}
+                erro={fieldState.error?.message}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="produto"
+            render={({ field, fieldState }) => (
+              <SelectDeProduto
+                ref={field.ref}
+                valor={field.value}
+                aoMudar={(escolha, preco) => {
+                  field.onChange(escolha);
+                  // Só a escolha na lista preenche o valor; o texto digitado deixa o valor como está.
+                  if (preco !== null) {
+                    setValue('valor', preco, { shouldDirty: true, shouldValidate: true });
+                  }
+                }}
+                aoSair={field.onBlur}
+                erro={fieldState.error?.message}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="valor"
+            render={({ field, fieldState }) => (
+              <div className={estilos.valor}>
+                <MoneyField
+                  ref={field.ref}
+                  rotulo="Valor"
+                  obrigatorio
+                  valor={field.value}
+                  aoMudar={field.onChange}
+                  aoSair={field.onBlur}
+                  erro={fieldState.error?.message}
+                />
+              </div>
+            )}
+          />
+        </FormSection>
 
-      {bloqueio.state === 'blocked' && (
-        <ConfirmDialog
-          titulo="Sair sem criar o pedido?"
-          descricao="Os dados preenchidos serão descartados."
-          rotuloCancelar="Continuar editando"
-          rotuloConfirmar="Descartar pedido"
-          aoCancelar={() => bloqueio.reset()}
-          aoConfirmar={() => bloqueio.proceed()}
-        />
-      )}
-    </form>
+        <FormFooter>
+          <Button variante="outline" onClick={voltar}>
+            Cancelar
+          </Button>
+          <Button type="submit" carregando={criar.enviando} disabled={!completo}>
+            {criar.enviando ? 'Criando…' : 'Criar pedido'}
+          </Button>
+        </FormFooter>
+
+        {bloqueio.state === 'blocked' && (
+          <ConfirmDialog
+            titulo="Sair sem criar o pedido?"
+            descricao="Os dados preenchidos serão descartados."
+            rotuloCancelar="Continuar editando"
+            rotuloConfirmar="Descartar pedido"
+            aoCancelar={() => bloqueio.reset()}
+            aoConfirmar={() => bloqueio.proceed()}
+          />
+        )}
+      </form>
+      <ResumoDoNovoPedido cliente={cliente} produto={produto} valor={valor} />
+    </div>
   );
 }

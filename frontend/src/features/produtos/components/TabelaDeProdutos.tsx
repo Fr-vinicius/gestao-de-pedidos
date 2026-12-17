@@ -4,7 +4,7 @@ import { AcoesDaLinha } from '@/shared/ui/AcoesDaLinha/AcoesDaLinha';
 import { Skeleton } from '@/shared/ui/Skeleton/Skeleton';
 import { Linha, Table, Td, Th } from '@/shared/ui/Table/Table';
 
-import type { Produto } from '../model/produto';
+import type { CampoDeOrdemDeProdutos, Produto, FiltroDeProdutos } from '../model/produto';
 import estilos from './Cadastros.module.css';
 
 /** O produto que acabou de ser salvo: a linha dele entra destacada. A versão refaz o destaque. */
@@ -18,6 +18,8 @@ interface TabelaDeProdutosProps {
   produtos: Produto[] | null;
   atualizando: boolean;
   destaque: Destaque | null;
+  ordem: FiltroDeProdutos['ordem'];
+  aoOrdenar: (campo: CampoDeOrdemDeProdutos) => void;
   aoEditar: (produto: Produto) => void;
   aoExcluir: (produto: Produto) => void;
 }
@@ -33,18 +35,28 @@ export function TabelaDeProdutos({
   produtos,
   atualizando,
   destaque,
+  ordem,
+  aoOrdenar,
   aoEditar,
   aoExcluir,
 }: TabelaDeProdutosProps) {
   const agora = useAgora();
+  const ordenacao = (campo: CampoDeOrdemDeProdutos) => ({
+    direcao: ordem.campo === campo ? ordem.direcao : null,
+    aoOrdenar: () => aoOrdenar(campo),
+  });
 
   return (
     <Table rotulo="Produtos" atualizando={atualizando}>
       <thead>
         <tr>
-          <Th>Nome</Th>
-          <Th alinhamento="direita">Preço</Th>
-          <Th ocultarNoCelular>Cadastrado em</Th>
+          <Th ordenacao={ordenacao('nome')}>Nome</Th>
+          <Th alinhamento="direita" ordenacao={ordenacao('preco')}>
+            Preço
+          </Th>
+          <Th ocultarNoCelular ordenacao={ordenacao('data')}>
+            Cadastrado em
+          </Th>
           <Th alinhamento="direita">
             <span className="visualmente-oculto">Ações</span>
           </Th>
@@ -75,11 +87,13 @@ export function TabelaDeProdutos({
                   key={destacada ? `${produto.id}:${destaque.versao}` : produto.id}
                   destacada={destacada}
                 >
-                  <Td className={estilos.texto} title={produto.nome}>
+                  <Td className={estilos.nome} title={produto.nome}>
                     {produto.nome}
                   </Td>
-                  <Td alinhamento="direita">{formatarMoeda(produto.preco)}</Td>
-                  <Td ocultarNoCelular>
+                  <Td className={estilos.secundario} alinhamento="direita">
+                    {formatarMoeda(produto.preco)}
+                  </Td>
+                  <Td className={estilos.secundario} ocultarNoCelular>
                     <time
                       dateTime={produto.criadoEm.toISOString()}
                       title={formatarData(produto.criadoEm)}

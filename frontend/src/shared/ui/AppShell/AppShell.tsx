@@ -3,6 +3,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { NavLink } from 'react-router';
 
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { guardarMenuRecolhido, menuRecolhidoGuardado } from '@/shared/lib/menu';
 
 import { IconButton } from '../IconButton/IconButton';
 import estilos from './AppShell.module.css';
@@ -28,36 +29,39 @@ interface AppShellProps {
   marca: { nome: string; icone: LucideIcon };
   navegacao: readonly ItemDeNavegacao[];
   identidade: IdentidadeDaMoldura;
-  /** O caminho da página atual na topbar, do mais geral ao mais específico. */
-  caminho?: readonly string[];
   /** Sem sair (a sessão ainda está sendo recuperada), o botão não aparece. */
   sair?: AcaoDeSair;
   children: ReactNode;
 }
 
 // As mesmas larguras do AppShell.module.css: abaixo de 768px a moldura é a do celular, e a partir
-// de 1200px o menu começa aberto.
+// de 1200px o menu começa aberto quando ninguém escolheu.
 const CELULAR = '(max-width: 767px)';
 const MENU_ABERTO = '(min-width: 1200px)';
 
+function Marca({ nome, icone: Icone }: AppShellProps['marca']) {
+  return (
+    <span className={estilos.nomeDaMarca}>
+      <span className={estilos.logo} aria-hidden="true">
+        <Icone size={16} />
+      </span>
+      <span className={estilos.textoDaMarca}>{nome}</span>
+    </span>
+  );
+}
+
 /**
- * Moldura do app: menu lateral e topbar escuros em volta do painel de conteúdo, que é o único que
- * rola. No celular, topbar no alto, barra inferior com a navegação e o painel da conta. A moldura é
- * escura nos dois temas: o data-theme="dark" em cada peça faz os tokens dentro dela valerem o tema
- * escuro, sem cor própria.
+ * Moldura do app: menu lateral escuro e recolhível à esquerda e o painel de conteúdo, que ocupa o
+ * resto da largura e é o único que rola. Não há barra no topo no desktop: o título fica uma vez só,
+ * dentro da página. No celular, uma barra no alto com a marca e o botão da conta, e a navegação na
+ * barra inferior. A moldura é escura nos dois temas: o data-theme="dark" em cada peça faz os tokens
+ * dentro dela valerem o tema escuro.
  */
-export function AppShell({
-  marca,
-  navegacao,
-  identidade,
-  caminho = [],
-  sair,
-  children,
-}: AppShellProps) {
+export function AppShell({ marca, navegacao, identidade, sair, children }: AppShellProps) {
   const celular = useMediaQuery(CELULAR);
   const larga = useMediaQuery(MENU_ABERTO);
-  // A escolha de recolher vale enquanto a página estiver aberta; antes dela, a largura decide.
-  const [escolhaDeRecolher, setEscolhaDeRecolher] = useState<boolean | null>(null);
+  // A escolha de recolher fica guardada como o tema; antes de alguém escolher, a largura decide.
+  const [escolhaDeRecolher, setEscolhaDeRecolher] = useState(menuRecolhidoGuardado);
   const recolhido = escolhaDeRecolher ?? !larga;
   const [contaAberta, setContaAberta] = useState(false);
   // O painel da conta só existe no celular; se a janela alargar, ele some com a barra que o abriu.
@@ -65,7 +69,11 @@ export function AppShell({
   const botaoDaConta = useRef<HTMLButtonElement>(null);
   const idDoMenu = useId();
   const idDoPainel = useId();
-  const IconeDaMarca = marca.icone;
+
+  function alternarMenu() {
+    guardarMenuRecolhido(!recolhido);
+    setEscolhaDeRecolher(!recolhido);
+  }
 
   function fecharConta() {
     setContaAberta(false);
@@ -76,16 +84,15 @@ export function AppShell({
     <div className={estilos.moldura} data-recolhido={recolhido || undefined}>
       <aside className={estilos.menu} data-theme="dark">
         <div className={estilos.marca}>
-          <span className={estilos.nomeDaMarca}>
-            <IconeDaMarca className={estilos.iconeDaMarca} size={20} aria-hidden="true" />
-            {marca.nome}
-          </span>
+          <Marca {...marca} />
           <IconButton
+            className={estilos.alternar}
+            tamanho="sm"
             rotulo={recolhido ? 'Expandir menu' : 'Recolher menu'}
             icone={recolhido ? PanelLeftOpen : PanelLeftClose}
             aria-expanded={!recolhido}
             aria-controls={idDoMenu}
-            onClick={() => setEscolhaDeRecolher(!recolhido)}
+            onClick={alternarMenu}
           />
         </div>
         <nav id={idDoMenu} className={estilos.navegacao} aria-label="Menu principal">
@@ -97,7 +104,7 @@ export function AppShell({
                   className={estilos.link}
                   title={recolhido && !celular ? rotulo : undefined}
                 >
-                  <Icone className={estilos.icone} size={20} aria-hidden="true" />
+                  <Icone className={estilos.icone} size={18} strokeWidth={1.7} aria-hidden="true" />
                   <span className={estilos.rotulo}>{rotulo}</span>
                 </NavLink>
               </li>
@@ -111,28 +118,23 @@ export function AppShell({
         </div>
       </aside>
 
-      <header className={estilos.topo} data-theme="dark">
-        <p className={estilos.caminho}>
-          {caminho.map((parte, indice) => (
-            <span key={parte} className={estilos.parteDoCaminho}>
-              {indice > 0 && <span aria-hidden="true"> › </span>}
-              {parte}
-            </span>
-          ))}
-        </p>
-        <button
-          ref={botaoDaConta}
-          type="button"
-          className={estilos.botaoDaConta}
-          aria-label="Conta"
-          aria-haspopup="dialog"
-          aria-expanded={painelAberto}
-          aria-controls={painelAberto ? idDoPainel : undefined}
-          onClick={() => setContaAberta(true)}
-        >
-          <AvatarDoUsuario identidade={identidade} />
-        </button>
-      </header>
+      {celular && (
+        <header className={estilos.topo} data-theme="dark">
+          <Marca {...marca} />
+          <button
+            ref={botaoDaConta}
+            type="button"
+            className={estilos.botaoDaConta}
+            aria-label="Conta"
+            aria-haspopup="dialog"
+            aria-expanded={painelAberto}
+            aria-controls={painelAberto ? idDoPainel : undefined}
+            onClick={() => setContaAberta(true)}
+          >
+            <AvatarDoUsuario identidade={identidade} />
+          </button>
+        </header>
+      )}
 
       <main className={estilos.painel}>
         <div className={estilos.conteudo}>{children}</div>

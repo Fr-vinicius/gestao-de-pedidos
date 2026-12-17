@@ -34,7 +34,7 @@ public sealed class ContratoDosCadastrosTests(ApiFactory fabrica) : IClassFixtur
 
         caminhos.GetProperty(rota).GetProperty("get").GetProperty("parameters").EnumerateArray()
             .Select(parametro => parametro.GetProperty("name").GetString())
-            .ShouldBe(["busca", "nome", "pagina", "tamanho"]);
+            .ShouldBe(["busca", "nome", "ordem", "pagina", "tamanho"]);
 
         // O header não é parâmetro do handler: sem a declaração, o cliente gerado não saberia dele.
         var chave = caminhos.GetProperty(rota).GetProperty("post").GetProperty("parameters").EnumerateArray()

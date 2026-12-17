@@ -2,7 +2,7 @@
 // errado. Mudou aqui, muda lá.
 export type Tema = 'light' | 'dark';
 
-/** Única chave que a aplicação grava no localStorage. */
+/** Chave do tema no localStorage. Além dela, só a do menu recolhido (lib/menu.ts). */
 export const CHAVE_DO_TEMA = 'tema';
 
 function temaGuardado(): Tema | null {

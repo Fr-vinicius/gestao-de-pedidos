@@ -1,5 +1,7 @@
 using Pedidos.Application.Analises;
 using Pedidos.Application.Analises.Ferramentas;
+using Pedidos.Application.Catalogo.ListarProdutos;
+using Pedidos.Application.Clientes.ListarClientes;
 using Pedidos.Application.Comum;
 using Pedidos.Application.Pedidos.CriarPedido;
 using Pedidos.Application.Pedidos.ListarPedidos;
@@ -29,6 +31,8 @@ public sealed class ErrosDaAplicacaoTests
         { ErrosDeCriarPedido.ProdutoEmDuasFormas, TipoDeErro.Validacao, "pedido.produto_em_duas_formas" },
         { ErrosDeFiltroDePedidos.StatusInvalido, TipoDeErro.Validacao, "pedido.status_invalido" },
         { ErrosDeFiltroDePedidos.OrdemInvalida, TipoDeErro.Validacao, "pedido.ordem_invalida" },
+        { ErrosDeFiltroDeClientes.OrdemInvalida, TipoDeErro.Validacao, "cliente.ordem_invalida" },
+        { ErrosDeFiltroDeProdutos.OrdemInvalida, TipoDeErro.Validacao, "produto.ordem_invalida" },
         { ErrosDePerguntas.PerguntaObrigatoria, TipoDeErro.Validacao, "pergunta.obrigatoria" },
         { ErrosDePerguntas.PerguntaMuitoLonga, TipoDeErro.Validacao, "pergunta.muito_longa" },
         { ErrosDePerguntas.Desativado, TipoDeErro.Indisponivel, "perguntas.desativado" },
@@ -71,6 +75,15 @@ public sealed class ErrosDaAplicacaoTests
         ErrosDeCriarPedido.ProdutoNaoInformado.Mensagem.ShouldBe("Produto não informado. Enviar produto ou produto_id.");
         ErrosDeCriarPedido.ProdutoEmDuasFormas.Mensagem.ShouldBe("Produto informado de duas formas. Enviar só produto ou só produto_id.");
         ErrosDeFiltroDePedidos.StatusInvalido.Mensagem.ShouldBe("Status inválido. Use Pendente, Processando ou Finalizado.");
+    }
+
+    // A mensagem diz o formato e a lista fechada de campos, com os nomes do JSON de cada lista.
+    [Fact]
+    public void Mensagens_de_ordem_dizem_os_campos_aceitos()
+    {
+        ErrosDeFiltroDePedidos.OrdemInvalida.Mensagem.ShouldBe("Ordem inválida. Use campo:direcao, com data_criacao, valor, cliente ou produto e asc ou desc.");
+        ErrosDeFiltroDeClientes.OrdemInvalida.Mensagem.ShouldBe("Ordem inválida. Use campo:direcao, com nome, email ou criado_em e asc ou desc.");
+        ErrosDeFiltroDeProdutos.OrdemInvalida.Mensagem.ShouldBe("Ordem inválida. Use campo:direcao, com nome, preco ou criado_em e asc ou desc.");
     }
 
     // O texto do módulo desligado é o que a tela mostra no painel desativado: diz onde configurar.

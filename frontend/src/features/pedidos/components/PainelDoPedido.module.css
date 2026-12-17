@@ -1,7 +1,7 @@
 .titulo {
-  font-size: var(--text-title-section);
+  font-size: var(--text-title-panel);
   font-weight: var(--weight-strong);
-  line-height: var(--leading-title-section);
+  line-height: var(--leading-title-panel);
   white-space: nowrap;
 }
 
@@ -12,10 +12,18 @@
   margin: 0;
 }
 
+.dados > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Rótulo como o de campo: 12px 500 em muted, acima do valor. */
 .dados dt {
   color: var(--muted);
-  font-size: var(--text-label);
-  line-height: var(--leading-label);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-caption);
 }
 
 .dados dd {
@@ -23,20 +31,20 @@
   overflow-wrap: anywhere;
 }
 
+/* O valor é o número do pedido: maior e leve, como os números dos cards. */
 .valor {
-  font-size: var(--text-title-section);
-  font-weight: var(--weight-strong);
-  line-height: var(--leading-title-section);
+  font-size: var(--text-title-page);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-title-page);
+  font-variant-numeric: tabular-nums;
 }
 
 .historico {
-  margin-top: var(--space-8);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--line);
+  margin-top: var(--space-6);
 }
 
 .subtitulo {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-2);
   font-size: var(--text-body);
   font-weight: var(--weight-strong);
   line-height: var(--leading-body);
@@ -48,57 +56,50 @@
   list-style: none;
 }
 
-/* Cada passo: a marca na linha vertical, o status e a hora. A linha liga uma marca à seguinte. */
+/* Cada passo: o ícone no quadrado suave do tom do status, o status e a hora, separados por linha. */
 .passo {
-  position: relative;
   display: grid;
-  grid-template-columns: var(--icon-sm) minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
-  padding-bottom: var(--space-5);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .passo:last-child {
-  padding-bottom: 0;
+  border-bottom: 0;
 }
 
-.passo:not(:last-child)::before {
-  position: absolute;
-  top: calc(var(--leading-body) / 2 + var(--dot));
-  bottom: 0;
-  left: calc(var(--icon-sm) / 2 - 0.5px);
-  width: 1px;
-  background: var(--line-strong);
-  content: '';
-}
-
+/* O quadrado tem o tamanho do logo da casca (28px) e o raio do selo: é o selo do status sem texto. */
 .marca {
-  justify-self: center;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-logo);
+  height: var(--icon-logo);
+  border-radius: var(--radius-badge);
 }
 
 .warning {
-  background: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-strong);
 }
 
-.accent {
-  background: var(--accent);
+.info {
+  background: var(--info-soft);
+  color: var(--info-strong);
 }
 
 .success {
-  background: var(--success);
-}
-
-.status {
-  font-weight: var(--weight-medium);
+  background: var(--success-soft);
+  color: var(--success-strong);
 }
 
 .quando {
   color: var(--muted);
-  font-size: var(--text-label);
-  line-height: var(--leading-label);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

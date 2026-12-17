@@ -90,9 +90,28 @@ describe('lista de pedidos', () => {
     expect(router.state.location.search).toBe('?status=Pendente');
     expect(pendentes).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(pedidas.at(-1)?.searchParams.get('status')).toBe('Pendente'));
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('Pendente');
+    expect(screen.getByRole('radio', { name: 'Pendente' })).toBeChecked();
 
     await userEvent.click(pendentes);
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('os chips de status filtram pela URL, e Todos tira o filtro', async () => {
+    const { pedidas } = servirApi();
+    const { router } = renderizarPedidos('/pedidos?pagina=2');
+    const status = await screen.findByRole('radiogroup', { name: 'Status' });
+    expect(within(status).getByRole('radio', { name: 'Todos' })).toBeChecked();
+
+    await userEvent.click(within(status).getByRole('radio', { name: 'Processando' }));
+
+    expect(router.state.location.search).toBe('?status=Processando');
+    await waitFor(() => expect(pedidas.at(-1)?.searchParams.get('status')).toBe('Processando'));
+    expect(screen.getByRole('button', { name: /^Processando/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await userEvent.click(within(status).getByRole('radio', { name: 'Todos' }));
     expect(router.state.location.search).toBe('');
   });
 

@@ -1,10 +1,23 @@
-// A busca e a página de uma lista moram na URL: voltar, recarregar e compartilhar o endereço mantêm a
-// lista como estava.
+import {
+  ehOrdemPadrao,
+  type OrdemDaLista,
+  type OrdenacaoDaLista,
+  ordemDaUrl,
+  textoDaOrdem,
+} from './ordemDaLista';
+
+// A busca, a ordem e a página de uma lista moram na URL: voltar, recarregar e compartilhar o endereço
+// mantêm a lista como estava.
 
 export interface FiltroDaLista {
   busca: string;
   pagina: number;
   tamanho: number;
+}
+
+/** O filtro de uma lista com colunas ordenáveis. */
+export interface FiltroOrdenado<C extends string> extends FiltroDaLista {
+  ordem: OrdemDaLista<C>;
 }
 
 /** Uma página de uma lista da API, com os totais que vêm nos headers. */
@@ -52,6 +65,35 @@ export function parametrosDaLista(filtro: FiltroDaLista): URLSearchParams {
   }
   if (filtro.tamanho !== FILTRO_DA_LISTA_PADRAO.tamanho) {
     parametros.set('tamanho', String(filtro.tamanho));
+  }
+  return parametros;
+}
+
+/** Busca, ordem, página e tamanho a partir da URL. Valor que não vale volta ao padrão. */
+export function filtroOrdenadoDaUrl<C extends string>(
+  parametros: URLSearchParams,
+  ordenacao: OrdenacaoDaLista<C>,
+): FiltroOrdenado<C> {
+  return {
+    ...filtroDaListaDaUrl(parametros),
+    ordem: ordemDaUrl(parametros.get('ordem'), ordenacao),
+  };
+}
+
+/** A URL do filtro ordenado, só com o que difere do padrão. A ordem entra depois da busca. */
+export function parametrosDaListaOrdenada<C extends string>(
+  filtro: FiltroOrdenado<C>,
+  ordenacao: OrdenacaoDaLista<C>,
+): URLSearchParams {
+  const parametros = new URLSearchParams();
+  if (filtro.busca) {
+    parametros.set('busca', filtro.busca);
+  }
+  if (!ehOrdemPadrao(filtro.ordem, ordenacao)) {
+    parametros.set('ordem', textoDaOrdem(filtro.ordem));
+  }
+  for (const [nome, valor] of parametrosDaLista({ ...filtro, busca: '' })) {
+    parametros.set(nome, valor);
   }
   return parametros;
 }

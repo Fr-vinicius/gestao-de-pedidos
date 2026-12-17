@@ -1,3 +1,11 @@
+/* O card do formulário e, ao lado, o resumo de 300px; no celular, um embaixo do outro. */
+.grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
 .cartao {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -5,26 +13,78 @@
 }
 
 .cabecalho {
-  padding: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--line);
 }
 
 .titulo {
-  font-size: var(--text-title-page);
+  font-size: var(--text-title-section);
   font-weight: var(--weight-strong);
-  line-height: var(--leading-title-page);
+  line-height: var(--leading-title-section);
 }
 
 .alerta {
-  padding: var(--space-4) var(--space-4) 0;
+  padding: var(--space-5) var(--space-5) 0;
+}
+
+/* O valor é curto: o campo não precisa da largura toda do card. */
+.valor {
+  max-width: 220px;
+}
+
+.resumo {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.tituloDoResumo {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-title-card);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-title-card);
+}
+
+.linhas {
+  margin: 0;
+}
+
+/* Cada linha: o nome do campo em muted à esquerda e o que foi preenchido à direita. */
+.linha {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.linha:last-child {
+  border-bottom: 0;
+}
+
+.linha dt {
+  flex: none;
+  color: var(--muted);
+}
+
+.linha dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 768px) {
-  .cabecalho {
-    padding: var(--space-5) var(--space-6);
-  }
-
-  .alerta {
-    padding: var(--space-5) var(--space-6) 0;
+  .grade {
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
 }

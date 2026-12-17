@@ -5,7 +5,7 @@ import { KpiCard } from '@/shared/ui/KpiCard/KpiCard';
 
 import { useResumoDePedidos } from '../hooks/usePedidos';
 import { type StatusDoPedido, totalDoResumo } from '../model/pedido';
-import estilos from './PaginaDePedidos.module.css';
+import estilos from './CardsDeResumo.module.css';
 
 interface CardsDeResumoProps {
   status: StatusDoPedido | null;

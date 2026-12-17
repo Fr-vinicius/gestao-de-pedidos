@@ -4,6 +4,7 @@ import { ClipboardList, Package, Users } from 'lucide-react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CHAVE_DO_MENU } from '@/shared/lib/menu';
 import { aplicarTema, CHAVE_DO_TEMA } from '@/shared/lib/tema';
 import { simularLarguraDaTela } from '@/shared/testes/tela';
 
@@ -44,7 +45,6 @@ function renderizar({
             marca={{ nome: 'Gestão de Pedidos', icone: Package }}
             navegacao={NAVEGACAO}
             identidade={identidade}
-            caminho={['Pedidos', 'Novo pedido']}
             sair={sair}
           >
             <Outlet />
@@ -58,8 +58,8 @@ function renderizar({
     ],
     { initialEntries: [caminho] },
   );
-  render(<RouterProvider router={router} />);
-  return { sair };
+  const tela = render(<RouterProvider router={router} />);
+  return { sair, tela };
 }
 
 function menuLateral() {
@@ -72,15 +72,15 @@ afterEach(() => {
 });
 
 describe('AppShell', () => {
-  it('tem o menu, a topbar com o caminho e o conteúdo como regiões, com a moldura escura', () => {
+  it('no desktop tem o menu escuro e o conteúdo, sem barra no topo com o nome da tela', () => {
     renderizar();
 
     const menu = screen.getByRole('navigation', { name: 'Menu principal' });
     expect(within(menu).getAllByRole('link')).toHaveLength(2);
     expect(within(menuLateral()).getByText('Gestão de Pedidos')).toBeInTheDocument();
-    expect(screen.getByRole('banner')).toHaveTextContent('Pedidos › Novo pedido');
     expect(within(screen.getByRole('main')).getByText('Tela de pedidos')).toBeInTheDocument();
-    expect(screen.getByRole('banner')).toHaveAttribute('data-theme', 'dark');
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Conta' })).not.toBeInTheDocument();
     expect(menuLateral()).toHaveAttribute('data-theme', 'dark');
   });
 
@@ -152,6 +152,35 @@ describe('AppShell', () => {
     expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
   });
 
+  it('a escolha de recolher fica guardada e vale na próxima abertura, acima da largura', async () => {
+    const usuario = userEvent.setup();
+    const { tela } = renderizar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Recolher menu' }));
+    expect(localStorage.getItem(CHAVE_DO_MENU)).toBe('sim');
+
+    tela.unmount();
+    renderizar();
+    expect(screen.getByRole('button', { name: 'Expandir menu' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+
+    await usuario.click(screen.getByRole('button', { name: 'Expandir menu' }));
+    expect(localStorage.getItem(CHAVE_DO_MENU)).toBe('nao');
+  });
+
+  it('no tablet, com a escolha de manter aberto guardada, o menu abre', () => {
+    localStorage.setItem(CHAVE_DO_MENU, 'nao');
+    simularLarguraDaTela(768);
+    renderizar();
+
+    expect(screen.getByRole('button', { name: 'Recolher menu' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
   it('no tablet o menu começa recolhido', () => {
     simularLarguraDaTela(768);
     renderizar();
@@ -196,14 +225,6 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: 'Saindo…' })).toBeDisabled();
   });
 
-  it('a topbar tem só o caminho e o botão Conta, sem ação de página', () => {
-    renderizar();
-
-    expect(within(screen.getByRole('banner')).getAllByRole('button')).toEqual([
-      screen.getByRole('button', { name: 'Conta' }),
-    ]);
-  });
-
   describe('no celular', () => {
     function abrirConta() {
       simularLarguraDaTela(390);
@@ -211,6 +232,18 @@ describe('AppShell', () => {
       const resultado = renderizar();
       return { usuario, ...resultado };
     }
+
+    it('a barra do alto tem a marca e o botão Conta, sem o nome da tela nem ação de página', () => {
+      abrirConta();
+
+      const barra = screen.getByRole('banner');
+      expect(barra).toHaveAttribute('data-theme', 'dark');
+      expect(barra).toHaveTextContent(/^Gestão de Pedidos/);
+      expect(barra).not.toHaveTextContent('Tela de pedidos');
+      expect(within(barra).getAllByRole('button')).toEqual([
+        screen.getByRole('button', { name: 'Conta' }),
+      ]);
+    });
 
     it('o botão Conta abre o painel com o usuário, o tema e o sair', async () => {
       const { usuario } = abrirConta();
@@ -294,6 +327,7 @@ describe('AppShell', () => {
       act(() => simularLarguraDaTela(1440));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Conta' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Recolher menu' })).toBeInTheDocument();
     });
   });

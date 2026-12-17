@@ -2,9 +2,9 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   font-size: var(--text-body);
   line-height: var(--leading-body);
 }
@@ -21,14 +21,15 @@
   min-width: 0;
 }
 
+/* Borda no tom, mas suave: o fundo e o texto já dizem o tom. */
 .danger {
-  border-color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
   background: var(--danger-soft);
   color: var(--danger);
 }
 
 .warning {
-  border-color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 30%, transparent);
   background: var(--warning-soft);
   color: var(--warning-strong);
 }

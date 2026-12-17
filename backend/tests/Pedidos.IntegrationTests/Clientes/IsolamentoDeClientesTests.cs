@@ -23,12 +23,15 @@ public sealed class IsolamentoDeClientesTests(ApiFactory fabrica) : IClassFixtur
         using var listaDaB = await cliente.ObterAsync(ApiDeCadastrosExtensions.Clientes, contaB.AccessToken);
         using var buscaDaB = await cliente.ObterAsync("/customers?busca=conta%20A", contaB.AccessToken);
         using var nomeExatoDaB = await cliente.ObterAsync("/customers?nome=Cliente%20da%20conta%20A", contaB.AccessToken);
+        using var ordenadaDaB = await cliente.ObterAsync("/customers?ordem=criado_em:asc", contaB.AccessToken);
 
         (await listaDaB.LerJsonAsync()).Nomes().ShouldBe(["Cliente da conta B"]);
         listaDaB.Header("X-Total-Count").ShouldBe("1");
         (await buscaDaB.LerJsonAsync()).GetArrayLength().ShouldBe(0);
         buscaDaB.Header("X-Total-Count").ShouldBe("0");
         (await nomeExatoDaB.LerJsonAsync()).GetArrayLength().ShouldBe(0);
+        (await ordenadaDaB.LerJsonAsync()).Nomes().ShouldBe(["Cliente da conta B"]);
+        ordenadaDaB.Header("X-Total-Count").ShouldBe("1");
     }
 
     [Fact]

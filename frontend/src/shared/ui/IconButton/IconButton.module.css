@@ -1,3 +1,4 @@
+/* No celular, 44px de alvo de toque; a partir de 768px, 32px (sm) ou 36px (md). O ícone é 16px. */
 .botao {
   display: inline-flex;
   flex: none;
@@ -11,6 +12,9 @@
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  transition:
+    background-color var(--duracao-curta) var(--curva-saida),
+    color var(--duracao-curta) var(--curva-saida);
 }
 
 @media (min-width: 768px) {
@@ -26,7 +30,7 @@
 }
 
 .botao:hover:not(:disabled) {
-  background: var(--sunken);
+  background: var(--row-hover);
   color: var(--ink);
 }
 
@@ -35,6 +39,6 @@
 }
 
 .botao:disabled {
-  color: var(--muted);
+  opacity: 0.5;
   cursor: not-allowed;
 }

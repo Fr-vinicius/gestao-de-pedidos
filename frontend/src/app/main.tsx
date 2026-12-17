@@ -1,3 +1,9 @@
+// Inter auto-hospedada (só o subconjunto latino, nos quatro pesos da escala): sem CDN, a CSP do
+// Nginx só aceita a própria origem.
+import '@fontsource/inter/latin-300.css';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
 import '@/shared/styles/tokens.css';
 import '@/shared/styles/base.css';
 import './configurarZod';

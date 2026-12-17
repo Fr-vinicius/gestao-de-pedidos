@@ -1,21 +1,7 @@
-/* Celular: um campo por linha. A partir de 1200px, os campos ficam lado a lado, cada um com pelo
-   menos --form-field-min. */
+/* Um bloco de campos, um embaixo do outro, sem título de seção nem contagem. */
 .campos {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-5) var(--space-4);
-}
-
-@media (min-width: 768px) {
-  .campos {
-    gap: var(--space-5);
-    padding: var(--space-6);
-  }
-}
-
-@media (min-width: 1200px) {
-  .campos {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--form-field-min)), 1fr));
-  }
+  padding: var(--space-5);
 }

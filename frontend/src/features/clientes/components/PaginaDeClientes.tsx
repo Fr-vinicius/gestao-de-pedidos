@@ -13,7 +13,7 @@ import { SearchInput } from '@/shared/ui/SearchInput/SearchInput';
 import { useToast } from '@/shared/ui/Toast/useToast';
 
 import { useListaDeClientes } from '../hooks/useClientes';
-import type { Cliente } from '../model/cliente';
+import { type Cliente, ORDENACAO_DE_CLIENTES } from '../model/cliente';
 import estilos from './Cadastros.module.css';
 import { ExclusaoDeCliente } from './ExclusaoDeCliente';
 import { ModalDeCliente } from './ModalDeCliente';
@@ -23,7 +23,7 @@ import { type Destaque, TabelaDeClientes } from './TabelaDeClientes';
 type Edicao = { cliente: Cliente | null } | null;
 
 export function PaginaDeClientes() {
-  const { filtro, busca, irParaPagina, limpar } = useFiltroDaLista();
+  const { filtro, busca, ordenar, irParaPagina, limpar } = useFiltroDaLista(ORDENACAO_DE_CLIENTES);
   const lista = useListaDeClientes(filtro);
   const { mostrar } = useToast();
   const [edicao, setEdicao] = useState<Edicao>(null);
@@ -66,12 +66,14 @@ export function PaginaDeClientes() {
       />
 
       <div className={estilos.conteudo}>
-        <SearchInput
-          rotulo="Buscar cliente por nome"
-          placeholder="Buscar cliente por nome"
-          valor={busca.texto}
-          aoMudar={busca.buscar}
-        />
+        <div className={estilos.busca}>
+          <SearchInput
+            rotulo="Buscar cliente por nome"
+            placeholder="Buscar cliente por nome"
+            valor={busca.texto}
+            aoMudar={busca.buscar}
+          />
+        </div>
 
         <ListaPaginada
           rotulo="Lista de clientes"
@@ -128,6 +130,8 @@ export function PaginaDeClientes() {
             clientes={dados?.itens ?? null}
             atualizando={lista.isPlaceholderData}
             destaque={destaque}
+            ordem={filtro.ordem}
+            aoOrdenar={ordenar}
             aoEditar={(cliente) => setEdicao({ cliente })}
             aoExcluir={setExclusao}
           />

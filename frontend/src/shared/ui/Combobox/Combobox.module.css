@@ -1,65 +1,32 @@
 .campo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+  composes: campo from '../../styles/campo.module.css';
 }
 
 .rotulo {
-  color: var(--ink);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-label);
+  composes: rotulo from '../../styles/campo.module.css';
 }
 
 .caixa {
   position: relative;
 }
 
-/* No celular, 44px e texto de 16px: abaixo disso o iPhone dá zoom no campo. */
 .entrada {
-  display: block;
-  width: 100%;
-  height: var(--control-lg);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  color: var(--ink);
-  font-size: var(--text-input-mobile);
-  line-height: var(--leading-body);
+  composes: entrada from '../../styles/campo.module.css';
 }
 
-.entrada::placeholder {
-  color: var(--muted);
-}
-
-.entrada:hover {
-  border-color: var(--muted);
-}
-
-.entrada:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-
-.entrada[aria-invalid='true'] {
-  border-color: var(--danger);
-}
-
-/* A lista flutua: única superfície do campo com sombra. Ocupa a largura do campo, então não sai da tela. */
+/* A lista flutua: a única superfície do campo com sombra. Ocupa a largura do campo, então não sai
+   da tela. */
 .menu {
   position: absolute;
   top: calc(100% + var(--space-1));
   right: 0;
   left: 0;
-  z-index: 10;
+  z-index: var(--camada-flutuante);
   overflow-y: auto;
   max-height: var(--list-max-height);
   padding: var(--space-1);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--card);
   box-shadow: var(--shadow-pop);
 }
@@ -78,6 +45,7 @@
   display: none;
 }
 
+/* Nome em 14px e, embaixo, a segunda linha em 12px muted (e-mail ou preço). */
 .opcao {
   display: flex;
   flex-direction: column;
@@ -85,13 +53,13 @@
   gap: 0;
   min-height: var(--control-lg);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-badge);
   cursor: pointer;
 }
 
 .opcao:hover,
 .opcao[data-ativa] {
-  background: var(--sunken);
+  background: var(--row-hover);
 }
 
 .opcao[aria-selected='true'] {
@@ -103,6 +71,8 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
 }
 
 .nome {
@@ -116,6 +86,7 @@
 .lateral {
   flex: none;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--weight-medium);
 }
 
@@ -135,33 +106,27 @@
   min-height: var(--control-lg);
   padding: 0 var(--space-3);
   color: var(--muted);
+  font-size: var(--text-label);
 }
 
 .falha {
   color: var(--danger);
 }
 
-.ajuda,
-.erro {
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-}
-
 .ajuda {
-  color: var(--muted);
+  composes: ajuda from '../../styles/campo.module.css';
 }
 
 .erro {
-  color: var(--danger);
+  composes: erro from '../../styles/campo.module.css';
 }
 
 @media (min-width: 768px) {
-  .entrada {
-    height: var(--control-sm);
-    font-size: var(--text-body);
+  .opcao {
+    min-height: var(--control-md);
   }
 
-  .opcao {
+  .situacao {
     min-height: var(--control-md);
   }
 }

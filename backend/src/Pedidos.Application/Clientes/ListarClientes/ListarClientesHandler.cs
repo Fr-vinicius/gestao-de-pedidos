@@ -14,6 +14,12 @@ public sealed class ListarClientesHandler(IContaAtual contaAtual, IConsultaDeCli
             return ErrosDeSessao.Invalida;
         }
 
+        var ordem = OrdemDeClientes.Criar(filtro.Ordem);
+        if (ordem.Falhou)
+        {
+            return ordem.Erro;
+        }
+
         var paginacao = Paginacao.Criar(filtro.Pagina, filtro.Tamanho);
         if (paginacao.Falhou)
         {
@@ -22,6 +28,7 @@ public sealed class ListarClientesHandler(IContaAtual contaAtual, IConsultaDeCli
 
         var pagina = await consulta.ListarAsync(
             FiltroPorNome.De(filtro.Busca, filtro.Nome),
+            ordem.Valor,
             paginacao.Valor,
             cancellationToken);
 

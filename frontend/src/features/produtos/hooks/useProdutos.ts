@@ -3,20 +3,19 @@ import { useState } from 'react';
 
 import { gerarChaveDeIdempotencia } from '@/shared/lib/idempotencia';
 import { ehNaoEncontrado, type FalhaDoFormulario } from '@/shared/model/erroDaApi';
-import type { FiltroDaLista } from '@/shared/model/filtroDaLista';
 
 import { falhaAoSalvarProduto, produtosApi } from '../api/produtosApi';
-import type { CampoDoProduto, DadosDoProduto, Produto } from '../model/produto';
+import type { CampoDoProduto, DadosDoProduto, FiltroDeProdutos, Produto } from '../model/produto';
 
 // Todas as consultas de produtos (a lista da tela e as buscas do seletor do pedido) começam com
 // 'produtos': um cadastro alterado invalida as duas de uma vez.
 export const CHAVES_DE_PRODUTOS = {
   todas: ['produtos'] as const,
-  lista: (filtro: FiltroDaLista) => ['produtos', 'lista', filtro] as const,
+  lista: (filtro: FiltroDeProdutos) => ['produtos', 'lista', filtro] as const,
 };
 
 /** A página da lista. Trocar busca ou página mantém a anterior na tela até a nova chegar. */
-export function useListaDeProdutos(filtro: FiltroDaLista) {
+export function useListaDeProdutos(filtro: FiltroDeProdutos) {
   return useQuery({
     queryKey: CHAVES_DE_PRODUTOS.lista(filtro),
     queryFn: () => produtosApi.listarPagina(filtro),

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { aplicarTema } from '@/shared/lib/tema';
+
 import { DURACAO_DO_TOAST_MS, ProvedorDeToasts } from './ProvedorDeToasts';
 import { type Toast, useToast } from './useToast';
 
@@ -31,9 +33,26 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  delete document.documentElement.dataset.theme;
 });
 
 describe('toasts', () => {
+  it('usa o tema oposto ao da página, para se destacar do conteúdo', () => {
+    aplicarTema('dark');
+    renderizar();
+
+    act(() => {
+      mostrar({ tom: 'neutro', titulo: 'Pedido criado' });
+    });
+    expect(screen.getByRole('status')).toHaveAttribute('data-theme', 'light');
+
+    act(() => {
+      aplicarTema('light');
+      mostrar({ tom: 'neutro', titulo: 'Cliente criado' });
+    });
+    expect(screen.getAllByRole('status')[1]).toHaveAttribute('data-theme', 'dark');
+  });
+
   it('status e sucesso são anunciados com educação; erro, na hora', () => {
     renderizar();
 

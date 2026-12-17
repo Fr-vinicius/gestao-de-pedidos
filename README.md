@@ -111,7 +111,8 @@ sobe o Vite em http://localhost:5173, com proxy de `/api` para a API. O worker c
 
 ## Módulo de perguntas
 
-A tela **Perguntas** responde em linguagem natural sobre os pedidos da conta, como "Quantos pedidos
+O **assistente** (botão redondo no canto inferior direito de toda tela com sessão, que abre um painel
+de conversa) responde em linguagem natural sobre os pedidos da conta, como "Quantos pedidos
 temos hoje?", "Qual o tempo médio para aprovar os pedidos?", "Quantos pedidos estão pendentes?" e "Qual
 o valor total de pedidos finalizados este mês?".
 
@@ -126,8 +127,8 @@ versionado.
 
 Sem a chave, o módulo fica desligado: `GET /analytics/ask/status` responde `{"ativo": false}`,
 `POST /analytics/ask` responde 503 com "Módulo de perguntas desativado. Configurar a chave do provedor
-no .env.", a tela já abre com o painel desativado e a mesma explicação, e o resto do sistema funciona
-normalmente.
+no .env.", o painel do assistente já abre com o aviso de módulo desativado, a mesma explicação e o campo
+travado, e o resto do sistema funciona normalmente.
 
 Como funciona:
 
@@ -140,8 +141,8 @@ Como funciona:
 - **Tempo de aprovação** é o tempo entre a criação do pedido (Pendente) e o Finalizado, calculado pelo
   histórico de status.
 - Limites no servidor: no máximo 8 rodadas de ferramenta, 20 segundos por pergunta, 300 caracteres,
-  10 perguntas por minuto por usuário. A resposta traz as consultas usadas, que a tela mostra num bloco
-  recolhível para a resposta poder ser conferida.
+  10 perguntas por minuto por usuário. A resposta traz as consultas usadas, que o assistente mostra numa
+  linha recolhível no balão da resposta, para a resposta poder ser conferida.
 - O texto da pergunta e o da resposta não vão para o log.
 
 Situação: o módulo foi validado com um modelo falso de roteiro fixo (testes de aplicação e golden) e com
@@ -353,7 +354,7 @@ broker em `docs/RABBITMQ.md` e a integração com a IA em `docs/CLAUDE-API.md`.
 | Testes de integração com dependências reais, isoladas e descartáveis | feito | `backend/tests/Pedidos.IntegrationTests`, com Postgres e RabbitMQ do Testcontainers |
 | Tracing ponta a ponta | feito | Aspire Dashboard, um trace do `POST orders` ao Finalizado passando pela fila (passo 5 do roteiro) |
 | Golden tests | feito | `backend/tests/Pedidos.GoldenTests`, arquivos `*.verified.json` e `*.verified.txt` |
-| Módulo de IA com LLM | feito, validado com modelo falso | tela **Perguntas** e `POST /analytics/ask`; ligar com `ANTHROPIC_API_KEY` (ver "Módulo de perguntas") |
+| Módulo de IA com LLM | feito, validado com modelo falso | **assistente** flutuante e `POST /analytics/ask`; ligar com `ANTHROPIC_API_KEY` (ver "Módulo de perguntas") |
 
 ---
 

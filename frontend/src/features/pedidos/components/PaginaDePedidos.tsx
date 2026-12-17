@@ -11,7 +11,7 @@ import { EmptyState } from '@/shared/ui/EmptyState/EmptyState';
 import { ListaPaginada } from '@/shared/ui/ListaPaginada/ListaPaginada';
 import { PageHeader } from '@/shared/ui/PageHeader/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput/SearchInput';
-import { Select } from '@/shared/ui/Select/Select';
+import { Segmented } from '@/shared/ui/Segmented/Segmented';
 
 import { useSituacaoDoTempoReal } from '../hooks/tempoReal';
 import { useListaDePedidos } from '../hooks/usePedidos';
@@ -36,8 +36,10 @@ export interface ContextoDaLista {
   fechar: () => void;
 }
 
+// "Todos" é a ausência de filtro: na URL o status some, e o card Total fica marcado.
+const TODOS = 'Todos';
 const OPCOES_DE_STATUS = [
-  { valor: '', rotulo: 'Todos os status' },
+  { valor: TODOS, rotulo: TODOS },
   ...STATUS_DO_PEDIDO.map((status) => ({ valor: status, rotulo: status })),
 ] as const;
 
@@ -119,18 +121,20 @@ export function PaginaDePedidos() {
         <CardsDeResumo status={filtro.status} aoFiltrar={filtrarPorStatus} />
 
         <div className={estilos.filtros}>
-          <SearchInput
-            rotulo="Buscar por cliente ou produto"
-            placeholder="Buscar por cliente ou produto"
-            valor={busca.texto}
-            aoMudar={busca.buscar}
-          />
-          <Select
+          <div className={estilos.busca}>
+            <SearchInput
+              rotulo="Buscar cliente ou produto"
+              placeholder="Buscar cliente ou produto"
+              valor={busca.texto}
+              aoMudar={busca.buscar}
+            />
+          </div>
+          <Segmented
             rotulo="Status"
-            rotuloOculto
+            variante="chips"
             opcoes={OPCOES_DE_STATUS}
-            valor={filtro.status ?? ''}
-            aoMudar={(valor) => filtrarPorStatus(valor === '' ? null : valor)}
+            valor={filtro.status ?? TODOS}
+            aoMudar={(valor) => filtrarPorStatus(valor === TODOS ? null : valor)}
           />
         </div>
 

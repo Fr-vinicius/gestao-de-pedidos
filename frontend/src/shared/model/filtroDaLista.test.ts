@@ -3,9 +3,18 @@ import { describe, expect, it } from 'vitest';
 import {
   FILTRO_DA_LISTA_PADRAO,
   filtroDaListaDaUrl,
+  filtroOrdenadoDaUrl,
   parametrosDaLista,
+  parametrosDaListaOrdenada,
   ultimaPagina,
 } from './filtroDaLista';
+import type { OrdenacaoDaLista } from './ordemDaLista';
+
+const ORDENACAO: OrdenacaoDaLista<'nome' | 'preco'> = {
+  campos: ['nome', 'preco'],
+  padrao: { campo: 'nome', direcao: 'asc' },
+  direcaoInicial: { nome: 'asc', preco: 'desc' },
+};
 
 describe('filtro da lista na URL', () => {
   it('lê busca, página e tamanho', () => {
@@ -33,6 +42,26 @@ describe('filtro da lista na URL', () => {
 
     expect(parametros.toString()).toBe('busca=curso&pagina=2');
     expect(filtroDaListaDaUrl(parametros)).toEqual(filtro);
+  });
+
+  it('com ordem: escreve a ordem só fora do padrão, e lê de volta o mesmo filtro', () => {
+    const padrao = filtroOrdenadoDaUrl(new URLSearchParams(), ORDENACAO);
+    expect(padrao).toEqual({ ...FILTRO_DA_LISTA_PADRAO, ordem: ORDENACAO.padrao });
+    expect(parametrosDaListaOrdenada(padrao, ORDENACAO).toString()).toBe('');
+
+    const filtro = {
+      ...padrao,
+      busca: 'curso',
+      pagina: 2,
+      ordem: { campo: 'preco', direcao: 'asc' } as const,
+    };
+    const parametros = parametrosDaListaOrdenada(filtro, ORDENACAO);
+
+    expect(parametros.toString()).toBe('busca=curso&ordem=preco%3Aasc&pagina=2');
+    expect(filtroOrdenadoDaUrl(parametros, ORDENACAO)).toEqual(filtro);
+    expect(filtroOrdenadoDaUrl(new URLSearchParams('ordem=valor:asc'), ORDENACAO).ordem).toEqual(
+      ORDENACAO.padrao,
+    );
   });
 
   it('a última página com item; uma página só quando a lista está vazia', () => {

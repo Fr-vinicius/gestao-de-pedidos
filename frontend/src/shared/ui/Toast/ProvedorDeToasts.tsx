@@ -1,6 +1,8 @@
 import { X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useTema } from '@/shared/hooks/useTema';
+
 import { IconButton } from '../IconButton/IconButton';
 import estilos from './Toast.module.css';
 import { ContextoDosToasts, type Toast } from './useToast';
@@ -25,6 +27,9 @@ function ItemDoToast({
   aoSumir: (id: number) => void;
 }) {
   const [pausado, setPausado] = useState(false);
+  // O aviso usa o tema oposto ao da página (escuro no claro, claro no escuro): destaca-se do
+  // conteúdo e de qualquer painel por cima dele sem cor própria.
+  const { tema } = useTema();
   const restante = useRef(DURACAO_DO_TOAST_MS);
 
   useEffect(() => {
@@ -54,10 +59,10 @@ function ItemDoToast({
 
   return (
     <li
-      className={`${estilos.toast} ${estilos[toast.tom]}`}
+      className={toast.tom === 'erro' ? `${estilos.toast} ${estilos.erro}` : estilos.toast}
       role={toast.tom === 'erro' ? 'alert' : 'status'}
       aria-live={toast.tom === 'erro' ? 'assertive' : 'polite'}
-      data-theme="dark"
+      data-theme={tema === 'dark' ? 'light' : 'dark'}
       onMouseEnter={() => setPausado(true)}
       onMouseLeave={() => setPausado(false)}
       onFocus={() => setPausado(true)}
@@ -88,7 +93,10 @@ function ItemDoToast({
   );
 }
 
-/** A fila de avisos do app, no canto inferior direito (acima da barra inferior no celular). */
+/**
+ * A fila de avisos do app, no canto inferior direito, acima do botão do assistente (e da barra
+ * inferior no celular), na camada mais alta da tela: nenhum painel, modal ou o assistente a cobre.
+ */
 export function ProvedorDeToasts({ children }: { children: ReactNode }) {
   const [fila, setFila] = useState<ToastNaFila[]>([]);
   const proximoId = useRef(0);

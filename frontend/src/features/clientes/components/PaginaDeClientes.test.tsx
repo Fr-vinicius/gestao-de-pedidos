@@ -149,6 +149,25 @@ async function abrirNovo(usuario: UserEvent) {
 }
 
 describe('lista de clientes', () => {
+  it('título com "Novo cliente" na mesma linha, a busca embaixo e a tabela com as colunas do cadastro', async () => {
+    servirClientes();
+    renderizar();
+
+    const titulo = await screen.findByRole('heading', { level: 1, name: 'Clientes' });
+    const cabecalho = titulo.closest('header') as HTMLElement;
+    expect(within(cabecalho).getByRole('button', { name: 'Novo cliente' })).toBeInTheDocument();
+    expect(cabecalho).not.toContainElement(
+      screen.getByRole('searchbox', { name: 'Buscar cliente por nome' }),
+    );
+    expect(await screen.findByText('3 clientes')).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map((coluna) => coluna.textContent)).toEqual([
+      'Nome',
+      'E-mail',
+      'Cadastrado em',
+      'Ações',
+    ]);
+  });
+
   it('mostra nome, e-mail (ou travessão) e as ações com o nome; homônimos são linhas separadas', async () => {
     servirClientes();
     renderizar();
@@ -226,6 +245,36 @@ describe('lista de clientes', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?busca=mar'));
     await waitFor(() => expect(consultas.at(-1)?.searchParams.get('busca')).toBe('mar'));
     expect(consultas.at(-1)?.searchParams.get('pagina')).toBe('1');
+  });
+
+  it('a ordem pela coluna fica na URL, volta à primeira página e inverte no segundo clique', async () => {
+    const { consultas } = servirClientes();
+    const { router } = renderizar('/clientes?pagina=2');
+    await screen.findByText('3 clientes');
+    expect(consultas[0]?.searchParams.get('ordem')).toBe('nome:asc');
+    expect(screen.getByRole('columnheader', { name: 'Nome' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrado em' }));
+    expect(router.state.location.search).toBe('?ordem=data%3Adesc');
+    expect(screen.getByRole('columnheader', { name: 'Cadastrado em' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    expect(screen.getByRole('columnheader', { name: 'Nome' })).toHaveAttribute('aria-sort', 'none');
+    await waitFor(() => expect(consultas.at(-1)?.searchParams.get('ordem')).toBe('criado_em:desc'));
+    expect(consultas.at(-1)?.searchParams.get('pagina')).toBe('1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'E-mail' }));
+    expect(router.state.location.search).toBe('?ordem=email%3Aasc');
+    await userEvent.click(screen.getByRole('button', { name: 'E-mail' }));
+    expect(router.state.location.search).toBe('?ordem=email%3Adesc');
+    await waitFor(() => expect(consultas.at(-1)?.searchParams.get('ordem')).toBe('email:desc'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nome' }));
+    expect(router.state.location.search).toBe('');
   });
 
   it('a paginação usa os totais dos headers e põe a página na URL', async () => {

@@ -1,5 +1,6 @@
-import { Outlet, useMatches } from 'react-router';
+import { Outlet } from 'react-router';
 
+import { Assistente } from '@/features/analises';
 import { useSair, useUsuarioAtual } from '@/features/auth';
 import { TempoRealDePedidos } from '@/features/pedidos';
 import { textoDoErro } from '@/shared/model/erroDaApi';
@@ -7,7 +8,7 @@ import { Alert } from '@/shared/ui/Alert/Alert';
 import { AppShell, type IdentidadeDaMoldura } from '@/shared/ui/AppShell/AppShell';
 
 import estilos from './LayoutDoApp.module.css';
-import { CAMINHOS, caminhoDasRotas, MARCA, NAVEGACAO } from './navegacao';
+import { CAMINHOS, MARCA, NAVEGACAO } from './navegacao';
 
 function identidadeDaSessao({
   data,
@@ -24,13 +25,12 @@ function identidadeDaSessao({
 }
 
 /**
- * Liga a sessão à moldura: quem está na conta, o caminho da página atual e a saída. Só existe com
- * sessão, então é aqui que o tempo real dos pedidos abre (e fecha ao sair).
+ * Liga a sessão à moldura: quem está na conta e a saída. Só existe com sessão, então é aqui que o
+ * tempo real dos pedidos abre (e fecha ao sair) e que o assistente aparece, em todas as telas.
  */
 export function LayoutDoApp() {
   const sair = useSair();
   const usuarioAtual = useUsuarioAtual();
-  const caminho = caminhoDasRotas(useMatches());
 
   return (
     <TempoRealDePedidos lista={CAMINHOS.pedidos}>
@@ -38,7 +38,6 @@ export function LayoutDoApp() {
         marca={MARCA}
         navegacao={NAVEGACAO}
         identidade={identidadeDaSessao(usuarioAtual)}
-        caminho={caminho}
         sair={{ aoSair: () => sair.mutate(), saindo: sair.isPending }}
       >
         {sair.isError && (
@@ -48,6 +47,7 @@ export function LayoutDoApp() {
         )}
         <Outlet />
       </AppShell>
+      <Assistente />
     </TempoRealDePedidos>
   );
 }

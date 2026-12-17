@@ -23,12 +23,15 @@ public sealed class IsolamentoDeProdutosTests(ApiFactory fabrica) : IClassFixtur
         using var listaDaB = await cliente.ObterAsync(ApiDeCadastrosExtensions.Produtos, contaB.AccessToken);
         using var buscaDaB = await cliente.ObterAsync("/products?busca=conta%20A", contaB.AccessToken);
         using var nomeExatoDaB = await cliente.ObterAsync("/products?nome=Produto%20da%20conta%20A", contaB.AccessToken);
+        using var ordenadaDaB = await cliente.ObterAsync("/products?ordem=preco:desc", contaB.AccessToken);
 
         (await listaDaB.LerJsonAsync()).Nomes().ShouldBe(["Produto da conta B"]);
         listaDaB.Header("X-Total-Count").ShouldBe("1");
         (await buscaDaB.LerJsonAsync()).GetArrayLength().ShouldBe(0);
         buscaDaB.Header("X-Total-Count").ShouldBe("0");
         (await nomeExatoDaB.LerJsonAsync()).GetArrayLength().ShouldBe(0);
+        (await ordenadaDaB.LerJsonAsync()).Nomes().ShouldBe(["Produto da conta B"]);
+        ordenadaDaB.Header("X-Total-Count").ShouldBe("1");
     }
 
     [Fact]

@@ -287,6 +287,7 @@ export interface paths {
                 query?: {
                     busca?: string;
                     nome?: string;
+                    ordem?: string;
                     pagina?: number | string;
                     tamanho?: number | string;
                 };
@@ -560,6 +561,7 @@ export interface paths {
                 query?: {
                     busca?: string;
                     nome?: string;
+                    ordem?: string;
                     pagina?: number | string;
                     tamanho?: number | string;
                 };

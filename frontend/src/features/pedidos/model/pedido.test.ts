@@ -69,7 +69,7 @@ describe('pedido', () => {
     expect(avisoDaMudanca(PROCESSANDO)).toEqual({
       titulo: 'Pedido #1A6B90 · Processando',
       descricao: 'Maria Souza · Curso de Excel',
-      ponto: 'accent',
+      ponto: 'info',
     });
   });
 });

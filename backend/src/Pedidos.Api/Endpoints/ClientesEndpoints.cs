@@ -55,6 +55,7 @@ public static class ClientesEndpoints
     private static async Task<IResult> ListarAsync(
         string? busca,
         string? nome,
+        [OrdemDeClientesValida] string? ordem,
         [PaginaValida] int? pagina,
         [TamanhoDePaginaValido] int? tamanho,
         ListarClientesHandler handler,
@@ -62,7 +63,7 @@ public static class ClientesEndpoints
         CancellationToken cancellationToken)
     {
         var resultado = await handler.ExecutarAsync(
-            new ListarClientesFiltro(busca, nome, pagina, tamanho),
+            new ListarClientesFiltro(busca, nome, ordem, pagina, tamanho),
             cancellationToken);
 
         return resultado.ParaResposta(clientes => clientes.ParaResposta(http.Response, ClienteResponse.De));

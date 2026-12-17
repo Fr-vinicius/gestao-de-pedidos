@@ -55,6 +55,7 @@ public static class ProdutosEndpoints
     private static async Task<IResult> ListarAsync(
         string? busca,
         string? nome,
+        [OrdemDeProdutosValida] string? ordem,
         [PaginaValida] int? pagina,
         [TamanhoDePaginaValido] int? tamanho,
         ListarProdutosHandler handler,
@@ -62,7 +63,7 @@ public static class ProdutosEndpoints
         CancellationToken cancellationToken)
     {
         var resultado = await handler.ExecutarAsync(
-            new ListarProdutosFiltro(busca, nome, pagina, tamanho),
+            new ListarProdutosFiltro(busca, nome, ordem, pagina, tamanho),
             cancellationToken);
 
         return resultado.ParaResposta(produtos => produtos.ParaResposta(http.Response, ProdutoResponse.De));

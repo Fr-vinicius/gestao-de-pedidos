@@ -2,8 +2,8 @@
 .fundo {
   position: fixed;
   inset: 0;
-  z-index: 20;
-  background: color-mix(in srgb, var(--shell) 60%, transparent);
+  z-index: var(--camada-painel);
+  background: var(--veu);
 }
 
 .painel {
@@ -22,6 +22,17 @@
   background: var(--shell);
   color: var(--ink);
   box-shadow: var(--shadow-pop);
+}
+
+/* Os mesmos tokens de superfície do menu lateral: a casca é uma só. O seletor duplo vence o
+   data-theme do próprio elemento. */
+.fundo .painel {
+  --ink: var(--shell-ink);
+  --muted: var(--shell-text);
+  --line: var(--shell-line);
+  --card: var(--shell-2);
+  --sunken: var(--shell-sunken);
+  --row-hover: var(--shell-2);
 }
 
 .painel:focus-visible {

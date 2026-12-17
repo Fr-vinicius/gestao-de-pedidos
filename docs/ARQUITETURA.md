@@ -225,7 +225,7 @@ Decidido por padrão na implementação do domínio:
 - A regra que envolve mais de um agregado (cliente e produto da mesma conta) fica no caso de uso CriarPedido. A chave estrangeira composta garante a mesma coisa no banco.
 - O CriarPedido recebe cliente e produto em texto ou por id, nunca as duas formas do mesmo campo. Por id, usa o cadastro da conta. Em texto, sempre cadastra um novo, na mesma transação do pedido, mesmo que a conta já tenha outro com o mesmo nome: quem não escolhe um cadastro existente está cadastrando um novo. Cadastro novo só entra na gravação depois que o pedido inteiro foi aceito. O contrato está em `docs/API.md` ("Exemplos de pedidos").
 - Alterar e excluir um cliente ou um produto, e conferir se ele tem pedido, rodam sob a trava do cadastro, a mesma trava consultiva presa à transação. A criação de pedidos pede a mesma trava ao usar o cadastro pelo id: ou o pedido chega antes e a exclusão é recusada com conflito, ou chega depois e já não encontra o cadastro. O pedido pede as travas sempre na mesma ordem, cliente antes de produto, para dois pedidos não se travarem um ao outro. Ninguém esbarra na chave estrangeira. A trava fica atrás das portas `IClienteRepository` e `IProdutoRepository`, e as chaves são `clientes:cliente:<id>` e `catalogo:produto:<id>`, com o id em 32 dígitos hexadecimais, sem hífens.
-- As listas de cadastro leem direto em DTO e comparam e ordenam por `lower(nome)`, a expressão do índice `(conta_id, lower(nome))`.
+- As listas de cadastro leem direto em DTO e comparam por `lower(nome)`, a expressão do índice `(conta_id, lower(nome))`, que serve também à ordem padrão. A ordem por e-mail, preço ou data de cadastro ordena as linhas da conta sem índice próprio, como a lista de pedidos por valor.
 - A paginação é uma regra só (`Paginacao`, em `Application/Comum`), usada por toda lista.
 - O tempo vem do TimeProvider do .NET, injetado. Testes controlam o relógio, inclusive a espera de 5 segundos.
 - O worker chama o caso de uso ProcessarPedido. A regra não fica no consumidor.
@@ -265,7 +265,7 @@ Pontos de destaque:
 - O `UNIQUE (pedido_id, status_novo)` do histórico é uma trava no banco contra transição duplicada, além da regra do agregado.
 - O `CHECK` de status e de valor repete no banco as invariantes do domínio.
 - `pedidos` guarda a cópia do nome do cliente, do nome do produto e do preço do produto no momento da venda.
-- O nome não é único em clientes nem em produtos: a conta pode ter homônimos. O índice por `lower(nome)` serve aos filtros e à ordem das listas de cadastro.
+- O nome não é único em clientes nem em produtos: a conta pode ter homônimos. O índice por `lower(nome)` serve aos filtros e à ordem padrão das listas de cadastro.
 - `pedidos` usa token de concorrência (`xmin` do Postgres no EF Core). Duas escritas simultâneas no mesmo pedido geram conflito em vez de uma sobrescrever a outra.
 
 Migrations: EF Core, aplicadas automaticamente na subida por um serviço `migrator` no compose, que roda com o usuário dono das tabelas e termina. A API e o worker só sobem depois que ele termina com sucesso. As políticas de RLS e os GRANTs entram na própria migration, em SQL.
@@ -493,7 +493,7 @@ flowchart LR
 
 As camadas e as regras de dependência estão na skill `frontend-design-engineer` (`references/module-architecture.md`) e são conferidas pelo `eslint-plugin-boundaries` no `npm run lint`.
 
-Rotas: `/entrar` e `/cadastro` fora da moldura; `/pedidos` (a inicial, também em `/`), `/clientes`, `/produtos` e `/perguntas` dentro dela; qualquer outra mostra "Página não encontrada".
+Rotas: `/entrar` e `/cadastro` fora da moldura; `/pedidos` (a inicial, também em `/`), `/clientes` e `/produtos` dentro dela, todas com o botão do assistente; qualquer outra mostra "Página não encontrada".
 
 Sessão no navegador:
 

@@ -29,6 +29,7 @@ public sealed class ClientesGoldenTests(ApiFactory fabrica) : IClassFixture<ApiF
 
         using var lista = await cliente.ObterAsync(Clientes, sessao.AccessToken);
         using var pagina = await cliente.ObterAsync($"{Clientes}?pagina=2&tamanho=1", sessao.AccessToken);
+        using var ordenada = await cliente.ObterAsync($"{Clientes}?ordem=criado_em:desc", sessao.AccessToken);
         using var detalhe = await cliente.ObterAsync($"{Clientes}/{maria}", sessao.AccessToken);
         relogio.Advance(UmSegundo);
         using var alteracao = await cliente.AlterarAsync($"{Clientes}/{maria}", sessao.AccessToken, new { nome = "Maria Souza Lima" });
@@ -41,6 +42,7 @@ public sealed class ClientesGoldenTests(ApiFactory fabrica) : IClassFixture<ApiF
             repeticao_com_a_mesma_chave = await repeticao.GravarAsync(),
             lista = await lista.GravarAsync(),
             segunda_pagina = await pagina.GravarAsync(),
+            lista_por_cadastro_mais_recente = await ordenada.GravarAsync(),
             detalhe = await detalhe.GravarAsync(),
             alteracao = await alteracao.GravarAsync(),
             exclusao_de_cliente_com_pedido = await exclusaoComPedido.GravarAsync(),
@@ -61,6 +63,7 @@ public sealed class ClientesGoldenTests(ApiFactory fabrica) : IClassFixture<ApiF
         using var primeiroUsoDaChave = await cliente.CriarAsync(Clientes, sessao.AccessToken, new { nome = "Maria Souza" }, chave);
         using var chaveReutilizada = await cliente.CriarAsync(Clientes, sessao.AccessToken, new { nome = "Outro nome" }, chave);
         using var paginaInvalida = await cliente.ObterAsync($"{Clientes}?pagina=0&tamanho=101", sessao.AccessToken);
+        using var ordemInvalida = await cliente.ObterAsync($"{Clientes}?ordem=data_criacao:desc", sessao.AccessToken);
         using var naoEncontrado = await cliente.ObterAsync($"{Clientes}/{Guid.CreateVersion7()}", sessao.AccessToken);
         using var semToken = await cliente.EnviarAsync(HttpMethod.Get, Clientes, accessToken: null);
 
@@ -70,6 +73,7 @@ public sealed class ClientesGoldenTests(ApiFactory fabrica) : IClassFixture<ApiF
             cadastro_sem_idempotency_key = await semChave.GravarAsync(),
             idempotency_key_com_outro_corpo = await chaveReutilizada.GravarAsync(),
             lista_com_paginacao_invalida = await paginaInvalida.GravarAsync(),
+            lista_com_ordem_invalida = await ordemInvalida.GravarAsync(),
             cliente_que_nao_existe = await naoEncontrado.GravarAsync(),
             sem_token = await semToken.GravarAsync(),
         });

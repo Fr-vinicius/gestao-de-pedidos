@@ -8,17 +8,26 @@
   padding: 0 var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  font-size: var(--text-body);
-  font-weight: var(--weight-strong);
-  line-height: var(--leading-body);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-label);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color var(--duracao-curta) var(--curva-saida),
+    border-color var(--duracao-curta) var(--curva-saida);
 }
 
 @media (min-width: 768px) {
-  .botao {
+  .md {
     min-height: var(--control-md);
+    padding: 0 var(--space-4);
+  }
+
+  .sm {
+    min-height: var(--control-sm);
+    padding: 0 var(--space-3);
   }
 }
 
@@ -31,15 +40,18 @@
 }
 
 .primary {
+  border-color: var(--accent-solid);
   background: var(--accent-solid);
   color: var(--on-accent);
 }
 
 .primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
   background: var(--accent-hover);
 }
 
 .danger {
+  border-color: var(--danger-solid);
   background: var(--danger-solid);
   color: var(--on-accent);
 }
@@ -49,9 +61,14 @@
 }
 
 .outline {
-  background: var(--card);
   border-color: var(--line-strong);
+  background: var(--card);
   color: var(--ink);
+}
+
+.outline:hover:not(:disabled) {
+  border-color: var(--muted);
+  background: var(--row-hover);
 }
 
 .ghost {
@@ -59,24 +76,21 @@
   color: var(--ink);
 }
 
-.outline:hover:not(:disabled),
 .ghost:hover:not(:disabled) {
-  background: var(--sunken);
+  background: var(--row-hover);
 }
 
 .botao:focus-visible {
   box-shadow: var(--focus-ring);
 }
 
+/* Desativado fica a 50%, na mesma cor; enviando mantém a cor cheia e mostra o spinner. */
 .botao:disabled {
   cursor: not-allowed;
 }
 
-/* Desativado de verdade fica cinza; enviando mantém a cor e mostra o spinner. */
 .botao:disabled:not([data-carregando]) {
-  background: var(--sunken);
-  border-color: var(--line);
-  color: var(--muted);
+  opacity: 0.5;
 }
 
 .botao[data-carregando] {

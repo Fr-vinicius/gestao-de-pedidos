@@ -66,6 +66,24 @@ async function abrirLogin(entrada: InitialEntry = '/entrar') {
 }
 
 describe('login', () => {
+  it('abre no card do design system: marca, título, campos sem asterisco e o link para o cadastro', async () => {
+    await abrirLogin();
+
+    expect(screen.getByText('Gestão de Pedidos')).toBeInTheDocument();
+    const cartao = screen.getByRole('region', { name: 'Entrar' });
+    expect(within(cartao).getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    // O obrigatório vai só no aria-required: sem asterisco e sem legenda de obrigatório.
+    expect(within(cartao).getByLabelText('E-mail')).toHaveAttribute('aria-required', 'true');
+    expect(within(cartao).getByLabelText('Senha')).toHaveAttribute('aria-required', 'true');
+    expect(cartao).not.toHaveTextContent('*');
+    expect(cartao).not.toHaveTextContent(/obrigatório/i);
+    expect(within(cartao).getByRole('button', { name: 'Entrar' })).toHaveAttribute(
+      'type',
+      'submit',
+    );
+    expect(screen.getByRole('link', { name: 'Criar uma conta nova' })).toBeInTheDocument();
+  });
+
   it('valida no cliente com as mensagens do backend, sem chamar a API', async () => {
     const usuario = userEvent.setup();
     await abrirLogin();
@@ -228,6 +246,19 @@ describe('cadastro de conta', () => {
     await usuario.type(screen.getByLabelText('E-mail'), 'maria@exemplo.com');
     await usuario.type(screen.getByLabelText('Senha'), 'senha-segura');
   }
+
+  it('abre no mesmo card, com os quatro campos sem asterisco', async () => {
+    await abrirCadastro();
+
+    const cartao = screen.getByRole('region', { name: 'Criar conta' });
+    for (const rotulo of ['Nome da conta', 'Nome', 'E-mail', 'Senha']) {
+      expect(within(cartao).getByLabelText(rotulo)).toHaveAttribute('aria-required', 'true');
+    }
+    expect(cartao).not.toHaveTextContent('*');
+    expect(
+      screen.getByRole('link', { name: 'Entrar com uma conta existente' }),
+    ).toBeInTheDocument();
+  });
 
   it('valida no cliente com as mensagens do backend', async () => {
     const usuario = userEvent.setup();

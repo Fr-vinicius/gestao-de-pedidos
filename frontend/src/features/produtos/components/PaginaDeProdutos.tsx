@@ -13,7 +13,7 @@ import { SearchInput } from '@/shared/ui/SearchInput/SearchInput';
 import { useToast } from '@/shared/ui/Toast/useToast';
 
 import { useListaDeProdutos } from '../hooks/useProdutos';
-import type { Produto } from '../model/produto';
+import { type Produto, ORDENACAO_DE_PRODUTOS } from '../model/produto';
 import estilos from './Cadastros.module.css';
 import { ExclusaoDeProduto } from './ExclusaoDeProduto';
 import { ModalDeProduto } from './ModalDeProduto';
@@ -23,7 +23,7 @@ import { type Destaque, TabelaDeProdutos } from './TabelaDeProdutos';
 type Edicao = { produto: Produto | null } | null;
 
 export function PaginaDeProdutos() {
-  const { filtro, busca, irParaPagina, limpar } = useFiltroDaLista();
+  const { filtro, busca, ordenar, irParaPagina, limpar } = useFiltroDaLista(ORDENACAO_DE_PRODUTOS);
   const lista = useListaDeProdutos(filtro);
   const { mostrar } = useToast();
   const [edicao, setEdicao] = useState<Edicao>(null);
@@ -66,12 +66,14 @@ export function PaginaDeProdutos() {
       />
 
       <div className={estilos.conteudo}>
-        <SearchInput
-          rotulo="Buscar produto por nome"
-          placeholder="Buscar produto por nome"
-          valor={busca.texto}
-          aoMudar={busca.buscar}
-        />
+        <div className={estilos.busca}>
+          <SearchInput
+            rotulo="Buscar produto por nome"
+            placeholder="Buscar produto por nome"
+            valor={busca.texto}
+            aoMudar={busca.buscar}
+          />
+        </div>
 
         <ListaPaginada
           rotulo="Lista de produtos"
@@ -128,6 +130,8 @@ export function PaginaDeProdutos() {
             produtos={dados?.itens ?? null}
             atualizando={lista.isPlaceholderData}
             destaque={destaque}
+            ordem={filtro.ordem}
+            aoOrdenar={ordenar}
             aoEditar={(produto) => setEdicao({ produto })}
             aoExcluir={setExclusao}
           />

@@ -4,7 +4,7 @@ import { AcoesDaLinha } from '@/shared/ui/AcoesDaLinha/AcoesDaLinha';
 import { Skeleton } from '@/shared/ui/Skeleton/Skeleton';
 import { Linha, Table, Td, Th } from '@/shared/ui/Table/Table';
 
-import type { Cliente } from '../model/cliente';
+import type { CampoDeOrdemDeClientes, Cliente, FiltroDeClientes } from '../model/cliente';
 import estilos from './Cadastros.module.css';
 
 /** O cliente que acabou de ser salvo: a linha dele entra destacada. A versão refaz o destaque. */
@@ -18,6 +18,8 @@ interface TabelaDeClientesProps {
   clientes: Cliente[] | null;
   atualizando: boolean;
   destaque: Destaque | null;
+  ordem: FiltroDeClientes['ordem'];
+  aoOrdenar: (campo: CampoDeOrdemDeClientes) => void;
   aoEditar: (cliente: Cliente) => void;
   aoExcluir: (cliente: Cliente) => void;
 }
@@ -33,18 +35,26 @@ export function TabelaDeClientes({
   clientes,
   atualizando,
   destaque,
+  ordem,
+  aoOrdenar,
   aoEditar,
   aoExcluir,
 }: TabelaDeClientesProps) {
   const agora = useAgora();
+  const ordenacao = (campo: CampoDeOrdemDeClientes) => ({
+    direcao: ordem.campo === campo ? ordem.direcao : null,
+    aoOrdenar: () => aoOrdenar(campo),
+  });
 
   return (
     <Table rotulo="Clientes" atualizando={atualizando}>
       <thead>
         <tr>
-          <Th>Nome</Th>
-          <Th>E-mail</Th>
-          <Th ocultarNoCelular>Cadastrado em</Th>
+          <Th ordenacao={ordenacao('nome')}>Nome</Th>
+          <Th ordenacao={ordenacao('email')}>E-mail</Th>
+          <Th ocultarNoCelular ordenacao={ordenacao('data')}>
+            Cadastrado em
+          </Th>
           <Th alinhamento="direita">
             <span className="visualmente-oculto">Ações</span>
           </Th>
@@ -75,13 +85,13 @@ export function TabelaDeClientes({
                   key={destacada ? `${cliente.id}:${destaque.versao}` : cliente.id}
                   destacada={destacada}
                 >
-                  <Td className={estilos.texto} title={cliente.nome}>
+                  <Td className={estilos.nome} title={cliente.nome}>
                     {cliente.nome}
                   </Td>
-                  <Td className={estilos.texto} title={cliente.email ?? undefined}>
+                  <Td className={estilos.email} title={cliente.email ?? undefined}>
                     {cliente.email ?? '—'}
                   </Td>
-                  <Td ocultarNoCelular>
+                  <Td className={estilos.secundario} ocultarNoCelular>
                     <time
                       dateTime={cliente.criadoEm.toISOString()}
                       title={formatarData(cliente.criadoEm)}

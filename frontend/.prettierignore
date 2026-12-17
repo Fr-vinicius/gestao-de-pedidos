@@ -3,5 +3,5 @@ playwright-report
 test-results
 package-lock.json
 src/shared/api/schema.d.ts
-# Cópia literal da seção 17.11 do documento: manter o agrupamento original facilita a conferência.
+# Os tokens ficam agrupados à mão, vários por linha: o arquivo se lê como a tabela do design system.
 src/shared/styles/tokens.css

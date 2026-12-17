@@ -3,20 +3,19 @@ import { useState } from 'react';
 
 import { gerarChaveDeIdempotencia } from '@/shared/lib/idempotencia';
 import { ehNaoEncontrado, type FalhaDoFormulario } from '@/shared/model/erroDaApi';
-import type { FiltroDaLista } from '@/shared/model/filtroDaLista';
 
 import { clientesApi, falhaAoSalvarCliente } from '../api/clientesApi';
-import type { CampoDoCliente, Cliente, DadosDoCliente } from '../model/cliente';
+import type { CampoDoCliente, Cliente, DadosDoCliente, FiltroDeClientes } from '../model/cliente';
 
 // Todas as consultas de clientes (a lista da tela e as buscas do seletor do pedido) começam com
 // 'clientes': um cadastro alterado invalida as duas de uma vez.
 export const CHAVES_DE_CLIENTES = {
   todas: ['clientes'] as const,
-  lista: (filtro: FiltroDaLista) => ['clientes', 'lista', filtro] as const,
+  lista: (filtro: FiltroDeClientes) => ['clientes', 'lista', filtro] as const,
 };
 
 /** A página da lista. Trocar busca ou página mantém a anterior na tela até a nova chegar. */
-export function useListaDeClientes(filtro: FiltroDaLista) {
+export function useListaDeClientes(filtro: FiltroDeClientes) {
   return useQuery({
     queryKey: CHAVES_DE_CLIENTES.lista(filtro),
     queryFn: () => clientesApi.listarPagina(filtro),
