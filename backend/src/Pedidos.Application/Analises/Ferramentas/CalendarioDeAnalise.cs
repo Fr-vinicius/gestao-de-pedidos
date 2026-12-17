@@ -12,13 +12,9 @@ public sealed class CalendarioDeAnalise(TimeProvider relogio)
 
     public DateOnly Hoje => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Fuso).DateTime);
 
+    /// <summary>As datas só contam no personalizado; nos outros períodos, o nome decide e elas são ignoradas.</summary>
     public Resultado<Intervalo> Calcular(PeriodoDeAnalise periodo, DateOnly? de, DateOnly? ate)
     {
-        if (periodo != PeriodoDeAnalise.Personalizado && (de is not null || ate is not null))
-        {
-            return ErrosDeArgumento.DatasForaDoPersonalizado;
-        }
-
         var hoje = Hoje;
         var inicioDoMes = new DateOnly(hoje.Year, hoje.Month, 1);
 

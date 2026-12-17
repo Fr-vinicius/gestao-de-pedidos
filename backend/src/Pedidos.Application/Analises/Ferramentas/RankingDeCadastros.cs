@@ -38,7 +38,7 @@ public sealed class RankingDeCadastros(
         var limite = leitor.Inteiro(Limite, LimitePadrao, minimo: 1, LimiteMaximo);
         if (leitor.Erro is not null || criterio is not { } escolhido)
         {
-            return leitor.Erro ?? ErrosDeArgumento.CampoObrigatorio(Criterio);
+            return leitor.Erro ?? ErrosDeArgumento.CampoObrigatorio(Criterio, [.. Criterios.Keys]);
         }
 
         var posicoes = await consultar(intervalo, escolhido, limite, cancellationToken);

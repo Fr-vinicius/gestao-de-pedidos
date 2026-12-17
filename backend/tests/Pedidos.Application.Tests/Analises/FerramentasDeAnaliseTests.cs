@@ -129,21 +129,22 @@ public sealed class FerramentasDeAnaliseTests
         _consulta.IntervaloPedido.Ate.ShouldBe(new DateOnly(2026, 11, 30));
     }
 
+    // Cada recusa diz o campo, os valores aceitos e um exemplo: é o que o modelo lê para corrigir a chamada.
     [Theory]
-    [InlineData("contar_pedidos", """{"periodo":"hoje","conta_id":"0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90"}""", "Campo conta_id não existe nesta ferramenta.")]
-    [InlineData("contar_pedidos", """{"status":"Pendente"}""", "Campo periodo é obrigatório.")]
-    [InlineData("contar_pedidos", """{"periodo":"semana"}""", "Valor inválido em periodo. Use hoje, ontem, ultimos_7_dias, este_mes, mes_passado, tudo, personalizado.")]
-    [InlineData("contar_pedidos", """{"periodo":"hoje","status":"pendente"}""", "Valor inválido em status. Use Pendente, Processando, Finalizado.")]
-    [InlineData("contar_pedidos", """["hoje"]""", "Argumentos devem ser um objeto JSON.")]
-    [InlineData("contar_pedidos", """{"periodo":"hoje","de":"2026-12-01"}""", "Campos de e ate só valem com o período personalizado.")]
-    [InlineData("contar_pedidos", """{"periodo":"personalizado","de":"2026-12-01"}""", "Período personalizado exige de e ate, no formato AAAA-MM-DD.")]
-    [InlineData("contar_pedidos", """{"periodo":"personalizado","de":"01/12/2026","ate":"2026-12-10"}""", "Valor inválido em de. Use uma data no formato AAAA-MM-DD.")]
+    [InlineData("contar_pedidos", """{"periodo":"hoje","conta_id":"0193f6a2-7c1e-7b3a-9c51-2f4e8d1a6b90"}""", "Campo conta_id não existe nesta ferramenta. Campos aceitos: periodo, status, de, ate.")]
+    [InlineData("contar_pedidos", """{"status":"Pendente"}""", """Campo periodo é obrigatório. Use hoje, ontem, ultimos_7_dias, este_mes, mes_passado, tudo, personalizado. Exemplo: {"periodo":"hoje"}.""")]
+    [InlineData("contar_pedidos", """{"periodo":"semana"}""", """Valor inválido em periodo. Use hoje, ontem, ultimos_7_dias, este_mes, mes_passado, tudo, personalizado. Exemplo: {"periodo":"hoje"}.""")]
+    [InlineData("contar_pedidos", """{"periodo":"hoje","status":"pendente"}""", """Valor inválido em status. Use Pendente, Processando, Finalizado. Exemplo: {"status":"Pendente"}.""")]
+    [InlineData("contar_pedidos", """["hoje"]""", """Argumentos devem ser um objeto JSON. Exemplo: {"periodo":"tudo"}.""")]
+    [InlineData("contar_pedidos", """{"periodo":"personalizado"}""", """Período personalizado exige de e ate, no formato AAAA-MM-DD. Exemplo: {"periodo":"personalizado","de":"2026-12-01","ate":"2026-12-15"}. Sem datas, usar outro período, como {"periodo":"tudo"}.""")]
+    [InlineData("contar_pedidos", """{"periodo":"personalizado","de":"2026-12-01"}""", """Período personalizado exige de e ate, no formato AAAA-MM-DD. Exemplo: {"periodo":"personalizado","de":"2026-12-01","ate":"2026-12-15"}. Sem datas, usar outro período, como {"periodo":"tudo"}.""")]
+    [InlineData("contar_pedidos", """{"periodo":"personalizado","de":"01/12/2026","ate":"2026-12-10"}""", """Valor inválido em de. Use uma data no formato AAAA-MM-DD. Exemplo: {"periodo":"personalizado","de":"2026-12-01","ate":"2026-12-15"}.""")]
     [InlineData("contar_pedidos", """{"periodo":"personalizado","de":"2026-12-10","ate":"2026-12-01"}""", "Data de início depois da data de fim. Enviar de anterior ou igual a ate.")]
-    [InlineData("tempo_medio_aprovacao", """{"periodo":"hoje","status":"Finalizado"}""", "Campo status não existe nesta ferramenta.")]
-    [InlineData("listar_pedidos", """{"periodo":"hoje","limite":"dez"}""", "Valor inválido em limite. Use um número inteiro.")]
-    [InlineData("listar_pedidos", """{"periodo":"hoje","ordem":"alfabetica"}""", "Valor inválido em ordem. Use mais_recentes, mais_antigos, maior_valor, menor_valor.")]
-    [InlineData("ranking_produtos", """{"periodo":"hoje"}""", "Campo criterio é obrigatório.")]
-    [InlineData("apagar_pedidos", """{}""", "Ferramenta apagar_pedidos não existe.")]
+    [InlineData("tempo_medio_aprovacao", """{"periodo":"hoje","status":"Finalizado"}""", "Campo status não existe nesta ferramenta. Campos aceitos: periodo, de, ate.")]
+    [InlineData("listar_pedidos", """{"periodo":"hoje","limite":"dez"}""", """Valor inválido em limite. Use um número inteiro. Exemplo: {"limite":10}.""")]
+    [InlineData("listar_pedidos", """{"periodo":"hoje","ordem":"alfabetica"}""", """Valor inválido em ordem. Use mais_recentes, mais_antigos, maior_valor, menor_valor. Exemplo: {"ordem":"mais_recentes"}.""")]
+    [InlineData("ranking_produtos", """{"periodo":"hoje"}""", """Campo criterio é obrigatório. Use quantidade, valor. Exemplo: {"criterio":"quantidade"}.""")]
+    [InlineData("apagar_pedidos", """{}""", "Ferramenta apagar_pedidos não existe. Usar uma destas: contar_pedidos, somar_valor_pedidos, tempo_medio_aprovacao, listar_pedidos, ranking_produtos, ranking_clientes.")]
     public async Task Argumento_invalido_e_recusado_sem_consultar(string ferramenta, string argumentos, string mensagem)
     {
         var resultado = await _ferramentas.ExecutarAsync(
@@ -162,6 +163,63 @@ public sealed class FerramentasDeAnaliseTests
 
         _consulta.StatusPedido.ShouldBeNull();
         _consulta.IntervaloPedido.ShouldBe(Intervalo.Tudo);
+    }
+
+    // A falha real de 17/12/2026: o modelo mandou datas junto com "tudo", a ferramenta recusou e ele repetiu
+    // a chamada até desistir. Fora do personalizado, o nome do período decide e as datas nem são conferidas.
+    [Theory]
+    [InlineData("""{"periodo":"tudo","status":"Pendente","de":"2026-01-01","ate":"2026-12-17"}""")]
+    [InlineData("""{"periodo":"tudo","status":"Pendente","de":"01/01/2026","ate":"ontem"}""")]
+    [InlineData("""{"periodo":"tudo","status":"Pendente","ate":"2026-12-17"}""")]
+    public async Task Datas_fora_do_periodo_personalizado_sao_ignoradas(string argumentos)
+    {
+        var resultado = await ExecutarAsync("contar_pedidos", argumentos);
+
+        resultado.GetRawText().ShouldBe("""{"quantidade":12}""");
+        _consulta.StatusPedido.ShouldBe(StatusDoPedido.Pendente);
+        _consulta.IntervaloPedido.ShouldBe(Intervalo.Tudo);
+    }
+
+    [Fact]
+    public async Task Datas_com_periodo_pelo_nome_nao_mudam_o_intervalo_do_nome()
+    {
+        await ExecutarAsync("somar_valor_pedidos", """{"periodo":"hoje","de":"2026-01-01","ate":"2026-03-01"}""");
+
+        _consulta.IntervaloPedido.ShouldNotBeNull().De.ShouldBe(Hoje);
+        _consulta.IntervaloPedido.Ate.ShouldBe(Hoje);
+    }
+
+    // Com strict, o opcional declarado antes do obrigatório não chega à ferramenta (visto com a chave em
+    // 17/12/2026: o status sumia e vinha um "ate" inventado). Toda ferramenta declara os obrigatórios antes.
+    [Fact]
+    public void Toda_ferramenta_declara_os_campos_obrigatorios_antes_dos_opcionais()
+    {
+        foreach (var definicao in _ferramentas.Definicoes)
+        {
+            var obrigatorios = definicao.Esquema.GetProperty("required").EnumerateArray().Select(campo => campo.GetString() ?? string.Empty).ToList();
+            var campos = definicao.Esquema.GetProperty("properties").EnumerateObject().Select(campo => campo.Name).ToList();
+
+            campos.Take(obrigatorios.Count).ShouldBe(obrigatorios, definicao.Nome);
+            campos.Skip(obrigatorios.Count).ShouldNotContain(campo => obrigatorios.Contains(campo), definicao.Nome);
+        }
+
+        _ferramentas.Definicoes.Single(definicao => definicao.Nome == "contar_pedidos").Esquema.GetProperty("properties")
+            .EnumerateObject().Select(campo => campo.Name).ShouldBe(["periodo", "status", "de", "ate"]);
+        _ferramentas.Definicoes.Single(definicao => definicao.Nome == "ranking_clientes").Esquema.GetProperty("properties")
+            .EnumerateObject().Select(campo => campo.Name).ShouldBe(["periodo", "criterio", "de", "ate", "limite"]);
+    }
+
+    // O schema diz ao modelo que as datas só valem no personalizado e como o status sai da pergunta.
+    [Fact]
+    public void Schema_diz_quando_as_datas_valem_e_como_escolher_o_status()
+    {
+        var campos = _ferramentas.Definicoes.Single(definicao => definicao.Nome == "contar_pedidos").Esquema.GetProperty("properties");
+
+        campos.GetProperty("de").GetProperty("description").GetString().ShouldBe(
+            "Primeiro dia, AAAA-MM-DD. Obrigatório com periodo personalizado; com os outros períodos, ignorado.");
+        campos.GetProperty("periodo").GetProperty("description").GetString().ShouldEndWith("Pergunta sem período usa tudo.");
+        campos.GetProperty("status").GetProperty("description").GetString().ShouldBe(
+            "Contar só os pedidos neste status. Sem status, conta todos. Pergunta sobre pedidos pendentes, em processamento ou finalizados envia Pendente, Processando ou Finalizado.");
     }
 
     [Fact]

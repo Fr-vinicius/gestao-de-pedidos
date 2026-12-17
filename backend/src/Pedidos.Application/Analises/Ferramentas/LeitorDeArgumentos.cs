@@ -24,13 +24,11 @@ public sealed class LeitorDeArgumentos
             return;
         }
 
-        var aceitos = definicao.Esquema.GetProperty("properties").EnumerateObject()
-            .Select(campo => campo.Name)
-            .ToHashSet(StringComparer.Ordinal);
-        var desconhecido = argumentos.EnumerateObject().Select(campo => campo.Name).FirstOrDefault(nome => !aceitos.Contains(nome));
+        var aceitos = definicao.Esquema.GetProperty("properties").EnumerateObject().Select(campo => campo.Name).ToList();
+        var desconhecido = argumentos.EnumerateObject().Select(campo => campo.Name).FirstOrDefault(nome => !aceitos.Contains(nome, StringComparer.Ordinal));
         if (desconhecido is not null)
         {
-            Erro = ErrosDeArgumento.CampoDesconhecido(desconhecido);
+            Erro = ErrosDeArgumento.CampoDesconhecido(desconhecido, aceitos);
         }
     }
 
@@ -40,7 +38,8 @@ public sealed class LeitorDeArgumentos
     public T? Opcao<T>(string campo, IReadOnlyDictionary<string, T> opcoes, bool obrigatorio = false)
         where T : struct
     {
-        if (Ler(campo, obrigatorio) is not { } valor)
+        var aceitos = opcoes.Keys.ToList();
+        if (Ler(campo, obrigatorio ? ErrosDeArgumento.CampoObrigatorio(campo, aceitos) : null) is not { } valor)
         {
             return null;
         }
@@ -50,13 +49,13 @@ public sealed class LeitorDeArgumentos
             return opcao;
         }
 
-        return Recusar<T>(ErrosDeArgumento.ValorInvalido(campo, string.Join(", ", opcoes.Keys)));
+        return Recusar<T>(ErrosDeArgumento.OpcaoInvalida(campo, aceitos));
     }
 
     /// <summary>Um inteiro cortado na faixa aceita, qualquer que seja o número pedido. Ausente, o padrão.</summary>
     public int Inteiro(string campo, int padrao, int minimo, int maximo)
     {
-        if (Ler(campo, obrigatorio: false) is not { } valor)
+        if (Ler(campo, ausente: null) is not { } valor)
         {
             return padrao;
         }
@@ -66,13 +65,13 @@ public sealed class LeitorDeArgumentos
             return Math.Clamp(numero, minimo, maximo);
         }
 
-        Erro = ErrosDeArgumento.ValorInvalido(campo, "um número inteiro");
+        Erro = ErrosDeArgumento.InteiroInvalido(campo, padrao);
         return padrao;
     }
 
     public DateOnly? Data(string campo)
     {
-        if (Ler(campo, obrigatorio: false) is not { } valor)
+        if (Ler(campo, ausente: null) is not { } valor)
         {
             return null;
         }
@@ -83,15 +82,20 @@ public sealed class LeitorDeArgumentos
             return data;
         }
 
-        return Recusar<DateOnly>(ErrosDeArgumento.ValorInvalido(campo, "uma data no formato AAAA-MM-DD"));
+        return Recusar<DateOnly>(ErrosDeArgumento.DataInvalida(campo));
     }
 
-    /// <summary>O período obrigatório de toda ferramenta, já convertido em datas pelo calendário.</summary>
+    /// <summary>
+    /// O período obrigatório de toda ferramenta, já convertido em datas pelo calendário. As datas só são
+    /// lidas no personalizado: nos outros períodos o nome decide, e de e ate enviados junto são ignorados,
+    /// nem conferidos. Recusar ali fazia o modelo repetir a mesma chamada até desistir.
+    /// </summary>
     public Intervalo Periodo(CalendarioDeAnalise calendario)
     {
         var periodo = Opcao(CamposDeArgumento.Periodo, CamposDeArgumento.Periodos, obrigatorio: true);
-        var de = Data(CamposDeArgumento.De);
-        var ate = Data(CamposDeArgumento.Ate);
+        var personalizado = periodo == PeriodoDeAnalise.Personalizado;
+        var de = personalizado ? Data(CamposDeArgumento.De) : null;
+        var ate = personalizado ? Data(CamposDeArgumento.Ate) : null;
         if (Erro is not null || periodo is not { } escolhido)
         {
             return Intervalo.Tudo;
@@ -107,8 +111,9 @@ public sealed class LeitorDeArgumentos
         return intervalo.Valor;
     }
 
-    // Nulo vale como ausente: o modelo às vezes escreve o campo opcional com null em vez de omitir.
-    private JsonElement? Ler(string campo, bool obrigatorio)
+    // Nulo vale como ausente: o modelo às vezes escreve o campo opcional com null em vez de omitir. O
+    // campo obrigatório traz o erro da ausência, e o opcional, nenhum.
+    private JsonElement? Ler(string campo, ErroDeDominio? ausente)
     {
         if (Erro is not null)
         {
@@ -120,11 +125,7 @@ public sealed class LeitorDeArgumentos
             return valor;
         }
 
-        if (obrigatorio)
-        {
-            Erro = ErrosDeArgumento.CampoObrigatorio(campo);
-        }
-
+        Erro = ausente;
         return null;
     }
 

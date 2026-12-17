@@ -27,6 +27,9 @@ internal sealed class ConsultaDeAnalisesFalsa : IConsultaDeAnalises
 
     public CriterioDoRanking? CriterioPedido { get; private set; }
 
+    /// <summary>Quantas leituras rodaram, para provar que uma consulta repetida não vai ao banco.</summary>
+    public int Leituras { get; private set; }
+
     public Task<int> ContarAsync(StatusDoPedido? status, Intervalo intervalo, CancellationToken cancellationToken)
     {
         Guardar(status, intervalo);
@@ -95,6 +98,7 @@ internal sealed class ConsultaDeAnalisesFalsa : IConsultaDeAnalises
 
     private void Guardar(StatusDoPedido? status, Intervalo intervalo)
     {
+        Leituras++;
         StatusPedido = status;
         IntervaloPedido = intervalo;
     }

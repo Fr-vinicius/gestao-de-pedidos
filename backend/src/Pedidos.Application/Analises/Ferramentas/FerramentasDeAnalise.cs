@@ -38,7 +38,7 @@ public sealed class FerramentasDeAnalise
     {
         if (!_porNome.TryGetValue(pedido.Nome, out var ferramenta))
         {
-            return ErrosDeArgumento.FerramentaDesconhecida(pedido.Nome);
+            return ErrosDeArgumento.FerramentaDesconhecida(pedido.Nome, _porNome.Keys);
         }
 
         var resultado = await ferramenta.ExecutarAsync(pedido.Argumentos, cancellationToken);
