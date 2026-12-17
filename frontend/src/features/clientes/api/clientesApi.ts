@@ -3,13 +3,16 @@ import { z } from 'zod';
 import { http, totaisDaLista } from '@/shared/api/http';
 import type { components } from '@/shared/api/schema';
 import { type FalhaDoFormulario, falhaDoFormulario } from '@/shared/model/erroDaApi';
-import type { FiltroDaLista, PaginaDaLista } from '@/shared/model/filtroDaLista';
+import type { PaginaDaLista } from '@/shared/model/filtroDaLista';
+import { textoDaOrdem } from '@/shared/model/ordemDaLista';
 
 import {
   CAMPOS_DO_CLIENTE,
+  type CampoDeOrdemDeClientes,
   type CampoDoCliente,
   type Cliente,
   type DadosDoCliente,
+  type FiltroDeClientes,
 } from '../model/cliente';
 
 type ClienteResponse = components['schemas']['ClienteResponse'];
@@ -27,9 +30,17 @@ export interface BuscaDeClientes {
   busca?: string;
   /** O nome inteiro, comparado como a API compara (sem maiúsculas e espaços a mais). */
   nome?: string;
+  /** Campo e direção com os nomes da API, como `nome:asc`. */
+  ordem?: string;
   pagina?: number;
   tamanho: number;
 }
+
+const CAMPO_DA_ORDEM_NA_API: Record<CampoDeOrdemDeClientes, string> = {
+  nome: 'nome',
+  email: 'email',
+  data: 'criado_em',
+};
 
 export function clienteDeDto(dto: z.infer<typeof esquemaDoCliente>): Cliente {
   return { id: dto.id, nome: dto.nome, email: dto.email, criadoEm: new Date(dto.criado_em) };
@@ -45,7 +56,7 @@ export function falhaAoSalvarCliente(erro: unknown): FalhaDoFormulario<CampoDoCl
   return falhaDoFormulario(erro, CAMPOS_DO_CLIENTE);
 }
 
-function caminhoDaLista({ busca, nome, pagina, tamanho }: BuscaDeClientes): string {
+function caminhoDaLista({ busca, nome, ordem, pagina, tamanho }: BuscaDeClientes): string {
   const parametros = new URLSearchParams({ tamanho: String(tamanho) });
   if (pagina !== undefined) {
     parametros.set('pagina', String(pagina));
@@ -55,6 +66,9 @@ function caminhoDaLista({ busca, nome, pagina, tamanho }: BuscaDeClientes): stri
   }
   if (nome) {
     parametros.set('nome', nome);
+  }
+  if (ordem) {
+    parametros.set('ordem', ordem);
   }
   return `/customers?${parametros.toString()}`;
 }
@@ -70,9 +84,11 @@ export const clientesApi = {
   },
 
   /** Uma página da lista da tela, com os totais dos headers. */
-  async listarPagina({ busca, pagina, tamanho }: FiltroDaLista): Promise<PaginaDaLista<Cliente>> {
+  async listarPagina(filtro: FiltroDeClientes): Promise<PaginaDaLista<Cliente>> {
+    const { busca, pagina, tamanho } = filtro;
+    const ordem = textoDaOrdem(filtro.ordem, CAMPO_DA_ORDEM_NA_API);
     const { corpo, cabecalhos } = await http.getComCabecalhos(
-      caminhoDaLista({ busca, pagina, tamanho }),
+      caminhoDaLista({ busca, ordem, pagina, tamanho }),
     );
     return {
       itens: z.array(esquemaDoCliente).parse(corpo).map(clienteDeDto),

@@ -52,7 +52,7 @@ describe('produtosApi', () => {
     await expect(produtosApi.listar({ tamanho: 20 })).rejects.toThrow();
   });
 
-  it('a página da lista vai com busca, página e tamanho, e os totais vêm dos headers', async () => {
+  it('a página da lista vai com busca, ordem com o nome da API, página e tamanho, e os totais vêm dos headers', async () => {
     const urls: URL[] = [];
     servidor.use(
       rede.get('/api/products', ({ request }) => {
@@ -63,9 +63,16 @@ describe('produtosApi', () => {
       }),
     );
 
-    const pagina = await produtosApi.listarPagina({ busca: 'mar', pagina: 3, tamanho: 20 });
+    const pagina = await produtosApi.listarPagina({
+      busca: 'mar',
+      ordem: { campo: 'preco', direcao: 'desc' },
+      pagina: 3,
+      tamanho: 20,
+    });
 
-    expect(urls[0]?.searchParams.toString()).toBe('tamanho=20&pagina=3&busca=mar');
+    expect(urls[0]?.searchParams.toString()).toBe(
+      'tamanho=20&pagina=3&busca=mar&ordem=preco%3Adesc',
+    );
     expect(pagina).toEqual({ itens: [MODELO], total: 41, pagina: 3, tamanho: 20 });
   });
 

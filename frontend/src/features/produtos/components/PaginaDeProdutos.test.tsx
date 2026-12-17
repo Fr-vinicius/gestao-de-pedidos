@@ -133,6 +133,25 @@ async function pedirExclusao(usuario: UserEvent, nome: string) {
 }
 
 describe('lista de produtos', () => {
+  it('título com "Novo produto" na mesma linha, a busca embaixo e a tabela com as colunas do cadastro', async () => {
+    servirProdutos();
+    renderizar();
+
+    const titulo = await screen.findByRole('heading', { level: 1, name: 'Produtos' });
+    const cabecalho = titulo.closest('header') as HTMLElement;
+    expect(within(cabecalho).getByRole('button', { name: 'Novo produto' })).toBeInTheDocument();
+    expect(cabecalho).not.toContainElement(
+      screen.getByRole('searchbox', { name: 'Buscar produto por nome' }),
+    );
+    expect(await screen.findByText('2 produtos')).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map((coluna) => coluna.textContent)).toEqual([
+      'Nome',
+      'Preço',
+      'Cadastrado em',
+      'Ações',
+    ]);
+  });
+
   it('mostra nome, preço em reais à direita e as ações com o nome', async () => {
     servirProdutos();
     renderizar();
@@ -169,6 +188,30 @@ describe('lista de produtos', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar produto por nome' }), 'te');
     await waitFor(() => expect(router.state.location.search).toBe('?busca=te'));
     expect(await screen.findByText('Nenhum produto encontrado para "te".')).toBeInTheDocument();
+  });
+
+  it('a ordem pela coluna fica na URL, volta à primeira página e inverte no segundo clique', async () => {
+    const { consultas } = servirProdutos();
+    const { router } = renderizar('/produtos?pagina=2&busca=e');
+    await screen.findByText('2 produtos');
+    expect(consultas[0]?.searchParams.get('ordem')).toBe('nome:asc');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Preço' }));
+    expect(router.state.location.search).toBe('?busca=e&ordem=preco%3Adesc');
+    expect(screen.getByRole('columnheader', { name: 'Preço' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
+    await waitFor(() => expect(consultas.at(-1)?.searchParams.get('ordem')).toBe('preco:desc'));
+    expect(consultas.at(-1)?.searchParams.get('pagina')).toBe('1');
+    expect(consultas.at(-1)?.searchParams.get('busca')).toBe('e');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Preço' }));
+    expect(router.state.location.search).toBe('?busca=e&ordem=preco%3Aasc');
+    await waitFor(() => expect(consultas.at(-1)?.searchParams.get('ordem')).toBe('preco:asc'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrado em' }));
+    await waitFor(() => expect(consultas.at(-1)?.searchParams.get('ordem')).toBe('criado_em:desc'));
   });
 
   it('erro na lista aparece no bloco da lista, com tentar novamente', async () => {

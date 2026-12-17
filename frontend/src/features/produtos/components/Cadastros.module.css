@@ -1,7 +1,8 @@
+/* Busca e lista um embaixo do outro, com 20px entre eles, como o resto das listas. */
 .conteudo {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
   animation: aparecer var(--duracao-curta) var(--curva-saida);
 }
 
@@ -11,8 +12,9 @@
   }
 }
 
+/* O alerta do modal segue o recuo do bloco de campos. */
 .alerta {
-  padding: var(--space-4) var(--space-4) 0;
+  padding: var(--space-5) var(--space-5) 0;
 }
 
 /* Nome longo não alarga a coluna sem fim: corta com reticências e o title mostra o texto todo. */
@@ -22,9 +24,20 @@
   text-overflow: ellipsis;
 }
 
+/* O nome é o que identifica a linha: um peso acima do resto. */
+.nome {
+  composes: texto;
+  font-weight: var(--weight-medium);
+}
+
+/* O que diferencia homônimos (preço, data) fica em muted, um tom abaixo do nome. */
+.secundario {
+  color: var(--muted);
+}
+
 @media (min-width: 768px) {
-  .alerta {
-    padding: var(--space-6) var(--space-6) 0;
+  .busca {
+    max-width: 280px;
   }
 
   .texto {

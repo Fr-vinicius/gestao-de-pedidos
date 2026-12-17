@@ -3,12 +3,15 @@ import { z } from 'zod';
 import { http, totaisDaLista } from '@/shared/api/http';
 import type { components } from '@/shared/api/schema';
 import { type FalhaDoFormulario, falhaDoFormulario } from '@/shared/model/erroDaApi';
-import type { FiltroDaLista, PaginaDaLista } from '@/shared/model/filtroDaLista';
+import type { PaginaDaLista } from '@/shared/model/filtroDaLista';
+import { textoDaOrdem } from '@/shared/model/ordemDaLista';
 
 import {
   CAMPOS_DO_PRODUTO,
+  type CampoDeOrdemDeProdutos,
   type CampoDoProduto,
   type DadosDoProduto,
+  type FiltroDeProdutos,
   type Produto,
 } from '../model/produto';
 
@@ -27,9 +30,17 @@ export interface BuscaDeProdutos {
   busca?: string;
   /** O nome inteiro, comparado como a API compara (sem maiúsculas e espaços a mais). */
   nome?: string;
+  /** Campo e direção com os nomes da API, como `nome:asc`. */
+  ordem?: string;
   pagina?: number;
   tamanho: number;
 }
+
+const CAMPO_DA_ORDEM_NA_API: Record<CampoDeOrdemDeProdutos, string> = {
+  nome: 'nome',
+  preco: 'preco',
+  data: 'criado_em',
+};
 
 export function produtoDeDto(dto: z.infer<typeof esquemaDoProduto>): Produto {
   return { id: dto.id, nome: dto.nome, preco: dto.preco, criadoEm: new Date(dto.criado_em) };
@@ -45,7 +56,7 @@ export function falhaAoSalvarProduto(erro: unknown): FalhaDoFormulario<CampoDoPr
   return falhaDoFormulario(erro, CAMPOS_DO_PRODUTO);
 }
 
-function caminhoDaLista({ busca, nome, pagina, tamanho }: BuscaDeProdutos): string {
+function caminhoDaLista({ busca, nome, ordem, pagina, tamanho }: BuscaDeProdutos): string {
   const parametros = new URLSearchParams({ tamanho: String(tamanho) });
   if (pagina !== undefined) {
     parametros.set('pagina', String(pagina));
@@ -55,6 +66,9 @@ function caminhoDaLista({ busca, nome, pagina, tamanho }: BuscaDeProdutos): stri
   }
   if (nome) {
     parametros.set('nome', nome);
+  }
+  if (ordem) {
+    parametros.set('ordem', ordem);
   }
   return `/products?${parametros.toString()}`;
 }
@@ -70,9 +84,11 @@ export const produtosApi = {
   },
 
   /** Uma página da lista da tela, com os totais dos headers. */
-  async listarPagina({ busca, pagina, tamanho }: FiltroDaLista): Promise<PaginaDaLista<Produto>> {
+  async listarPagina(filtro: FiltroDeProdutos): Promise<PaginaDaLista<Produto>> {
+    const { busca, pagina, tamanho } = filtro;
+    const ordem = textoDaOrdem(filtro.ordem, CAMPO_DA_ORDEM_NA_API);
     const { corpo, cabecalhos } = await http.getComCabecalhos(
-      caminhoDaLista({ busca, pagina, tamanho }),
+      caminhoDaLista({ busca, ordem, pagina, tamanho }),
     );
     return {
       itens: z.array(esquemaDoProduto).parse(corpo).map(produtoDeDto),

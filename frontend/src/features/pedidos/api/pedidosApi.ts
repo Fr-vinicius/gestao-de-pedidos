@@ -4,6 +4,7 @@ import { http, totaisDaLista } from '@/shared/api/http';
 import type { components } from '@/shared/api/schema';
 import { abrirStream, type SituacaoDoStream } from '@/shared/api/sse';
 import { ErroDaApi, textoDoErro } from '@/shared/model/erroDaApi';
+import { textoDaOrdem } from '@/shared/model/ordemDaLista';
 
 import type { CampoDeOrdem, FiltroDePedidos } from '../model/filtro';
 import type { CampoDoNovoPedido, FalhaAoCriarPedido, NovoPedido } from '../model/novoPedido';
@@ -109,7 +110,7 @@ export function caminhoDaLista(filtro: FiltroDePedidos): string {
   const parametros = new URLSearchParams({
     pagina: String(filtro.pagina),
     tamanho: String(filtro.tamanho),
-    ordem: `${CAMPO_DA_ORDEM_NA_API[filtro.ordem.campo]}:${filtro.ordem.direcao}`,
+    ordem: textoDaOrdem(filtro.ordem, CAMPO_DA_ORDEM_NA_API),
   });
   if (filtro.status) {
     parametros.set('status', filtro.status);
