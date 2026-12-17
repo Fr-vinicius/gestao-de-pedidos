@@ -367,7 +367,6 @@ broker em `docs/RABBITMQ.md` e a integração com a IA em `docs/CLAUDE-API.md`.
 | Testes do backend | xUnit, Shouldly, NetArchTest, Testcontainers e Verify | Unidade, arquitetura, integração com Postgres e RabbitMQ reais e descartáveis, e golden tests. |
 | Testes do frontend | Vitest, Testing Library, MSW e Playwright | Componentes contra a API simulada e ponta a ponta contra o compose. |
 | Qualidade | `.editorconfig` com warnings como erro; ESLint com `eslint-plugin-boundaries` e Prettier | O build do backend e o lint do frontend falham com qualquer aviso. |
-| Pipeline | Azure Pipelines | O mesmo gate da máquina, mais o ponta a ponta com o compose. |
 
 ---
 
@@ -444,14 +443,6 @@ A suíte cria as próprias contas (`e2e-…@pedidos.test`) e roda contra http://
 falha, o trace fica em `frontend/test-results`. O módulo de perguntas fica de fora, para nenhum teste
 chamar a Claude API.
 
-### Pipeline
-
-`azure-pipelines.yml` roda em pull request para a `main` e em push na `main`: primeiro o
-`npm run verify`; se passar, sobe o compose a partir do `.env.example`, roda o ponta a ponta e guarda o
-relatório e os logs como artefatos em caso de falha. O arquivo está no repositório e precisa ser ligado
-uma vez no Azure DevOps (Pipelines, novo pipeline apontando para o `azure-pipelines.yml`, com uma
-conexão de serviço com o GitHub). Até essa ligação, o gate roda pelo `npm run verify`.
-
 ---
 
 ## Decisões e limitações conhecidas
@@ -472,7 +463,6 @@ conexão de serviço com o GitHub). Até essa ligação, o gate roda pelo `npm r
   pagamento) recebe a resposta de que o dado não está disponível, sem número.
 - O Nginx resolve o endereço da API na subida. Depois de recriar só a API (`docker compose up -d api`),
   reiniciar também o frontend (`docker compose restart frontend`).
-- O pipeline ainda precisa ser ligado no Azure DevOps (ver "Pipeline").
 - Os valores do `.env.example` são de desenvolvimento local. Fora da própria máquina, trocar todas as
   senhas e a `JWT_SIGNING_KEY`.
 
@@ -481,7 +471,7 @@ conexão de serviço com o GitHub). Até essa ligação, o gate roda pelo `npm r
 ## Estrutura e documentação
 
 ```
-docker-compose.yml   .env.example   azure-pipelines.yml   package.json (scripts do gate)
+docker-compose.yml   .env.example   package.json (scripts do gate)
 backend/
   Pedidos.sln
   src/

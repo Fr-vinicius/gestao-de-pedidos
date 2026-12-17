@@ -167,7 +167,6 @@ responde **404**, nunca 403.
 CLAUDE.md  README.md  .editorconfig
 package.json              scripts do gate (não há dependência na raiz)
 docker-compose.yml  .env.example
-azure-pipelines.yml       o gate e o ponta a ponta em pull request para a main
 docs/                     API, ARQUITETURA, RABBITMQ, CLAUDE-API (DESAFIO e GUIA-DE-ENGENHARIA: locais, fora do git)
 scripts/                  verify.mjs, dotnet-test.mjs, changed-files.mjs, api-dev.mjs
 infra/postgres/init/      criação dos usuários do banco
@@ -381,7 +380,7 @@ a partir da `main` atualizada.
 `feat/clientes-produtos` → `feat/pedidos-api` → `feat/mensageria-worker` → `feat/tempo-real` →
 `feat/frontend-base` → `feat/frontend-pedidos` → `feat/frontend-cadastros` →
 `feat/observabilidade` → `test/golden-integracao` → `feat/ia-perguntas` → `test/e2e-playwright` →
-`ci/azure-pipelines` → `docs/readme-entrega`
+`docs/readme-entrega`
 
 Dentro de uma fase, a ordem com dependência é: domínio, aplicação, infraestrutura (com a migration),
 API ou worker, contrato em `docs/API.md`, frontend. Nada entra numa fase que pertença a outra.
