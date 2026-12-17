@@ -167,6 +167,7 @@ responde **404**, nunca 403.
 CLAUDE.md  README.md  .editorconfig
 package.json              scripts do gate (não há dependência na raiz)
 docker-compose.yml  .env.example
+azure-pipelines.yml       o gate e o ponta a ponta em pull request para a main
 docs/                     API, ARQUITETURA, RABBITMQ, CLAUDE-API (DESAFIO e GUIA-DE-ENGENHARIA: locais, fora do git)
 scripts/                  verify.mjs, dotnet-test.mjs, changed-files.mjs, api-dev.mjs
 infra/postgres/init/      criação dos usuários do banco

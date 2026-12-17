@@ -695,6 +695,15 @@ Testes de arquitetura obrigatórios:
 
 Comandos: `npm run verify` na raiz roda tudo. Só o backend: `dotnet test` dentro de `backend/`. Só o frontend: `npm test` dentro de `frontend/`. Ponta a ponta: `npm run e2e`, com o compose de pé (`docker compose up --build --wait`); fica fora do `npm run verify`, que roda sem o compose.
 
+### Pipeline
+
+`azure-pipelines.yml` roda em pull request para a `main` e em push na `main`, num agente Linux hospedado pela Microsoft, em duas etapas:
+
+1. Gate: o .NET do `global.json`, Node 22, `npm ci` no frontend e `npm run verify`. Integração e golden usam o Docker do agente pelo Testcontainers.
+2. Ponta a ponta, só se o gate passou: o `.env` sai do `.env.example` (a chave do provedor de IA fica vazia, então nenhum teste chama a Claude API), `docker compose up --build --wait`, Chromium do Playwright e `npm run e2e`. Em falha, o relatório do Playwright e os logs do compose ficam como artefatos da execução. O compose é derrubado no fim, com os volumes.
+
+O pipeline é ligado ao repositório no Azure DevOps (Pipelines, novo pipeline apontando para o `azure-pipelines.yml`). Para os pull requests do GitHub, a ligação usa uma conexão de serviço com o GitHub.
+
 ### Ponta a ponta
 
 Ficam em `frontend/e2e` e rodam no Chromium contra `http://localhost:8080` (`E2E_BASE_URL` troca o endereço). São dois testes, um por largura de tela:
