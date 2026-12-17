@@ -1,5 +1,6 @@
 using System.Text;
 using Argon;
+using Pedidos.Application.Analises;
 using Pedidos.IntegrationTests.Suporte;
 
 namespace Pedidos.GoldenTests.Formato;
@@ -56,6 +57,45 @@ internal static class GravacaoExtensions
             cabecalho => cabecalho.Key,
             cabecalho => cabecalho.Value is byte[] texto ? Encoding.UTF8.GetString(texto) : cabecalho.Value),
         corpo = Json(mensagem.Corpo),
+    };
+
+    /// <summary>
+    /// A conversa que o modelo falso recebeu: as instruções e as ferramentas da primeira chamada e, em cada
+    /// volta, o prazo, os resultados que chegaram e o que o modelo devolveu.
+    /// </summary>
+    public static object Gravar(this ConversaDeRoteiro conversa) => new
+    {
+        sistema = conversa.Instrucoes.Sistema,
+        ferramentas = conversa.Instrucoes.Ferramentas.Select(ferramenta => new
+        {
+            nome = ferramenta.Nome,
+            descricao = ferramenta.Descricao,
+            esquema = Json(ferramenta.Esquema.GetRawText()),
+        }),
+        pergunta = conversa.Instrucoes.Pergunta,
+        voltas = conversa.Voltas.Select(volta => new
+        {
+            prazo_em_segundos = volta.Prazo.TotalSeconds,
+            recebido = volta.Recebido.Select(resultado => new
+            {
+                id = resultado.Id,
+                conteudo = Json(resultado.Conteudo),
+                com_erro = resultado.ComErro,
+            }),
+            devolvido = volta.Devolvido.Falhou ? new { erro = volta.Devolvido.Erro.Codigo } : Gravar(volta.Devolvido.Valor),
+        }),
+    };
+
+    private static object Gravar(VoltaDoModelo volta) => new
+    {
+        fim = volta.Fim.ToString(),
+        texto = volta.Texto,
+        ferramentas_pedidas = volta.PedidosDeFerramenta.Select(pedido => new
+        {
+            id = pedido.Id,
+            nome = pedido.Nome,
+            argumentos = Json(pedido.Argumentos.GetRawText()),
+        }),
     };
 
     // O número fica como veio ("249.90", e não 249.9): o contrato promete duas casas.
