@@ -95,9 +95,9 @@ sobe o Vite em http://localhost:5173, com proxy de `/api` para a API. O worker c
 5. No Aspire Dashboard (http://localhost:18888), em **Traces**, abrir o `POST orders` do recurso
    `pedidos-api`: o mesmo trace mostra as gravações, a publicação, o consumo no `pedidos-worker`, as duas
    transições com a espera de 5 segundos entre elas e a entrega dos avisos à API. Toda resposta de erro
-   traz `trace_id`; o segundo bloco dele é o trace id que se busca no painel.
+   traz `trace_id`, que é o id que se busca no painel.
 6. No painel do RabbitMQ, em **Queues and Streams**: `pedidos.processamento` (quorum, com o worker
-   consumindo), as filas `retry.5s`, `retry.15s` e `retry.45s`, a DLQ `pedidos.processamento.dlq` e a
+   consumindo), as filas `pedidos.processamento.retry.5s`, `.15s` e `.45s`, a DLQ `pedidos.processamento.dlq` e a
    fila exclusiva da API para os avisos de status. Para ver o retry, criar um pedido e, durante os 5
    segundos de espera, rodar `docker compose stop postgres`: a mensagem passa pelas filas de retry e, se
    o banco não voltar em cerca de 65 segundos, termina na DLQ com os headers `tentativas` e `motivo`.
@@ -253,8 +253,7 @@ Catálogo, Clientes, Identidade e Análises (perguntas, só leitura).
 Todo dado de negócio pertence a uma conta, e o `conta_id` sai só do token. Três camadas, e qualquer uma
 sozinha impede o vazamento:
 
-1. Aplicação: query filter global do EF Core e interceptor que preenche e confere o `conta_id` em toda
-   gravação.
+1. Aplicação: query filter global do EF Core e interceptor que confere o `conta_id` em toda gravação.
 2. Modelo: chaves estrangeiras compostas com `conta_id` (um pedido não aponta para cliente de outra
    conta).
 3. Banco: Row Level Security com `FORCE`, e a API e o worker conectados com um usuário sem `BYPASSRLS`.
@@ -320,7 +319,7 @@ broker em `docs/RABBITMQ.md` e a integração com a IA em `docs/CLAUDE-API.md`.
 | Infraestrutura | Docker Compose e Nginx | Um comando sobe tudo, com healthchecks e ordem de subida. O Nginx serve o frontend e faz o proxy de `/api` na mesma origem: cookie primário e sem CORS. |
 | Administração do banco | Adminer | Leve, um contêiner só. |
 | Observabilidade | OpenTelemetry com Aspire Dashboard | Traces, métricas e logs por OTLP, num painel só. O traceparent viaja no outbox e nos headers da mensagem. |
-| IA | Claude API pelo SDK oficial `Anthropic` para C#, com tool calling | SDK oficial em C# e ferramentas com schema estrito: o modelo escolhe a consulta, e o servidor executa só leitura, na conta do token. Modelo configurável. |
+| IA | Claude API pelo SDK oficial `Anthropic` para C#, com tool calling, modelo `claude-haiku-5-5` | SDK oficial em C# e ferramentas com schema estrito: o modelo escolhe a consulta, e o servidor executa só leitura, na conta do token. Haiku 5.5 por padrão: na validação com a chave real, acertou o mesmo que Sonnet e Opus, com menor tempo e custo. Modelo configurável. |
 | Testes do backend | xUnit, Shouldly, NetArchTest, Testcontainers e Verify | Unidade, arquitetura, integração com Postgres e RabbitMQ reais e descartáveis, e golden tests. |
 | Testes do frontend | Vitest, Testing Library, MSW e Playwright | Componentes contra a API simulada e ponta a ponta contra o compose. |
 | Qualidade | `.editorconfig` com warnings como erro; ESLint com `eslint-plugin-boundaries` e Prettier | O build do backend e o lint do frontend falham com qualquer aviso. |
@@ -377,11 +376,11 @@ fim imprime "Gate verde." ou os passos que falharam.
 | tipo | ferramenta | o que cobre | testes |
 |---|---|---|---|
 | Domínio | xUnit e Shouldly | transições válidas, inválidas e repetidas, eventos, objetos de valor | 125 |
-| Aplicação | xUnit com repositórios e relógio falsos | casos de uso, pedido por nome ou por id, ferramentas e laço da IA com o modelo falso | 316 |
+| Aplicação | xUnit com repositórios e relógio falsos | casos de uso, pedido por nome ou por id, ferramentas e laço da IA com o modelo falso | 369 |
 | Arquitetura | NetArchTest | direção das dependências e isolamento entre contextos | 35 |
-| Integração | Testcontainers com Postgres e RabbitMQ reais | outbox na mesma transação, mensagem com CorrelationId e EventType, Pendente → Processando → Finalizado, mensagem duplicada, worker interrompido na espera, retry até a DLQ, idempotência da API, isolamento pela API, pelo RLS e pelo pool de conexões, login, refresh token, health checks com o broker fora, SSE e telemetria | 399 |
+| Integração | Testcontainers com Postgres e RabbitMQ reais | outbox na mesma transação, mensagem com CorrelationId e EventType, Pendente → Processando → Finalizado, mensagem duplicada, worker interrompido na espera, retry até a DLQ, idempotência da API, isolamento pela API, pelo RLS e pelo pool de conexões, login, refresh token, health checks com o broker fora, SSE e telemetria | 423 |
 | Golden | Verify | respostas JSON da API, histórico com as três mensagens publicadas, evento do stream e fluxo da IA com o modelo falso | 15 |
-| Frontend | Vitest, Testing Library e MSW | regras de status, schemas, formatadores, cliente HTTP com renovação do token, SSE e fallback, telas e componentes | 366 |
+| Frontend | Vitest, Testing Library e MSW | regras de status, schemas, formatadores, cliente HTTP com renovação do token, SSE e fallback, telas e componentes | 391 |
 | Ponta a ponta | Playwright | cadastro, login, pedido até Finalizado com aviso e histórico, segunda conta sem ver o pedido; em 1440 px e em 390 px | 2 |
 
 Contagens da execução de 17/12/2026, com o gate verde. Nos testes da mensageria nada espera o tempo de
@@ -425,6 +424,10 @@ conexão de serviço com o GitHub). Até essa ligação, o gate roda pelo `npm r
 - Os avisos de status são só de tela. Se o broker reinicia, um aviso publicado antes de a fila da API
   ser recriada se perde, e a tela acerta o status na consulta seguinte.
 - Os pedidos de demonstração nascem Finalizado e não passam pelo outbox nem pelo worker.
+- O assistente responde só o que as seis ferramentas cobrem. Pergunta fora disso (lucro, forma de
+  pagamento) recebe a resposta de que o dado não está disponível, sem número.
+- O Nginx resolve o endereço da API na subida. Depois de recriar só a API (`docker compose up -d api`),
+  reiniciar também o frontend (`docker compose restart frontend`).
 - O pipeline ainda precisa ser ligado no Azure DevOps (ver "Pipeline").
 - Os valores do `.env.example` são de desenvolvimento local. Fora da própria máquina, trocar todas as
   senhas e a `JWT_SIGNING_KEY`.
@@ -462,5 +465,5 @@ docs/                        documentação
 | `docs/API.md` | contrato da API: rotas, formatos, erros, login, idempotência, tempo real, perguntas e mensagens |
 | `docs/ARQUITETURA.md` | decisões, DDD, modelo de dados, isolamento, mensageria, worker, observabilidade e testes |
 | `docs/RABBITMQ.md` | topologia, retry, DLQ e como ver tudo no painel |
-| `docs/CLAUDE-API.md` | integração com a Claude API e o que falta validar com a chave |
+| `docs/CLAUDE-API.md` | integração com a Claude API, perfil por modelo e a validação com a chave real |
 | `CLAUDE.md` | regras de trabalho do projeto |
