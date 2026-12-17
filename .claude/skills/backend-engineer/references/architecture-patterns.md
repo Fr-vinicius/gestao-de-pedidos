@@ -89,7 +89,6 @@ escolhe status: devolve o erro, e o conversor único em `Middlewares` olha o `Ti
 | Recurso inexistente **ou de outra conta** | 404 | ProblemDetails |
 | Mesma chave de idempotência ainda em andamento; excluir cliente ou produto que tem pedido | 409 | ProblemDetails |
 | Mesma chave com corpo diferente; regra de negócio violada | 422 | ProblemDetails |
-| Pedido em texto com mais de um cadastro de mesmo nome | 422 | ProblemDetails com `campo` e `candidatos` |
 | Rate limit | 429 com `Retry-After` | ProblemDetails |
 | Módulo de perguntas desligado ou provedor fora | 503 | ProblemDetails |
 

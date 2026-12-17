@@ -15,7 +15,7 @@ automatizado (Vitest com Testing Library e MSW). A matriz "mudou X, exige teste 
 
 ## Campos de texto (`TextField`)
 
-Rótulo sempre visível acima. Asterisco em `--danger` no obrigatório. Ajuda embaixo. Erro embaixo, em
+Rótulo sempre visível acima, sem asterisco (o obrigatório vai no `aria-required`). Ajuda embaixo. Erro embaixo, em
 `--danger`, ligado ao campo por `aria-describedby`, e só depois de sair do campo ou tentar enviar.
 Limite de caracteres respeitado (nome até 120). Espaços nas pontas removidos. Colar texto longo. No
 celular, texto de 16px para o navegador não dar zoom.
@@ -41,10 +41,13 @@ sem tecla: contar as requisições na aba de rede digitando devagar e depressa.
 
 ## Formulário de novo pedido
 
-- "Criar pedido" desativado até as seções obrigatórias estarem completas; durante o envio, "Criando…"
+- "Criar pedido" desativado até o formulário estar completo (texto digitado sem escolher conta como
+  preenchido); durante o envio, "Criando…"
   com spinner e sem segundo envio.
-- Ponto verde da seção acende quando ela está completa, também com texto digitado sem escolher; o
-  rodapé conta "1 de 2 seções completas". Título de seção sem legenda embaixo.
+- Sem título de seção, ponto de completo, contagem de seções, "* obrigatório" nem asterisco no
+  rótulo. Sem texto de aviso quando a busca do seletor não acha nada (a lista não abre).
+- Nome igual ao de um cadastro da lista, digitado sem escolher a sugestão, vai em texto (`cliente`,
+  não `cliente_id`) e cria um cadastro novo.
 - Duplo clique e novo envio depois de erro de rede usam a **mesma** `Idempotency-Key` (conferir na
   aba de rede).
 - Erro de validação da API cai no campo certo. Erro geral aparece no alerta do topo do card.
