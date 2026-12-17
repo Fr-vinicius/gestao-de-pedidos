@@ -1,43 +1,58 @@
-/* Login, cadastro e a espera da sessão: uma coluna de até 400px no centro da tela. */
+/* Login, cadastro e a espera da sessão: uma coluna de até 400px no centro do painel. */
 .pagina {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100dvh;
   padding: var(--space-6) var(--space-4);
+  background: var(--panel);
 }
 
 .coluna {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
   width: 100%;
   max-width: var(--form-max);
 }
 
+/* A mesma marca do menu lateral: o logo de 28px em accent-solid e o nome. */
 .marca {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
+  gap: var(--space-3);
   color: var(--ink);
+  font-size: var(--text-title-section);
   font-weight: var(--weight-strong);
+  line-height: var(--leading-title-section);
 }
 
-.marcaIcone {
-  color: var(--accent);
+.logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-logo);
+  height: var(--icon-logo);
+  border-radius: var(--radius-md);
+  background: var(--accent-solid);
+  color: var(--on-accent);
 }
 
+/* Card do design system: borda line, sem sombra em repouso. */
 .cartao {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-6) var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--card);
 }
 
 .titulo {
+  color: var(--ink);
   font-size: var(--text-title-page);
   font-weight: var(--weight-strong);
   line-height: var(--leading-title-page);
@@ -50,16 +65,20 @@
 }
 
 .envio {
-  margin-top: var(--space-2);
+  margin-top: var(--space-1);
 }
 
 .alternativa {
   color: var(--muted);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
   text-align: center;
 }
 
 .alternativa a {
+  color: var(--accent-strong);
   font-weight: var(--weight-medium);
+  text-underline-offset: 2px;
 }
 
 @media (min-width: 768px) {
