@@ -16,7 +16,7 @@
           "E-mail inválido. Use o formato nome@dominio.com."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "cadastro_sem_idempotency_key": {
@@ -29,7 +29,7 @@
       "title": "Header Idempotency-Key obrigatório. Enviar um UUID.",
       "status": 400,
       "codigo": "idempotencia.chave_obrigatoria",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "idempotency_key_com_outro_corpo": {
@@ -38,11 +38,11 @@
       "Content-Type": "application/problem+json"
     },
     "corpo": {
-      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.21",
       "title": "Idempotency-Key já usada em outra requisição. Gerar uma chave nova.",
       "status": 422,
       "codigo": "idempotencia.chave_reutilizada",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "lista_com_paginacao_invalida": {
@@ -62,7 +62,7 @@
           "Tamanho inválido. Use um número de 1 a 100."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "cliente_que_nao_existe": {
@@ -75,7 +75,7 @@
       "title": "Cliente não encontrado.",
       "status": 404,
       "codigo": "cliente.nao_encontrado",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "sem_token": {
@@ -87,7 +87,7 @@
       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
       "title": "Sessão ausente ou expirada. Entrar novamente para continuar.",
       "status": 401,
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   }
 }

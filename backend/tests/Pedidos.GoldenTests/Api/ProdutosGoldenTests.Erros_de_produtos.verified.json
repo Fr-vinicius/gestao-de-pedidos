@@ -16,7 +16,7 @@
           "Use no máximo duas casas decimais."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "cadastro_sem_preco": {
@@ -33,7 +33,7 @@
           "Campo obrigatório."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "alteracao_de_produto_que_nao_existe": {
@@ -46,7 +46,7 @@
       "title": "Produto não encontrado.",
       "status": 404,
       "codigo": "produto.nao_encontrado",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   }
 }

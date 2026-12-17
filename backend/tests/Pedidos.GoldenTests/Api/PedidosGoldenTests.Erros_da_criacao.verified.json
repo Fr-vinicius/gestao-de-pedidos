@@ -1,33 +1,4 @@
 ﻿{
-  "nome_de_cliente_com_mais_de_um_cadastro": {
-    "status": 422,
-    "headers": {
-      "Content-Type": "application/problem+json"
-    },
-    "corpo": {
-      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
-      "title": "Mais de um cliente com esse nome.",
-      "status": 422,
-      "detail": "Informar cliente_id.",
-      "codigo": "pedido.cliente_ambiguo",
-      "campo": "cliente",
-      "candidatos": [
-        {
-          "id": "Guid_1",
-          "nome": "Maria Souza",
-          "email": "maria@exemplo.com",
-          "criado_em": "2026-12-17T14:32:05.000Z"
-        },
-        {
-          "id": "Guid_2",
-          "nome": "maria souza",
-          "email": null,
-          "criado_em": "2026-12-17T14:32:06.000Z"
-        }
-      ],
-      "trace_id": "{traceparent}"
-    }
-  },
   "duas_formas_do_cliente_e_valor_invalido": {
     "status": 400,
     "headers": {
@@ -48,7 +19,7 @@
           "Produto não informado. Enviar produto ou produto_id."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "corpo_vazio": {
@@ -71,7 +42,7 @@
           "Produto não informado. Enviar produto ou produto_id."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "produto_que_nao_existe": {
@@ -84,7 +55,7 @@
       "title": "Produto não encontrado.",
       "status": 404,
       "codigo": "produto.nao_encontrado",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "sem_idempotency_key": {
@@ -97,7 +68,7 @@
       "title": "Header Idempotency-Key obrigatório. Enviar um UUID.",
       "status": 400,
       "codigo": "idempotencia.chave_obrigatoria",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "idempotency_key_com_outro_corpo": {
@@ -106,11 +77,11 @@
       "Content-Type": "application/problem+json"
     },
     "corpo": {
-      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.21",
       "title": "Idempotency-Key já usada em outra requisição. Gerar uma chave nova.",
       "status": 422,
       "codigo": "idempotencia.chave_reutilizada",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   }
 }

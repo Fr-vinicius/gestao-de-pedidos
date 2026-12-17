@@ -8,7 +8,7 @@
       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
       "title": "Recurso não encontrado.",
       "status": 404,
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "rota_que_nao_existe_sem_sessao": {
@@ -20,7 +20,7 @@
       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
       "title": "Sessão ausente ou expirada. Entrar novamente para continuar.",
       "status": 401,
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "id_que_nao_e_uuid": {
@@ -32,7 +32,7 @@
       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
       "title": "Recurso não encontrado.",
       "status": 404,
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "corpo_que_nao_e_json": {
@@ -44,7 +44,7 @@
       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
       "title": "Requisição inválida. Conferir o formato do corpo enviado.",
       "status": 400,
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   }
 }

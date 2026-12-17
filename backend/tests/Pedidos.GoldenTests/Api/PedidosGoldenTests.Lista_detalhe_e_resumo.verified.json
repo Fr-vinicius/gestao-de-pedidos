@@ -68,7 +68,7 @@
           "Ordem inválida. Use campo:direcao, com data_criacao, valor, cliente ou produto e asc ou desc."
         ]
       },
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "detalhe": {
@@ -104,7 +104,7 @@
       "title": "Pedido não encontrado.",
       "status": 404,
       "codigo": "pedido.nao_encontrado",
-      "trace_id": "{traceparent}"
+      "trace_id": "{trace_id}"
     }
   },
   "resumo": {
