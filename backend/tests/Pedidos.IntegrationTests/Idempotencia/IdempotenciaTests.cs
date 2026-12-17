@@ -95,10 +95,11 @@ public sealed class IdempotenciaTests(BancoFixture banco, ApiFactory fabrica) : 
             new { nome = "João Lima", email = "maria@exemplo.com" },
             chave);
 
-        await comOutroCorpo.DeveSerProblemaAsync(
+        var problema = await comOutroCorpo.DeveSerProblemaAsync(
             HttpStatusCode.UnprocessableEntity,
             "Idempotency-Key já usada em outra requisição. Gerar uma chave nova.",
             codigo: "idempotencia.chave_reutilizada");
+        problema.GetProperty("type").GetString().ShouldBe("https://tools.ietf.org/html/rfc9110#section-15.5.21");
         comOutroCorpo.Headers.Contains(ApiDeCadastrosExtensions.HeaderDeRepeticao).ShouldBeFalse();
 
         using var lista = await cliente.ObterAsync(Clientes, sessao.AccessToken);

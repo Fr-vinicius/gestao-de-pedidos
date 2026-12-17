@@ -41,7 +41,7 @@ internal static class GravacaoExtensions
         {
             status = (int)resposta.StatusCode,
             headers,
-            corpo = corpo.Length == 0 ? null : Json(corpo),
+            corpo = corpo.Length == 0 ? null : SemTraceId(Json(corpo)),
         };
     }
 
@@ -97,6 +97,18 @@ internal static class GravacaoExtensions
             argumentos = Json(pedido.Argumentos.GetRawText()),
         }),
     };
+
+    // O trace id do erro é aleatório e tem o formato de um Guid sem hífens: sem a troca, o Verify o
+    // numeraria junto com os ids (Guid_1, Guid_2...).
+    private static JToken SemTraceId(JToken corpo)
+    {
+        if (corpo is JObject problema && problema.ContainsKey("trace_id"))
+        {
+            problema["trace_id"] = "{trace_id}";
+        }
+
+        return corpo;
+    }
 
     // O número fica como veio ("249.90", e não 249.9): o contrato promete duas casas.
     private static JToken Json(string texto)
