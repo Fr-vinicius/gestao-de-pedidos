@@ -1,8 +1,15 @@
+/* Título à esquerda e a ação à direita na mesma linha; se não couberem, a ação desce. */
 .cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin-bottom: var(--space-6);
 }
 
 .titulo {
+  min-width: 0;
   color: var(--ink);
   font-size: var(--text-title-page);
   font-weight: var(--weight-strong);

@@ -16,7 +16,6 @@ function identidadeDaSessao({
   if (data) {
     return {
       estado: 'pronta',
-      conta: data.conta.nome,
       usuario: data.usuario.nome,
       email: data.usuario.email,
     };

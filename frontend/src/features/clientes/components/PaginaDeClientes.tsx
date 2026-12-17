@@ -5,7 +5,6 @@ import { useFiltroDaLista } from '@/shared/hooks/useFiltroDaLista';
 import { formatarNumero } from '@/shared/lib/formatadores';
 import { textoDoErro } from '@/shared/model/erroDaApi';
 import { ultimaPagina } from '@/shared/model/filtroDaLista';
-import { AcaoDaPagina } from '@/shared/ui/AppShell/AcaoDaPagina';
 import { Button } from '@/shared/ui/Button/Button';
 import { EmptyState } from '@/shared/ui/EmptyState/EmptyState';
 import { ListaPaginada } from '@/shared/ui/ListaPaginada/ListaPaginada';
@@ -57,12 +56,14 @@ export function PaginaDeClientes() {
 
   return (
     <>
-      <PageHeader titulo="Clientes" />
-      <AcaoDaPagina>
-        <Button icone={Plus} onClick={novo}>
-          Novo cliente
-        </Button>
-      </AcaoDaPagina>
+      <PageHeader
+        titulo="Clientes"
+        acao={
+          <Button icone={Plus} onClick={novo}>
+            Novo cliente
+          </Button>
+        }
+      />
 
       <div className={estilos.conteudo}>
         <SearchInput

@@ -1,28 +1,16 @@
-.conta,
 .usuario {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-}
-
-.conta {
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-}
-
-.usuario {
   padding: var(--space-1) var(--space-2);
 }
 
 .recolhido {
   justify-content: center;
   padding: 0;
-  border-color: transparent;
 }
 
-.iniciais,
 .avatar {
   display: inline-flex;
   flex: none;
@@ -30,25 +18,16 @@
   justify-content: center;
   width: var(--avatar);
   height: var(--avatar);
+  border-radius: 50%;
+  background: var(--accent-solid);
+  color: var(--on-accent);
   font-size: var(--text-caption);
   font-weight: var(--weight-strong);
   line-height: var(--leading-caption);
 }
 
-.iniciais {
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.vazio {
+.avatar.vazio {
   background: var(--sunken);
-}
-
-.avatar {
-  border-radius: 50%;
-  background: var(--accent-solid);
-  color: var(--on-accent);
 }
 
 .textos {
@@ -58,7 +37,7 @@
   min-width: 0;
 }
 
-.conta[aria-busy] .textos {
+.usuario[aria-busy] .textos {
   gap: var(--space-1);
 }
 

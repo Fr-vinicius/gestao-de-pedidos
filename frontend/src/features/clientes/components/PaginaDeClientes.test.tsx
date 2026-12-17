@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 import { renderizarRotas } from '@/shared/testes/renderizar';
 import { servidor, usarServidorDeTeste } from '@/shared/testes/servidor';
-import { TopbarDeTeste } from '@/shared/testes/topbar';
 
 import { PaginaDeClientes } from './PaginaDeClientes';
 
@@ -130,11 +129,7 @@ function renderizar(caminho = '/clientes') {
     [
       {
         path: '/clientes',
-        element: (
-          <TopbarDeTeste>
-            <PaginaDeClientes />
-          </TopbarDeTeste>
-        ),
+        element: <PaginaDeClientes />,
       },
     ],
     caminho,
@@ -246,20 +241,18 @@ describe('lista de clientes', () => {
 });
 
 describe('cadastro de cliente', () => {
-  it('abre com a seção Identificação sem legenda, e o salvar espera o nome', async () => {
+  it('abre só com os campos, sem título de seção nem contagem, e o salvar espera o nome', async () => {
     servirClientes();
     const usuario = userEvent.setup();
     renderizar();
 
     const modal = await abrirNovo(usuario);
 
-    const secao = within(modal).getByRole('region', { name: 'Identificação' });
-    expect(within(secao).getByRole('heading').nextElementSibling?.tagName).toBe('DIV');
+    expect(within(modal).queryByRole('region')).not.toBeInTheDocument();
+    expect(within(modal).queryByText(/seção completa|Identificação|obrigatório/)).toBeNull();
     expect(campoNome()).toHaveFocus();
-    expect(within(modal).getByText('0 de 1 seção completa')).toBeInTheDocument();
     expect(botaoSalvar()).toBeDisabled();
     await usuario.type(campoNome(), 'Beatriz Lima');
-    expect(within(modal).getByText('1 de 1 seção completa')).toBeInTheDocument();
     expect(botaoSalvar()).toBeEnabled();
   });
 

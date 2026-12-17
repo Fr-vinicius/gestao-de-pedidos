@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 import { renderizarRotas } from '@/shared/testes/renderizar';
 import { servidor, usarServidorDeTeste } from '@/shared/testes/servidor';
-import { TopbarDeTeste } from '@/shared/testes/topbar';
 
 import { PaginaDeProdutos } from './PaginaDeProdutos';
 
@@ -114,11 +113,7 @@ function renderizar(caminho = '/produtos') {
     [
       {
         path: '/produtos',
-        element: (
-          <TopbarDeTeste>
-            <PaginaDeProdutos />
-          </TopbarDeTeste>
-        ),
+        element: <PaginaDeProdutos />,
       },
     ],
     caminho,

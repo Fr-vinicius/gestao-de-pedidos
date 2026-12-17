@@ -42,7 +42,7 @@ function Cabecalho({ ordem, aoOrdenar }: Pick<TabelaDePedidosProps, 'ordem' | 'a
         <Th ocultarNoCelular ordenacao={ordenacao('produto')}>
           Produto
         </Th>
-        <Th alinhamento="direita" ordenacao={ordenacao('valor')}>
+        <Th ocultarNoCelular alinhamento="direita" ordenacao={ordenacao('valor')}>
           Valor
         </Th>
         <Th>Status</Th>
@@ -67,7 +67,7 @@ function Esqueleto() {
           {celula(<Skeleton largura="70%" />)}
           {celula(<Skeleton largura="80%" />)}
           {celula(<Skeleton largura="80%" />, true)}
-          {celula(<Skeleton largura="60%" />, false, true)}
+          {celula(<Skeleton largura="60%" />, true, true)}
           {celula(<Skeleton largura="70%" />)}
           {celula(<Skeleton largura="60%" />, true)}
         </Linha>
@@ -77,9 +77,9 @@ function Esqueleto() {
 }
 
 /**
- * A lista em tabela, em qualquer largura. No celular mostra pedido, cliente, valor e status, e rola
- * de lado dentro do próprio contêiner se precisar. A linha inteira abre o pedido; pelo teclado, o
- * link do número.
+ * A lista em tabela, em qualquer largura. No celular mostra pedido, cliente e status: com o valor, o
+ * selo do status não cabia em 390px e ficava cortado; o valor continua no detalhe. A linha inteira
+ * abre o pedido; pelo teclado, o link do número.
  */
 export function TabelaDePedidos({
   pedidos,
@@ -125,7 +125,9 @@ export function TabelaDePedidos({
               <Td ocultarNoCelular className={estilos.texto} title={pedido.produto}>
                 {pedido.produto}
               </Td>
-              <Td alinhamento="direita">{formatarMoeda(pedido.valor)}</Td>
+              <Td ocultarNoCelular alinhamento="direita">
+                {formatarMoeda(pedido.valor)}
+              </Td>
               <Td>
                 <SeloDeStatus status={pedido.status} />
               </Td>
