@@ -693,7 +693,16 @@ Testes de arquitetura obrigatórios:
 - Análises só lê (nenhuma porta de escrita nem agregado), e nenhum outro contexto depende dela.
 - No frontend, as regras de dependência entre pastas, entre funcionalidades e do `shared/` (eslint-plugin-boundaries).
 
-Comandos: `npm run verify` na raiz roda tudo. Só o backend: `dotnet test` dentro de `backend/`. Só o frontend: `npm test` dentro de `frontend/`. Ponta a ponta: `npm run e2e`, com o compose de pé.
+Comandos: `npm run verify` na raiz roda tudo. Só o backend: `dotnet test` dentro de `backend/`. Só o frontend: `npm test` dentro de `frontend/`. Ponta a ponta: `npm run e2e`, com o compose de pé (`docker compose up --build --wait`); fica fora do `npm run verify`, que roda sem o compose.
+
+### Ponta a ponta
+
+Ficam em `frontend/e2e` e rodam no Chromium contra `http://localhost:8080` (`E2E_BASE_URL` troca o endereço). São dois testes, um por largura de tela:
+
+- Desktop (1440 px): cadastro de conta nova pela tela, sair e entrar de novo, criar pedido com cliente e produto digitados, ver o pedido na lista antes de terminar, receber o aviso de Finalizado e ver a linha mudar sem recarregar a página, abrir o detalhe com o histórico Pendente, Processando e Finalizado, e uma segunda conta, em outra sessão do navegador, com a lista vazia e "Pedido não encontrado." no link direto do pedido da primeira.
+- Celular (390 px): o mesmo fluxo do pedido, com a conta criada pela API.
+
+Cada execução cria contas novas, com e-mail `e2e-…@pedidos.test` e senha gerada na hora, e não depende das contas de demonstração. Os testes rodam um de cada vez: as três contas da suíte cabem no limite de cadastro (3 por minuto por IP), e numa segunda execução dentro do mesmo minuto o teste espera o tempo do `Retry-After` do 429 e tenta de novo. O módulo de perguntas fica de fora: com a chave do provedor no `.env`, o teste chamaria a Claude API de verdade. Trace e captura só quando um teste falha, em `frontend/test-results`; o relatório HTML fica em `frontend/playwright-report`, os dois fora do git.
 
 ### Golden tests
 

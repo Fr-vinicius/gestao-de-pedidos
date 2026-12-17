@@ -34,6 +34,18 @@ npm --prefix frontend install
 npm run verify
 ```
 
+Ponta a ponta (Playwright), com o ambiente do compose de pé:
+
+```bash
+npm --prefix frontend exec -- playwright install chromium
+docker compose up --build --wait
+npm run e2e
+```
+
+A suíte cria as próprias contas, com e-mail `e2e-…@pedidos.test`, e roda contra
+`http://localhost:8080` (`E2E_BASE_URL` muda o endereço). O relatório fica em
+`frontend/playwright-report` e, quando um teste falha, o trace fica em `frontend/test-results`.
+
 ## Estrutura
 
 - `backend/`: solução .NET, com o código em `src/` e os testes em `tests/`.
