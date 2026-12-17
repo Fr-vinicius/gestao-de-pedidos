@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { delay, http as rede, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { formatarMoeda } from '@/shared/lib/formatadores';
 import { mesmoNome } from '@/shared/model/escolhaDeCadastro';
 import { servidor, usarServidorDeTeste } from '@/shared/testes/servidor';
 
@@ -102,14 +103,17 @@ async function digitar(usuario: UserEvent, campo: HTMLElement, texto: string) {
 }
 
 describe('novo pedido', () => {
-  it('abre só com os campos, sem seções, legenda nem contagem, e o botão desativado', async () => {
+  it('abre só com os campos e o resumo, sem seções, legenda nem contagem, e o botão desativado', async () => {
     servirCadastros();
     renderizarPedidos('/pedidos/novo');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Novo pedido' }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.getAllByRole('heading').map((titulo) => titulo.textContent)).toEqual([
+      'Novo pedido',
+      'Resumo',
+    ]);
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
     expect(screen.queryByText(/obrigatório|seç(ão|ões) completa/)).not.toBeInTheDocument();
     expect(campoCliente()).toHaveAttribute('aria-required', 'true');
@@ -401,6 +405,34 @@ describe('novo pedido', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Descartar pedido' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/clientes'));
+  });
+
+  it('o resumo ao lado acompanha o que é escolhido e digitado', async () => {
+    servirCadastros();
+    const usuario = userEvent.setup();
+    renderizarPedidos('/pedidos/novo');
+    const resumo = await screen.findByRole('complementary', { name: 'Resumo' });
+    const linhas = () =>
+      within(resumo)
+        .getAllByRole('definition')
+        .map((valor) => valor.textContent);
+
+    expect(linhas()).toEqual(['—', '—', '—']);
+    await preencherComCadastros(usuario);
+    expect(linhas()).toEqual(['Maria Souza', 'Curso de Excel', formatarMoeda(249.9)]);
+
+    await digitar(usuario, campoCliente(), 'Pedro Alves');
+    expect(linhas()).toEqual(['Pedro Alves', 'Curso de Excel', formatarMoeda(249.9)]);
+  });
+
+  it('o Fechar do cabeçalho sai como o Cancelar', async () => {
+    servirCadastros();
+    const usuario = userEvent.setup();
+    const { router } = renderizarPedidos('/pedidos/novo');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Fechar' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/pedidos'));
   });
 
   it('sair sem dados não pergunta', async () => {

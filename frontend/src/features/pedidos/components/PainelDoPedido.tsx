@@ -1,3 +1,4 @@
+import { Check, Clock, type LucideIcon, RefreshCw } from 'lucide-react';
 import { useOutletContext, useParams } from 'react-router';
 
 import { formatarData, formatarDataComSegundos, formatarMoeda } from '@/shared/lib/formatadores';
@@ -7,10 +8,22 @@ import { ErrorState } from '@/shared/ui/ErrorState/ErrorState';
 import { Skeleton } from '@/shared/ui/Skeleton/Skeleton';
 
 import { usePedido } from '../hooks/usePedidos';
-import { numeroDoPedido, type PedidoDetalhado, TOM_DO_STATUS } from '../model/pedido';
+import {
+  numeroDoPedido,
+  type PedidoDetalhado,
+  type StatusDoPedido,
+  TOM_DO_STATUS,
+} from '../model/pedido';
 import type { ContextoDaLista } from './PaginaDePedidos';
 import estilos from './PainelDoPedido.module.css';
 import { SeloDeStatus } from './SeloDeStatus';
+
+/** O ícone de cada passo do histórico: esperando, em processamento e concluído. */
+const ICONE_DO_STATUS: Record<StatusDoPedido, LucideIcon> = {
+  Pendente: Clock,
+  Processando: RefreshCw,
+  Finalizado: Check,
+};
 
 function Dados({ pedido }: { pedido: PedidoDetalhado }) {
   return (
@@ -43,18 +56,23 @@ function Dados({ pedido }: { pedido: PedidoDetalhado }) {
           Histórico de status
         </h3>
         <ol className={estilos.linhaDoTempo}>
-          {pedido.historico.map((alteracao) => (
-            <li key={alteracao.statusNovo} className={estilos.passo}>
-              <span
-                className={`${estilos.marca} ${estilos[TOM_DO_STATUS[alteracao.statusNovo]]}`}
-                aria-hidden="true"
-              />
-              <span className={estilos.status}>{alteracao.statusNovo}</span>
-              <time className={estilos.quando} dateTime={alteracao.ocorridoEm.toISOString()}>
-                {formatarDataComSegundos(alteracao.ocorridoEm)}
-              </time>
-            </li>
-          ))}
+          {pedido.historico.map((alteracao) => {
+            const Icone = ICONE_DO_STATUS[alteracao.statusNovo];
+            return (
+              <li key={alteracao.statusNovo} className={estilos.passo}>
+                <span
+                  className={`${estilos.marca} ${estilos[TOM_DO_STATUS[alteracao.statusNovo]]}`}
+                  aria-hidden="true"
+                >
+                  <Icone size={16} />
+                </span>
+                <span>{alteracao.statusNovo}</span>
+                <time className={estilos.quando} dateTime={alteracao.ocorridoEm.toISOString()}>
+                  {formatarDataComSegundos(alteracao.ocorridoEm)}
+                </time>
+              </li>
+            );
+          })}
         </ol>
       </section>
     </>

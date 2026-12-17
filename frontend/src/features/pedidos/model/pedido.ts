@@ -57,7 +57,7 @@ export function numeroDoPedido(id: string): string {
 /** O tom de cada status, nos selos, nos cards e nos avisos. O texto sempre acompanha. */
 export const TOM_DO_STATUS = {
   Pendente: 'warning',
-  Processando: 'accent',
+  Processando: 'info',
   Finalizado: 'success',
 } as const satisfies Record<StatusDoPedido, string>;
 

@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -47,7 +48,10 @@ function Cabecalho({ ordem, aoOrdenar }: Pick<TabelaDePedidosProps, 'ordem' | 'a
         </Th>
         <Th>Status</Th>
         <Th ocultarNoCelular ordenacao={ordenacao('data')}>
-          Data
+          Criado em
+        </Th>
+        <Th ocultarNoCelular>
+          <span className="visualmente-oculto">Abrir</span>
         </Th>
       </tr>
     </thead>
@@ -70,6 +74,7 @@ function Esqueleto() {
           {celula(<Skeleton largura="60%" />, true, true)}
           {celula(<Skeleton largura="70%" />)}
           {celula(<Skeleton largura="60%" />, true)}
+          {celula(null, true)}
         </Linha>
       ))}
     </tbody>
@@ -79,7 +84,7 @@ function Esqueleto() {
 /**
  * A lista em tabela, em qualquer largura. No celular mostra pedido, cliente e status: com o valor, o
  * selo do status não cabia em 390px e ficava cortado; o valor continua no detalhe. A linha inteira
- * abre o pedido; pelo teclado, o link do número.
+ * abre o pedido, e a seta no fim dela mostra isso; pelo teclado, o link do número.
  */
 export function TabelaDePedidos({
   pedidos,
@@ -119,10 +124,14 @@ export function TabelaDePedidos({
                   {numeroDoPedido(pedido.id)}
                 </Link>
               </Td>
-              <Td className={estilos.texto} title={pedido.cliente}>
+              <Td className={`${estilos.texto} ${estilos.cliente}`} title={pedido.cliente}>
                 {pedido.cliente}
               </Td>
-              <Td ocultarNoCelular className={estilos.texto} title={pedido.produto}>
+              <Td
+                ocultarNoCelular
+                className={`${estilos.texto} ${estilos.secundario}`}
+                title={pedido.produto}
+              >
                 {pedido.produto}
               </Td>
               <Td ocultarNoCelular alinhamento="direita">
@@ -131,13 +140,16 @@ export function TabelaDePedidos({
               <Td>
                 <SeloDeStatus status={pedido.status} />
               </Td>
-              <Td ocultarNoCelular>
+              <Td ocultarNoCelular className={estilos.secundario}>
                 <time
                   dateTime={pedido.dataCriacao.toISOString()}
                   title={formatarData(pedido.dataCriacao)}
                 >
                   {formatarDataRelativa(pedido.dataCriacao, agora)}
                 </time>
+              </Td>
+              <Td ocultarNoCelular className={estilos.abrir}>
+                <ChevronRight className={estilos.seta} size={16} aria-hidden="true" />
               </Td>
             </Linha>
           ))}

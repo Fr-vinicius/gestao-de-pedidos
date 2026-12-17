@@ -1,7 +1,7 @@
 .conteudo {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
   animation: aparecer var(--duracao-curta) var(--curva-saida);
 }
 
@@ -11,44 +11,17 @@
   }
 }
 
-/* Dois por linha no celular, os quatro numa linha a partir de 768px. */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.pontoPendente,
-.pontoProcessando,
-.pontoFinalizado {
-  flex: none;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: 50%;
-}
-
-.pontoPendente {
-  background: var(--warning);
-}
-
-.pontoProcessando {
-  background: var(--accent);
-}
-
-.pontoFinalizado {
-  background: var(--success);
-}
-
-.blocoComErro {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-}
-
+/* Busca e chips de status na mesma linha; no celular a busca ocupa a linha e os chips descem. */
 .filtros {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.busca {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 .numero {
@@ -71,14 +44,29 @@
   text-overflow: ellipsis;
 }
 
-@media (min-width: 768px) {
-  .cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
+.cliente {
+  font-weight: var(--weight-medium);
+}
 
-  .filtros {
-    grid-template-columns: minmax(0, 1fr) auto;
+/* Produto, data e a seta: o que acompanha o cliente fica em muted. */
+.secundario {
+  color: var(--muted);
+}
+
+.abrir {
+  width: var(--control-sm);
+  color: var(--muted);
+}
+
+.seta {
+  display: block;
+}
+
+@media (min-width: 768px) {
+  /* A busca tem a largura de um nome comprido, e os chips seguem ao lado. */
+  .busca {
+    flex: 0 1 280px;
+    min-width: 200px;
   }
 
   .numero {
