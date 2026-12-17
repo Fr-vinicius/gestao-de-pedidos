@@ -23,7 +23,7 @@ if (!head) {
 const FRONTS = [
   { name: 'back', test: (file) => file.startsWith('backend/') },
   { name: 'front', test: (file) => file.startsWith('frontend/') },
-  { name: 'infra', test: (file) => file.startsWith('infra/') || /^(docker-compose\.yml|azure-pipelines\.yml|\.dockerignore|\.env\.example)$/.test(file) },
+  { name: 'infra', test: (file) => file.startsWith('infra/') || /^(docker-compose\.yml|\.dockerignore|\.env\.example)$/.test(file) },
   { name: 'docs', test: (file) => file.startsWith('docs/') || file === 'README.md' },
   { name: '.claude', test: (file) => file.startsWith('.claude/') || file === 'CLAUDE.md' },
 ];
