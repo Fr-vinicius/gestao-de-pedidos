@@ -66,6 +66,7 @@ internal static class GravacaoExtensions
     public static object Gravar(this ConversaDeRoteiro conversa) => new
     {
         sistema = conversa.Instrucoes.Sistema,
+        contexto = conversa.Instrucoes.Contexto,
         ferramentas = conversa.Instrucoes.Ferramentas.Select(ferramenta => new
         {
             nome = ferramenta.Nome,
