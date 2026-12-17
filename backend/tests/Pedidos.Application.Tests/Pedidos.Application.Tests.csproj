@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- O mesmo modelo falso da integração e dos golden: um roteiro só, compilado aqui também em vez de copiado. -->
+    <Compile Include="..\Pedidos.IntegrationTests\Suporte\ModeloDeRoteiro.cs" Link="Analises\Suporte\ModeloDeRoteiro.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
