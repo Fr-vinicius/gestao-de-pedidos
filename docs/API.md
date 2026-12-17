@@ -13,10 +13,10 @@ Cada seção abaixo foi definida e revisada com o dono do projeto antes da imple
 | Exemplos de pedidos | 16/12/2026 (entrada do POST em texto ou por id); 17/12/2026 (texto sempre cadastra) | `POST /orders`, `GET /orders`, `GET /orders/{id}` e `GET /orders/summary`, com todas as regras; o detalhe está em "Decidido por padrão". A mensagem `OrderCreated` nasce no outbox e é publicada pelo publicador do outbox |
 | Middlewares e filtros | 15/12/2026 | tratamento de erro, autenticação, `ContaAtual`, rate limit e idempotência |
 | Login seguro | 15/12/2026 | as cinco rotas e todas as regras, e o seed das duas contas com clientes, produtos e pedidos |
-| Clientes e produtos | 16/12/2026 (rotas e exclusão); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato e paginação |
+| Clientes e produtos | 16/12/2026 (rotas e exclusão); 17/12/2026 (ordem das listas); o detalhe está em "Decidido por padrão" | as dez rotas, com busca, nome exato, ordem e paginação |
 | Idempotência na API | 15/12/2026 | filtro aplicado aos três POSTs que criam, com o `Location` repetido no reenvio, e a limpeza das chaves vencidas pelo worker, de hora em hora |
 | Tempo real | 15/12/2026; o detalhe está em "Decidido por padrão" | lado do servidor: `GET /orders/stream` com o evento `status`, keep-alive, fim pelo token vencido, limite de conexões e fila limitada por conexão. No navegador: leitura por `fetch` com o token, reconexão com espera crescente, aviso e consulta a cada 3 segundos enquanto o stream está fora |
-| Perguntas sobre os pedidos | 15/12/2026; o detalhe está em "Decidido por padrão" | `POST /analytics/ask` com as seis ferramentas de leitura, o laço escrito à mão (8 rodadas de ferramenta, 20 segundos), o limite de 10 perguntas por minuto por usuário, o 503 sem a chave e `GET /analytics/ask/status` para a tela saber antes da primeira pergunta. Testado com o modelo falso e com respostas gravadas da Claude API; a chamada de verdade ainda não foi feita (`docs/CLAUDE-API.md`, "O que validar na prática") |
+| Perguntas sobre os pedidos | 15/12/2026; o detalhe está em "Decidido por padrão" | `POST /analytics/ask` com as seis ferramentas de leitura, o laço escrito à mão (8 rodadas de ferramenta, 20 segundos), o limite de 10 perguntas por minuto por usuário, o 503 sem a chave e `GET /analytics/ask/status` para o assistente saber antes da primeira pergunta. Testado com o modelo falso e com respostas gravadas da Claude API; a chamada de verdade ainda não foi feita (`docs/CLAUDE-API.md`, "O que validar na prática") |
 | Mensagens na fila | 15/12/2026 | `OrderCreated` e `OrderStatusChanged` publicadas pelo outbox com as propriedades e os headers abaixo; a `OrderCreated` é consumida pelo worker, com retry e DLQ. A `OrderStatusChanged` é consumida pela API, numa fila exclusiva de cada instância, e repassada por SSE |
 
 Base: no navegador, `/api` (o Nginx remove o prefixo e repassa para a API, e o acrescenta de volta no `Location` das respostas). Direto na API, a raiz. JSON em tudo, menos em `GET /orders/stream` (`text/event-stream`).
@@ -72,12 +72,12 @@ Decidido por padrão:
 | GET | /orders/{id} | detalhe com o histórico | 200, 404 |
 | GET | /orders/summary | contagem por status para os cards | 200 |
 | GET | /orders/stream | SSE com as mudanças de status da conta | 200 (text/event-stream), 401, 429 |
-| GET | /customers | lista, com `busca` por nome e `nome` para o nome exato | 200, 400 |
+| GET | /customers | lista, com `busca` por nome, `nome` para o nome exato e `ordem` (ex.: `email:asc`) | 200, 400 |
 | POST | /customers | cria (Idempotency-Key) | 201, 400, 409, 422 |
 | GET | /customers/{id} | detalhe | 200, 404 |
 | PUT | /customers/{id} | altera | 200, 400, 404 |
 | DELETE | /customers/{id} | exclui; recusa cliente que tem pedido | 204, 404, 409 |
-| GET | /products | lista, com `busca` por nome e `nome` para o nome exato | 200, 400 |
+| GET | /products | lista, com `busca` por nome, `nome` para o nome exato e `ordem` (ex.: `preco:desc`) | 200, 400 |
 | POST | /products | cria (Idempotency-Key) | 201, 400, 409, 422 |
 | GET | /products/{id} | detalhe | 200, 404 |
 | PUT | /products/{id} | altera | 200, 400, 404 |
@@ -462,9 +462,11 @@ Cliente sem e-mail sai com `"email": null`.
 |---|---|
 | `busca` | trecho do nome, sem diferenciar maiúsculas |
 | `nome` | o nome inteiro, sem diferenciar maiúsculas e sem contar espaços nas pontas ou repetidos |
+| `ordem` | `campo:direcao`, com a direção `asc` ou `desc`. Em `/customers`, o campo `nome`, `email` ou `criado_em`; em `/products`, `nome`, `preco` ou `criado_em`. Padrão: `nome:asc` |
 
-- Os dois filtros valem juntos. Filtro em branco não filtra.
-- Ordem: nome, sem diferenciar maiúsculas. Em empate, id, que segue a ordem de cadastro.
+- Os dois filtros valem juntos. Filtro em branco não filtra, e `ordem` em branco é a ordem padrão.
+- `nome` ordena sem diferenciar maiúsculas; o e-mail já é guardado em minúsculas. Cliente sem e-mail fica no fim nas duas direções.
+- Em empate na ordem, o id desempata na mesma direção. O id segue a ordem de cadastro.
 - `X-Total-Count` conta o que os filtros encontraram.
 
 ### Erros
@@ -472,7 +474,7 @@ Cliente sem e-mail sai com `"email": null`.
 | rota | status | `codigo` | `title` |
 |---|---|---|---|
 | POST, PUT | 400 | | "Dados inválidos.", com `errors` em `nome`, `email` ou `preco` |
-| GET da lista | 400 | | "Dados inválidos.", com `errors` em `pagina` ou `tamanho` |
+| GET da lista | 400 | | "Dados inválidos.", com `errors` em `ordem`, `pagina` ou `tamanho` |
 | POST | 400, 409, 422 | `idempotencia.*` | ver "Idempotência na API" |
 | GET, PUT e DELETE com id | 404 | `cliente.nao_encontrado` | "Cliente não encontrado." (id que não existe ou de outra conta) |
 | GET, PUT e DELETE com id | 404 | `produto.nao_encontrado` | "Produto não encontrado." (id que não existe ou de outra conta) |
@@ -481,7 +483,7 @@ Cliente sem e-mail sai com `"email": null`.
 | DELETE | 409 | `produto.com_pedidos` | "Produto com pedidos não pode ser excluído." |
 | todas | 401 | | "Sessão ausente ou expirada. Entrar novamente para continuar." |
 
-Mensagens de validação: "Campo obrigatório.", "Use no máximo 120 caracteres.", "E-mail inválido. Use o formato nome@dominio.com.", "Valor deve ser maior que zero.", "Use no máximo duas casas decimais." e "Valor acima do limite de R$ 9.999.999.999,99.". São as mesmas regras e os mesmos textos do domínio.
+Mensagens de validação: "Campo obrigatório.", "Use no máximo 120 caracteres.", "E-mail inválido. Use o formato nome@dominio.com.", "Valor deve ser maior que zero.", "Use no máximo duas casas decimais." e "Valor acima do limite de R$ 9.999.999.999,99.". São as mesmas regras e os mesmos textos do domínio. Da lista: "Ordem inválida. Use campo:direcao, com nome, email ou criado_em e asc ou desc." em `/customers` e "Ordem inválida. Use campo:direcao, com nome, preco ou criado_em e asc ou desc." em `/products`.
 
 ### Concorrência
 
@@ -503,7 +505,9 @@ A criação de pedidos pede a mesma trava ao usar um cadastro. As chaves estão 
 | `email` ausente ou nulo é cliente sem e-mail, e texto em branco é recusado com 400 | tratar o texto em branco como sem e-mail |
 | `preco` ausente responde "Campo obrigatório." | "Valor deve ser maior que zero." |
 | O PUT troca o cadastro inteiro | alteração parcial, campo a campo |
-| A lista é ordenada por nome sem diferenciar maiúsculas | ordem do banco, com as maiúsculas antes |
+| A lista aceita `ordem` por nome, e-mail ou data de cadastro (clientes) e por nome, preço ou data de cadastro (produtos), com padrão `nome:asc` sem diferenciar maiúsculas. Decisão do dono em 17/12/2026 | lista só por nome |
+| Cliente sem e-mail fica no fim nas duas direções de `email` | a ordem do Postgres, que o põe no começo em `email:desc` |
+| A ordem por `email`, `preco` e `criado_em` não tem índice próprio: a conta filtra antes e a lista de cadastro é pequena, como a ordem de pedidos por `valor` | um índice `(conta_id, campo)` para cada campo |
 | `busca` e `nome` diferenciam acento: "joao" não encontra "João" | busca que ignora acento |
 | Cadastro não encontrado tem código próprio (`cliente.nao_encontrado`, `produto.nao_encontrado`) | um código só para todo recurso |
 
@@ -645,9 +649,9 @@ Resposta:
 }
 ```
 
-`consultas` traz as ferramentas que rodaram, na ordem, com os argumentos como o modelo os escreveu e o resultado como o servidor devolveu a ele. Pedido de ferramenta recusado não entra. O frontend mostra as consultas usadas num bloco recolhível "Consultas usadas", para a resposta poder ser conferida.
+`consultas` traz as ferramentas que rodaram, na ordem, com os argumentos como o modelo os escreveu e o resultado como o servidor devolveu a ele. Pedido de ferramenta recusado não entra. O assistente do frontend mostra as consultas usadas no balão da resposta, numa linha recolhível "Consultas: …", para a resposta poder ser conferida.
 
-`GET /analytics/ask/status` diz se o módulo está ligado, sem chamar o provedor. Exige sessão. Responde 200 com `{ "ativo": true }` quando `ANTHROPIC_API_KEY` está configurada e `{ "ativo": false }` quando não está; sem sessão, 401. A tela de perguntas consulta ao abrir.
+`GET /analytics/ask/status` diz se o módulo está ligado, sem chamar o provedor. Exige sessão. Responde 200 com `{ "ativo": true }` quando `ANTHROPIC_API_KEY` está configurada e `{ "ativo": false }` quando não está; sem sessão, 401. O assistente consulta quando o painel abre.
 
 ### Erros
 
@@ -694,7 +698,7 @@ Resposta:
 - Fica atrás de uma interface (`IModeloDeLinguagem`), na aplicação; a implementação (`ModeloClaude`, `ConversaComClaude`) fica na infraestrutura, e só ela conhece o SDK. O teste de arquitetura recusa o SDK no domínio, na aplicação, na API e no worker.
 - Provedor: Claude API, pelo SDK oficial `Anthropic` para C# (13.22.0), com o laço de tool use escrito à mão para manter o controle de limites, tempo e log. Modelo padrão `claude-opus-5-5`, configurável por `IA_MODELO` (`IA__Modelo` no compose). Decisão do dono em 15/12/2026, justificada no README.
 - Cada chamada vai pelo endpoint beta de mensagens, com `output_config.effort` `low`, ferramentas estritas, `tool_choice` automático (o padrão) e o modelo de reserva do servidor para recusas (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). O conteúdo de cada resposta do modelo, com os blocos de raciocínio, volta inteiro na chamada seguinte.
-- Sem chave de API configurada (`ANTHROPIC_API_KEY` vazia), o módulo fica desligado. `GET /analytics/ask/status` responde `{ "ativo": false }`, e a tela já abre com o painel desativado, com a mesma explicação do 503 que `POST /analytics/ask` responde: "Módulo de perguntas desativado. Configurar a chave do provedor no .env." O resto do sistema funciona normalmente sem a chave.
+- Sem chave de API configurada (`ANTHROPIC_API_KEY` vazia), o módulo fica desligado. `GET /analytics/ask/status` responde `{ "ativo": false }`, e o painel do assistente já abre com o aviso de módulo desativado e o campo travado, com a mesma explicação do 503 que `POST /analytics/ask` responde: "Módulo de perguntas desativado. Configurar a chave do provedor no .env." O resto do sistema funciona normalmente sem a chave.
 - Os testes usam um modelo falso com roteiro fixo (pergunta → ferramentas → resposta), o que permite golden test do fluxo sem chamar o provedor.
 
 ### Decidido por padrão
@@ -704,7 +708,7 @@ Resposta:
 | Tudo o que deixa a pergunta sem resposta responde 503 (`TipoDeErro.Indisponivel`, tipo novo), cada caso com o próprio `codigo`: desligado, provedor fora, tempo esgotado, limite de rodadas e resposta cortada | 422 para o limite de rodadas e para a resposta cortada; 504 para o tempo esgotado |
 | O limite do provedor (429 da Claude API) também responde 503, e não 429: o 429 da rota é o limite de perguntas do usuário | repassar o 429 do provedor |
 | "8 iterações" são 8 rodadas de ferramenta: o modelo é chamado até 9 vezes, e a nona volta só pode responder | 8 chamadas ao modelo no total |
-| A tela consulta `GET /analytics/ask/status` ao abrir e mostra o painel desativado sem esperar a primeira pergunta; o 503 da pergunta continua valendo | descobrir só com o primeiro 503 |
+| O assistente consulta `GET /analytics/ask/status` quando o painel abre e mostra o aviso de desativado sem esperar a primeira pergunta; o 503 da pergunta continua valendo | descobrir só com o primeiro 503 |
 | `consultas` traz só as ferramentas que rodaram; o pedido recusado vai ao modelo, mas não à resposta | listar também os recusados, com o erro |
 | Os períodos contam pela data de criação do pedido, também na média de aprovação | média pelos pedidos finalizados no período |
 | `ultimos_7_dias` são hoje e os 6 dias anteriores; `este_mes` vai do dia 1 até hoje; `de` depois de hoje é cortado em hoje | 7 dias sem contar hoje; o mês inteiro |
