@@ -45,8 +45,13 @@ e `worker`, depois do migrator e do broker saudável; e o `frontend` (Nginx), de
 | Administração do banco (Adminer) | http://localhost:8081 |
 | Painel do RabbitMQ | http://localhost:15672 (`RABBITMQ_USER` e `RABBITMQ_PASSWORD` do `.env`) |
 | Observabilidade (Aspire Dashboard) | http://localhost:18888 |
+| PostgreSQL e RabbitMQ (AMQP), para o desenvolvimento fora do compose | `localhost:5432` e `localhost:5672` |
 
-A API não publica porta no host: só o Nginx a alcança. Para derrubar o ambiente: `docker compose down`
+As portas 8080, 8081, 15672, 18888, 5432 e 5672 precisam estar livres no host: um Postgres ou um
+RabbitMQ já rodando na máquina impede a subida. A API não publica porta no host: só o Nginx a alcança.
+A aplicação é aberta por `http://localhost:8080`, e não por `127.0.0.1` ou pelo IP da máquina: a
+renovação da sessão só aceita essa origem (`Sessao__OrigensPermitidas__0` no `docker-compose.yml`), e
+por outro endereço a sessão cai ao recarregar a página. Para derrubar o ambiente: `docker compose down`
 (com `--volumes`, apaga também os dados).
 
 ### Como entrar
@@ -61,6 +66,44 @@ uma com 4 clientes, 4 produtos e 12 pedidos já finalizados:
 
 São credenciais só de demonstração, definidas no `.env.example` (`DEMO_EMAIL_*` e `DEMO_SENHA_*`). Uma
 conta nova sai da tela de cadastro (`/cadastro`).
+
+### Testar a API direto
+
+Os três endpoints do enunciado respondem em `http://localhost:8080/api/orders`. Sem o prefixo `/api`,
+o endereço é o da tela. Toda rota de pedido exige o token da sessão, e o `POST` exige o header
+`Idempotency-Key` com um UUID novo a cada pedido. O corpo é o do enunciado.
+
+```bash
+API=http://localhost:8080/api
+TOKEN=$(curl -s -X POST $API/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"demo1@pedidos.local","senha":"demonstracao-1"}' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+
+curl -s -X POST $API/orders -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" \
+  -H 'Content-Type: application/json' -d '{"cliente":"Maria Souza","produto":"Teclado","valor":199.90}'
+curl -s $API/orders -H "Authorization: Bearer $TOKEN"
+curl -s $API/orders/<id devolvido no POST> -H "Authorization: Bearer $TOKEN"
+curl -s $API/health/ready
+```
+
+O `uuidgen` existe no Linux e no macOS. No Windows, o caminho é o PowerShell:
+
+```powershell
+$api = 'http://localhost:8080/api'
+$login = Invoke-RestMethod -Method Post "$api/auth/login" -ContentType 'application/json' -Body '{"email":"demo1@pedidos.local","senha":"demonstracao-1"}'
+$auth = @{ Authorization = "Bearer $($login.access_token)" }
+$pedido = Invoke-RestMethod -Method Post "$api/orders" -Headers ($auth + @{ 'Idempotency-Key' = [guid]::NewGuid().ToString() }) -ContentType 'application/json' -Body '{"cliente":"Maria Souza","produto":"Teclado","valor":199.90}'
+Invoke-RestMethod "$api/orders" -Headers $auth
+Invoke-RestMethod "$api/orders/$($pedido.id)" -Headers $auth
+Invoke-RestMethod "$api/health/ready"
+```
+
+Repetindo o `GET /orders/{id}`, o status vai de Pendente a Processando e, 5 segundos depois, a
+Finalizado; o detalhe traz também o `historico` das transições. Sem token, a resposta é 401; sem a
+`Idempotency-Key`, ou com uma chave que não é UUID, 400. A mesma chave com o mesmo corpo devolve o
+mesmo pedido sem criar outro. O token vale 15 minutos: depois disso, basta entrar de novo. Cliente e
+produto em texto sempre criam um cadastro novo; para usar um existente, o corpo leva `cliente_id` e
+`produto_id` no lugar dos nomes. O contrato completo está em `docs/API.md`, e o OpenAPI em
+`/api/openapi/v1.json`.
 
 ### Adminer
 
@@ -281,7 +324,8 @@ regras.
 - **Tempo real**: cada instância da API tem uma fila própria ligada aos avisos de status e os repassa
   por SSE só à conta dona do pedido. Se o stream cai, a tela consulta a cada 3 segundos e reconecta com
   espera crescente.
-- **Health checks**: `/health/live` e `/health/ready` (Postgres e RabbitMQ) na API; no worker,
+- **Health checks**: `/health/live` e `/health/ready` na API. A prontidão responde 200 ou 503 e lista
+  o estado de cada dependência (`postgres` e `rabbitmq`); no worker,
   Postgres, RabbitMQ e consumo, por um arquivo de batimento. O compose usa os dois, e `postgres`,
   `rabbitmq` e `frontend` também têm healthcheck.
 
@@ -334,9 +378,9 @@ broker em `docs/RABBITMQ.md` e a integração com a IA em `docs/CLAUDE-API.md`.
 | `POST /orders`, `GET /orders`, `GET /orders/{id}` | `backend/src/Pedidos.Api/Endpoints/PedidosEndpoints.cs`; contrato em `docs/API.md` |
 | Pedido com `id`, `cliente`, `produto`, `valor`, `status` e `data_criacao` | resposta das três rotas; agregado em `backend/src/Pedidos.Domain/Pedidos` |
 | Pendente → Processando → Finalizado, com 5 segundos | agregado `Pedido` e caso de uso `ProcessarPedido`; espera em `PROCESSAMENTO_ESPERA_SEGUNDOS` |
-| Mensagem com CorrelationId = OrderId e EventType = OrderCreated | propriedades AMQP e corpo; `docs/API.md` ("Mensagens na fila") |
+| Mensagem com CorrelationId = OrderId e EventType = OrderCreated | propriedades AMQP `correlation_id` (id do pedido) e `type` (`OrderCreated`); no corpo, `correlation_id` e `event_type`; `docs/API.md` ("Mensagens na fila") |
 | Consumidor idempotente | três travas, ver "Mensageria e confiabilidade" |
-| Health checks de API, banco e mensageria | `/api/health/live` e `/api/health/ready`; worker por batimento |
+| Health checks de API, banco e mensageria | `/api/health/live` e `/api/health/ready`, com o estado do `postgres` e do `rabbitmq` no corpo; worker por batimento |
 | Tabela responsiva, formulário, detalhe e feedback de status | telas **Pedidos**, **Novo pedido** e o painel do pedido; aviso e selo de status |
 | Subida orquestrada com um comando | `docker-compose.yml` |
 | Variáveis sensíveis fora do código | `.env` (fora do git), a partir de `.env.example` |
