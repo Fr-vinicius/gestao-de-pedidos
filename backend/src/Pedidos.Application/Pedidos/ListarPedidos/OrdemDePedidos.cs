@@ -1,3 +1,4 @@
+using Pedidos.Application.Comum;
 using Pedidos.Domain.Comum;
 
 namespace Pedidos.Application.Pedidos.ListarPedidos;
@@ -10,8 +11,6 @@ public sealed record OrdemDePedidos
 {
     public static readonly OrdemDePedidos Padrao = new(CampoDeOrdem.DataCriacao, decrescente: true);
 
-    private const char Separador = ':';
-
     // Os nomes dos campos são os do JSON do pedido.
     private static readonly Dictionary<string, CampoDeOrdem> Campos = new(StringComparer.Ordinal)
     {
@@ -19,12 +18,6 @@ public sealed record OrdemDePedidos
         ["valor"] = CampoDeOrdem.Valor,
         ["cliente"] = CampoDeOrdem.Cliente,
         ["produto"] = CampoDeOrdem.Produto,
-    };
-
-    private static readonly Dictionary<string, bool> Direcoes = new(StringComparer.Ordinal)
-    {
-        ["asc"] = false,
-        ["desc"] = true,
     };
 
     private OrdemDePedidos(CampoDeOrdem campo, bool decrescente)
@@ -44,11 +37,7 @@ public sealed record OrdemDePedidos
             return Resultado.Ok(Padrao);
         }
 
-        var partes = ordem.Split(Separador);
-
-        return partes.Length == 2
-            && Campos.TryGetValue(partes[0], out var campo)
-            && Direcoes.TryGetValue(partes[1], out var decrescente)
+        return FormatoDeOrdem.TentarLer(ordem, Campos, out var campo, out var decrescente)
             ? Resultado.Ok(new OrdemDePedidos(campo, decrescente))
             : ErrosDeFiltroDePedidos.OrdemInvalida;
     }
